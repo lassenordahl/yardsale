@@ -21,7 +21,7 @@ namespace Ski.Game
         static readonly ProfilerMarker FollowMarker = new("Ski.Follow");
 
         public double Seed = 178;
-        public ISkiInput Input = new KeyboardSkiInput();
+        public ISkiInput Input = new DeviceSkiInput(); // M9 shell: keyboard and touch
         /// <summary>Fixed step per frame (captures and play tests); 0 uses the real frame time.</summary>
         public double FixedDt;
 
@@ -35,6 +35,7 @@ namespace Ski.Game
         public RagdollBody Ragdoll { get; private set; }
         Transform beaconMark;
         SkiHud hud;
+        public SkiHud Hud => hud; // M9 shell
 
         public static SkiGame Create(double seed)
         {
@@ -120,9 +121,11 @@ namespace Ski.Game
             if (Input.Pressed(SkiCommand.ClearBeacon)) Session.ClearBeacon();
             if (Input.Pressed(SkiCommand.Summit)) Session.Summit();
             if (Input.Pressed(SkiCommand.StandUp) && Session.WipedOut) Session.StandUp();
-            if (Input.Pressed(SkiCommand.Ski1)) Session.Rider.Ski = Skis.Race;
-            if (Input.Pressed(SkiCommand.Ski2)) Session.Rider.Ski = Skis.AllMountain;
-            if (Input.Pressed(SkiCommand.Ski3)) Session.Rider.Ski = Skis.Powder;
+            // M9 shell: the picker keeps the ski with the feel; F opens the feel panel.
+            if (Input.Pressed(SkiCommand.Ski1)) hud.PickSki(0);
+            if (Input.Pressed(SkiCommand.Ski2)) hud.PickSki(1);
+            if (Input.Pressed(SkiCommand.Ski3)) hud.PickSki(2);
+            if (Input.Pressed(SkiCommand.Feel)) hud.ToggleFeel();
             if (Input.Pressed(SkiCommand.CameraPanel)) hud.CameraPanel = !hud.CameraPanel;
         }
 

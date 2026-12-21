@@ -185,9 +185,12 @@ namespace Ski.Sim.Mountain
         }
 
         /// <summary>The features within r of (x, z).</summary>
-        public List<Feature> Near(double x, double z, double r)
+        public List<Feature> Near(double x, double z, double r) => Near(x, z, r, new List<Feature>());
+
+        /// <summary>Near, into a list the caller keeps (the signposts look every 250 ms). M9 shell.</summary>
+        public List<Feature> Near(double x, double z, double r, List<Feature> output)
         {
-            var output = new List<Feature>();
+            output.Clear();
             for (var i = (int)Math.Floor((x - r) / CELL); i <= Math.Floor((x + r) / CELL); i++)
                 for (var j = (int)Math.Floor((z - r) / CELL); j <= Math.Floor((z + r) / CELL); j++)
                 {

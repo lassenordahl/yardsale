@@ -1,19 +1,112 @@
-/* The HUD: dark ink on the snow, cards in the site's dark slate. */
-.hud { position: absolute; left: 0; right: 0; top: 0; bottom: 0; }
-.line { position: absolute; left: 0; right: 0; -unity-text-align: middle-center; color: rgb(26, 31, 41); font-size: 15px; }
-.top { top: 12px; }
-.trick { top: 20%; font-size: 24px; -unity-font-style: bold; }
-.note { bottom: 64px; }
-.hint { bottom: 36px; }
-.keys { position: absolute; left: 10px; bottom: 8px; font-size: 12px; color: rgba(26, 31, 41, 0.75); }
-.card { position: absolute; top: 34%; left: 50%; width: 340px; margin-left: -170px; padding: 12px 16px;
-        background-color: rgba(22, 27, 36, 0.88); border-top-left-radius: 6px; border-top-right-radius: 6px;
-        border-bottom-left-radius: 6px; border-bottom-right-radius: 6px; }
-.card Label { color: white; -unity-text-align: middle-center; font-size: 15px; }
-.card .title { font-size: 20px; -unity-font-style: bold; }
-.panel { position: absolute; left: 10px; top: 48px; width: 270px; padding: 8px 10px;
-         background-color: rgba(22, 27, 36, 0.82); border-top-left-radius: 6px; border-top-right-radius: 6px;
-         border-bottom-left-radius: 6px; border-bottom-right-radius: 6px; }
-.panel Label { color: white; }
-.panel Button { margin-top: 6px; }
+/* The game's shell, from /tools/ski/index.html's styles and /tools/_ld/ld.css (lassenordahl.com be4e7b3).
+   ld.css: black ground, white type, one monospace face, 11px UI, 1px white rules, square chips.
+   Overlays on the picture: rgba(12,18,28,.72) boxes. Text-transform has no USS: the code upper-cases.
+   UI Toolkit blends in linear space, so a box the web draws at .72 over snow would read far lighter here: each
+   overlay's alpha is the one that gives the web's sRGB result over white (.45 → .70, .62 → .865, .72 → .92,
+   .8 → .955, .86 → .975, .9 → .985). */
+
+.unity-label { padding: 0; margin: 0; }
+
+.shell { position: absolute; left: 0; right: 0; top: 0; bottom: 0; flex-direction: column; font-size: 11px; color: rgb(255, 255, 255); }
+.shell Label { color: rgb(255, 255, 255); }
+
+/* --- page chrome: header and footer around the picture (main) --- */
+.chrome { background-color: rgb(0, 0, 0); padding: 10px 14px; flex-shrink: 0; }
+.header { flex-direction: row; align-items: center; justify-content: space-between; }
+.header .title { -unity-font-style: normal; margin-right: 12px; }
+.dials { flex-direction: row; align-items: center; flex-grow: 1; max-width: 640px; margin: 0 12px; }
+.dials .value { min-width: 110px; margin-left: 8px; }
+.actions { flex-direction: row; align-items: center; }
+.main { flex-grow: 1; position: relative; overflow: hidden; }
+.nav { flex-direction: row; }
+.nav .chip { flex-grow: 1; flex-basis: 0; min-height: 38px; margin-right: 6px; }
+.nav .chip:last-child { margin-right: 0; }
+.row { flex-direction: row; align-items: center; margin-top: 10px; }
+.row Label { margin-right: 8px; }
+.row .value { min-width: 36px; margin-right: 12px; -unity-text-align: middle-left; }
+.help { margin-top: 6px; font-size: 10px; color: rgb(136, 136, 136); white-space: normal; }
+
+/* ld-chip: square, 1px white rule, black; inverted when on or hovered. */
+.chip { padding: 6px 10px; margin: 0; background-color: rgb(0, 0, 0); border-width: 1px; border-color: rgb(255, 255, 255);
+        border-radius: 0; color: rgb(255, 255, 255); font-size: 11px; -unity-text-align: middle-center; letter-spacing: 0.2px;
+        white-space: nowrap; min-height: 26px; }
+.chip:hover { background-color: rgb(255, 255, 255); color: rgb(0, 0, 0); }
+.chip.on { background-color: rgb(255, 255, 255); color: rgb(0, 0, 0); border-color: rgb(255, 255, 255); }
+.chip.small { padding: 2px 8px; min-height: 26px; flex-grow: 0; }
+
+/* range inputs with a white accent */
+.range { flex-grow: 1; min-width: 60px; margin: 0 8px 0 0; padding: 0; }
+.range .unity-base-slider__drag-container { height: 18px; }
+.range .unity-base-slider__tracker { height: 4px; margin-top: -2px; background-color: rgb(80, 80, 80); border-width: 0; border-radius: 2px; }
+.range .unity-base-slider__dragger { width: 12px; height: 12px; margin-top: -6px; border-radius: 6px; background-color: rgb(255, 255, 255); border-width: 0; }
+.range .unity-base-slider__dragger-border { display: none; }
+
+/* --- on the picture --- */
+.box { background-color: rgba(12, 18, 28, 0.92); }
+.hud { position: absolute; top: 12px; left: 12px; padding: 6px 10px; letter-spacing: 0.1px; }
+.trick { position: absolute; top: 22%; left: 50%; translate: -50% 0; font-size: 12.65px; letter-spacing: 0.5px; white-space: nowrap;
+         text-shadow: 0 1px 6px rgba(12, 18, 28, 0.955); }
+.hike { position: absolute; bottom: 18%; left: 50%; translate: -50% 0; padding: 6px 12px; font-size: 12px; letter-spacing: 0.5px; white-space: nowrap; }
+.note { position: absolute; top: 56px; left: 50%; translate: -50% 0; background-color: rgba(12, 18, 28, 0.955); padding: 6px 12px;
+        font-size: 12px; letter-spacing: 0.5px; white-space: nowrap; }
+.card { position: absolute; bottom: 18px; left: 50%; translate: -50% 0; background-color: rgba(12, 18, 28, 0.975); padding: 12px 16px; align-items: center; }
+.card .strong { margin-bottom: 4px; letter-spacing: 0.5px; font-size: 10.5px; -unity-font-style: bold; }
+.card .buttons { flex-direction: row; justify-content: center; }
+.card .chip { margin: 8px 3px 0 3px; }
+.touch-hint { position: absolute; bottom: 14px; padding: 6px 10px; background-color: rgba(12, 18, 28, 0.70); font-size: 12px; letter-spacing: 0.5px;
+              opacity: 0; transition-property: opacity; transition-duration: 0.12s; }
+.touch-hint.on { opacity: 1; }
+.hint-left { left: 14px; }
+.hint-right { right: 14px; }
+.howto { position: absolute; left: 50%; bottom: 22%; translate: -50% 0; background-color: rgba(12, 18, 28, 0.955); padding: 12px 16px; font-size: 12px; }
+.howto Label { margin: 2px 0; }
+
+/* signposts */
+.guide { position: absolute; flex-direction: row; align-items: center; padding: 5px 10px; background-color: rgba(12, 18, 28, 0.865);
+         translate: 0 -50%; transition-property: top; transition-duration: 0.25s; transition-timing-function: linear; }
+.guide.left { left: 10px; }
+.guide.right { right: 10px; flex-direction: row-reverse; }
+.guide .arrow { width: 16px; height: 16px; transition-property: rotate; transition-duration: 0.25s; transition-timing-function: linear; }
+.guide .kind { font-size: 13px; -unity-font-style: bold; letter-spacing: 0.65px; margin: 0 8px; text-shadow: 0 1px 3px rgba(12, 18, 28, 0.985); }
+.guide .metres { font-size: 13px; opacity: 0.8; text-shadow: 0 1px 3px rgba(12, 18, 28, 0.985); }
+
+/* the ski picker */
+.skis { position: absolute; top: 12px; right: 12px; width: 250px; }
+.ski-chips { flex-direction: row; }
+.ski-chips .chip { flex-grow: 1; flex-basis: 0; min-width: 0; min-height: 28px; padding: 3px 2px; font-size: 11px; letter-spacing: 0;
+                   background-color: rgba(12, 18, 28, 0.92); margin-right: 4px; }
+.ski-chips .chip:last-child { margin-right: 0; }
+.ski-chips .chip.on { background-color: rgb(255, 255, 255); color: rgb(0, 0, 0); }
+.ski-card { margin-top: 4px; padding: 8px 10px; background-color: rgba(12, 18, 28, 0.92); font-size: 12px; }
+.ski-model { opacity: 0.75; margin-bottom: 4px; white-space: normal; }
+.ski-stat { flex-direction: row; align-items: center; height: 18px; }
+.ski-stat Label { width: 70px; }
+.ski-bar { flex-grow: 1; height: 5px; background-color: rgba(255, 255, 255, 0.18); }
+.ski-bar-fill { height: 5px; background-color: rgb(255, 255, 255); }
+.ski-blurb { margin-top: 6px; opacity: 0.75; white-space: normal; }
+
+/* the feel panel */
+.feel { position: absolute; top: 0; bottom: 0; right: 0; width: 330px; max-width: 88%; background-color: rgba(12, 18, 28, 0.985); font-size: 12px; }
+.feel .unity-scroll-view__content-container { padding: 10px 12px 24px 12px; }
+.feel-head { flex-direction: row; align-items: center; margin-bottom: 6px; }
+.feel-head .strong { flex-grow: 1; letter-spacing: 0.7px; -unity-font-style: bold; }
+.feel-head .chip { margin-left: 6px; font-size: 11px; }
+.feel .unity-foldout__toggle { margin: 0; padding: 7px 0 3px 0; }
+.feel .unity-foldout__text { color: rgb(255, 255, 255); opacity: 0.8; letter-spacing: 0.7px; font-size: 12px; }
+.feel .unity-foldout__checkmark { -unity-background-image-tint-color: rgb(255, 255, 255); }
+.feel .unity-foldout__content { margin-left: 0; }
+.feel-row { padding: 3px 0; }
+.feel-line { flex-direction: row; align-items: center; }
+.feel-name { flex-grow: 1; }
+.feel-value { opacity: 0.8; margin-left: 6px; }
+.feel-reset { width: 18px; height: 16px; margin: 0 0 0 6px; padding: 0; background-color: rgba(0, 0, 0, 0); border-width: 0; color: rgb(255, 255, 255);
+              font-size: 13px; visibility: hidden; }
+.feel-row.changed .feel-reset { visibility: visible; }
+.feel-row.changed .feel-name, .feel-row.changed .feel-value { color: rgb(255, 212, 0); opacity: 1; }
+.feel-row .range { margin: 0; }
+.feel-about { opacity: 0.5; font-size: 10.5px; white-space: normal; }
+
+/* The web blurs what is under the panel (backdrop-filter); UI Toolkit has none, so what it covers is put away. */
+.feel-open .skis, .feel-open .guide.right { display: none; }
+
 .hidden { display: none; }

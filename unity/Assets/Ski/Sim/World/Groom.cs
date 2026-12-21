@@ -323,9 +323,12 @@ namespace Ski.Sim.World
             districts.GetOrAdd((seed, i, j), key => District(h, key.seed, key.i, key.j));
 
         /// <summary>Every surveyed outer run point and built feature so far (surveyedRuns), for the signposts.</summary>
-        public static List<BuiltMark> SurveyedRuns(double seed)
+        public static List<BuiltMark> SurveyedRuns(double seed) => SurveyedRuns(seed, new List<BuiltMark>());
+
+        /// <summary>SurveyedRuns, into a list the caller keeps (the signposts). M9 shell.</summary>
+        public static List<BuiltMark> SurveyedRuns(double seed, List<BuiltMark> output)
         {
-            var output = new List<BuiltMark>();
+            output.Clear();
             foreach (var pair in districts)
             {
                 if (pair.Key.seed != seed) continue;

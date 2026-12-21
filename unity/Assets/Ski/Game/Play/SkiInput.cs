@@ -6,7 +6,7 @@ namespace Ski.Game
     /// <summary>The one-shot commands of view.js's key handler.</summary>
     public enum SkiCommand { Restart, Beacon, ClearBeacon, Summit, Feel, Night, Ski1, Ski2, Ski3, StandUp, CameraPanel }
 
-    /// <summary>Input behind an adapter: the game asks for held keys and commands; a touch adapter can stand in later.</summary>
+    /// <summary>Input behind an adapter: the game asks for held keys and commands (keyboard, touch: DeviceSkiInput; scripted).</summary>
     public interface ISkiInput
     {
         HeldKeys Held();
