@@ -237,6 +237,11 @@ namespace Ski.Game
                 saveSizeAt = Time.unscaledTime + 0.5f;
             });
             sizeValue = Text(dials, ShellText.Size(s.SizePct, SkiSession.BaseRadiusFull), "value");
+            // view.js Time: the hour the mountain is shown at, kept across launches; N flips night and back.
+            Text(dials, "Time");
+            timeSlider = Range(dials, 0, 24, (float)Stage.Time.Hour, v => Stage.SetHour(Math.Round(v * 4) / 4));
+            timeValue = Text(dials, TimeText(Stage.Time.Hour), "value");
+            shownHour = Stage.Time.Hour;
             var actions = Add(header, new VisualElement(), "actions");
             feelChip = Chip("Feel", ToggleFeel);
             feelChip.tooltip = "Every number behind how the skier feels (F)";
@@ -328,6 +333,26 @@ namespace Ski.Game
             resolution.Game = Game;
         }
 
+        Slider timeSlider;
+        Label timeValue;
+        double shownHour = -1;
+
+        static string TimeText(double h)
+        {
+            var m = (int)Math.Round(h * 60) % 1440;
+            return $"{m / 60:00}:{m % 60:00} · {Ski.Sim.Paint.Lights.HourName(h)}";
+        }
+
+        /// <summary>The Time dial follows the hour when N (or anything else) changes it.</summary>
+        void ShowHour()
+        {
+            var h = Stage.Time.Hour;
+            if (h == shownHour || timeValue == null) return;
+            shownHour = h;
+            timeValue.text = TimeText(h);
+            timeSlider.SetValueWithoutNotify((float)h);
+        }
+
         Slider Range(VisualElement parent, float min, float max, float value, Action<float> changed)
         {
             var slider = new Slider(min, max) { value = value, focusable = false };
@@ -389,6 +414,7 @@ namespace Ski.Game
             var s = Game.Session;
 
             Keep(now);
+            ShowHour();
             if (now >= noteUntil) note.EnableInClassList("hidden", true);
             if (howto != null && (now > howtoUntil || (touch != null && touch.Touch.Any))) { howto.RemoveFromHierarchy(); howto = null; }
             feel.Tick();
