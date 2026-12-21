@@ -21,6 +21,7 @@ namespace Ski.Game
             }
             Debug.Log($"{Marker} entering the game.");
             Stage.Build();
+            Mountain.Build(LaunchArgs.Float("-ski-seed", 178));
         }
     }
 }

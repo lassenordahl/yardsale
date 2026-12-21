@@ -23,6 +23,7 @@ namespace Ski.Game
         public static readonly Dictionary<string, Setup> Shots = new()
         {
             ["empty"] = _ => Empty(),
+            ["terrain"] = _ => TerrainOverview(),
         };
 
         public static bool Requested => LaunchArgs.Has(Flag);
@@ -71,6 +72,31 @@ namespace Ski.Game
         static IEnumerator Empty()
         {
             yield return null;
+        }
+
+        /// <summary>Seed 178 from the south-east, high, the core and its tiles in view.</summary>
+        static IEnumerator TerrainOverview()
+        {
+            var mountain = Mountain.Build(LaunchArgs.Float("-ski-seed", 178));
+            mountain.Radius = 40;
+            while (!mountain.Core.Ready)
+            {
+                if (mountain.Core.Failure != null) yield break;
+                yield return null;
+            }
+            var summit = mountain.Summit();
+            mountain.Focus = summit;
+            var camera = Stage.Camera;
+            camera.fieldOfView = 40;
+            // A diagnostic shot: a dark sky so the snow's silhouette and the tile ring read.
+            camera.backgroundColor = new Color(0.16f, 0.2f, 0.27f);
+            camera.transform.position = summit + new Vector3(500, 450, -1300);
+            camera.transform.LookAt(summit + new Vector3(0, -250, 0));
+            var start = Time.realtimeSinceStartup;
+            while (!mountain.TilesReady && Time.realtimeSinceStartup - start < 90) yield return null;
+            var took = Time.realtimeSinceStartup - start;
+            if (!mountain.TilesReady) Debug.LogError($"[Ski] Terrain shot: tiles still streaming after {took:0} s.");
+            Debug.Log($"[Ski] Terrain shot: summit {summit}, {mountain.Tiles.Live} tiles in {took:0.0} s.");
         }
 
         void Finish(string how)

@@ -23,3 +23,45 @@ node tests and `npm run feel` prints the strips table. Tooling ported from derai
 **Next.** `Winter` and the core grid in `Ski.Sim` with the seed-178 golden, chunk meshes, outer tiles, `relief`.
 
 **Needs you.** Nothing.
+
+## Milestone 1 — terrain (2026-12-20)
+
+**Latest.** `winter.mjs`, `terrain.mjs` (regenerate), the `core.mjs` grid, `tiles.mjs` and `wild.mjs` are ported to
+`Ski.Sim` (`Winter`, `Terrain`, `CoreGrid`, `Tiles`, `Wild`, with `JsMath` for V8's `Math.hypot`, `Math.round`,
+`Math.imul` and fdlibm `log1p`). Parity, against goldens written by `reference/scripts/golden-*.mjs`:
+
+- `Terrain.Regenerate(178)` reproduces `winter.bin` **bit for bit** (0 of 1,046,530 floats differ).
+- Height and snow layers on a 97² grid for seeds 178, 42, 7 and 2024: worst difference about 1e-13.
+- Tile strips, nearby tiles, four generated tiles and the wild lift, clearings and features: exact on CoreCLR. Under
+  Unity's Mono, 2 near-zero floats in one tile differ by 5.5e-17, so that test allows 1e-12.
+
+In Unity: the core is cut into 64 chunks (64² cells each) after `rimNormals` and two `smoothNormals` passes over the
+whole grid on a worker thread (1.3 s). Outer tiles stream around a focus point (the camera for now; the skier later)
+on two worker threads, each with its own `Winter`, finished as `stream.mjs` does: the core border copied verbatim, rim
+normals from the lifted height function, two smoothing passes. `Ski/Ground` is a flat Lambert snow/rock shader
+(cover = depth / 0.08). `Units` is the one place sim meets scene: metres, z mirrored, and so triangles reversed.
+
+`tools/dev capture terrain` (seed 178 from the south-east, with a dark diagnostic sky; 152 tiles in 14 s):
+
+![terrain overview](captures/m1-terrain.png)
+
+`tools/dev relief` (Winter's layers over 92 units, 768², 7 s; `--compare <rev>` adds a before map and a difference):
+
+![relief map](captures/m1-relief.jpg)
+
+Departures and loose ends, all on purpose for now:
+
+- No `gradeTile` (groom) or apron cover texture yet; they come with the world in milestone 4. The mogul pin in
+  `smoothNormals` waits for groom too.
+- Lit snow nearly matches the web sky colour (0xceddef) under flat lighting, so the ground shader's look waits for
+  milestone 8. The m0 note still stands: the camera clear colour renders darker than set.
+- Tile streaming allocates (the `TilesNear` list, per-tile arrays) and generates about 10 tiles a second; both are
+  fine for now and get a pass with the perf trace in milestone 8.
+- `check fast` now takes about 27 s, mostly regenerate and the four sample grids; filter it while iterating.
+
+**Now.** Milestone 2, the rider headless: `rider`, `feel`, `skis`, `strips` in `Ski.Sim`, with the `ski-ride` tests and
+trajectory goldens.
+
+**Next.** Milestone 3, first playable.
+
+**Needs you.** Nothing.

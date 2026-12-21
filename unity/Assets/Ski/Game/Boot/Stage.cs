@@ -14,9 +14,9 @@ namespace Ski.Game
             if (Camera != null) return;
             var camera = new GameObject("Main Camera") { tag = "MainCamera" }.AddComponent<Camera>();
             camera.clearFlags = CameraClearFlags.SolidColor;
-            camera.backgroundColor = new Color(0.62f, 0.74f, 0.86f);
+            camera.backgroundColor = new Color32(0xce, 0xdd, 0xef, 0xff);
             camera.nearClipPlane = 0.1f;
-            camera.farClipPlane = 6000;
+            camera.farClipPlane = 8000;
             camera.transform.SetPositionAndRotation(new Vector3(0, 40, -80), Quaternion.Euler(20, 0, 0));
             Camera = camera;
             var sun = new GameObject("Sun").AddComponent<Light>();

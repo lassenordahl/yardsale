@@ -1,0 +1,46 @@
+using Ski.Sim;
+using UnityEngine;
+
+namespace Ski.Game
+{
+    /// <summary>The mountain in the scene: the core and the streamed tiles, kept wanted around the main camera.</summary>
+    public sealed class Mountain : MonoBehaviour
+    {
+        public CoreTerrain Core { get; private set; }
+        public TileStreamer Tiles { get; private set; }
+        /// <summary>Tile reach around the camera in mountain units (view.js: camera distance × aspect factor).</summary>
+        public double Radius = 12;
+        public bool TilesReady { get; private set; }
+        /// <summary>Where tiles stream around (view.js: the camera's target, usually the skier). Null: the camera.</summary>
+        public Vector3? Focus;
+
+        public static Mountain Build(double seed)
+        {
+            var mountain = new GameObject("Mountain").AddComponent<Mountain>();
+            mountain.Core = CoreTerrain.Create(seed);
+            mountain.Core.transform.SetParent(mountain.transform, false);
+            mountain.Tiles = TileStreamer.Create(mountain.Core);
+            mountain.Tiles.transform.SetParent(mountain.transform, false);
+            return mountain;
+        }
+
+        void LateUpdate()
+        {
+            var camera = Stage.Camera;
+            if (camera == null && Focus == null) return;
+            var (x, _, z) = SceneUnits.ToSim(Focus ?? camera.transform.position);
+            TilesReady = Tiles.Want(x, z, Radius);
+        }
+
+        /// <summary>The highest core vertex, in scene metres (summit marker for cameras and shots).</summary>
+        public Vector3 Summit()
+        {
+            var grid = Core.Grid;
+            int best = 0;
+            const int n = Ski.Sim.Mountain.CoreGrid.N;
+            for (var i = 1; i < n * n; i++)
+                if (grid.Height(i) > grid.Height(best)) best = i;
+            return SceneUnits.Point(grid.Axis(best % n), grid.Height(best), grid.Axis(best / n));
+        }
+    }
+}

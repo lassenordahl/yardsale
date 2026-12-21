@@ -38,7 +38,7 @@ COMMANDS = [
     Command("verify startup", "Launch the built player windowed; require the [Ski] Booted: marker and a clean log", "tools/verify-player-startup.py"),
     Command("capture", "Run the built player with a capture flag and collect its screenshots", "tools/capture.py",
             notes="tools/dev capture <shot> [--size 720p] [--output DIR]; tools/dev capture --list"),
-    Command("relief", "Hillshade map of the engine-free terrain, compiled with bundled Mono (--compare <rev>)", "tools/world-relief.py"),
+    Command("relief", "Hillshade map of the engine-free terrain, compiled with the bundled .NET runtime (--compare <rev>)", "tools/world-relief.py"),
     Command("golden", "Regenerate a parity golden from the frozen web reference with node", "tools/golden.py",
             notes="tools/dev golden <name>|all|--list"),
     Command("look compare", "Stitch two capture folders into before|after sheets", "tools/look-compare.py"),
