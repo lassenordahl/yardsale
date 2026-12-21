@@ -1,34 +1,33 @@
 using System;
-using System.Collections.Concurrent;
 using System.Collections.Generic;
 using System.Threading.Tasks;
 using Ski.Sim;
 using Ski.Sim.Mountain;
+using Unity.Collections;
+using Unity.Jobs;
 using Unity.Profiling;
 using UnityEngine;
 
 namespace Ski.Game
 {
     /// <summary>
-    /// stream.mjs: the outer tiles around the core, generated on worker threads (worker.mjs: Winter, the wild lift,
-    /// rim normals from the lifted height function), finished like stream.mjs (the frozen core border copied verbatim,
-    /// vertex normals, rim normals, two smoothing passes), uploaded on the main thread, and put away once out of reach.
+    /// stream.mjs: the outer tiles around the core. Each tile's ground (worker.mjs: Winter, the wild lift, rim normals
+    /// from the lifted height function) is a Burst job over its vertices on the job threads (<see cref="TileGroundJob"/>,
+    /// the <see cref="Ski.BurstTerrain.WinterB"/> port of Winter, one memo cache per job thread); a worker task then
+    /// finishes it like stream.mjs (groom, the frozen core border copied verbatim, vertex normals, rim normals, two
+    /// smoothing passes, stands, kickers), and it is uploaded on the main thread and put away once out of reach.
     /// Distances are in mountain units.
     ///
-    /// Made to stream all day without garbage: each worker keeps its own generator and buffers (worker.mjs makes a fresh
-    /// generator per tile to bound its caches; here they are trimmed instead, which samples the same), tiles leaving
-    /// reach go back to a pool of GameObjects and meshes, and the wanted set is only worked out again once the focus
-    /// has moved.
+    /// Made to stream all day with little garbage: the jobs' caches are fixed blocks (worker.mjs makes a fresh generator
+    /// per tile to bound its caches; here they are trimmed instead, which samples the same), each in-flight tile keeps
+    /// its native and managed buffers in a pooled slot, tiles leaving reach go back to a pool of GameObjects and meshes,
+    /// and the wanted set is only worked out again once the focus has moved.
     /// </summary>
     public sealed class TileStreamer : MonoBehaviour
     {
         static readonly ProfilerMarker WantMarker = new("Ski.Tiles.Want");
         static readonly ProfilerMarker PlanMarker = new("Ski.Tiles.Plan");
         static readonly ProfilerMarker UploadMarker = new("Ski.Tiles.Upload");
-
-        /// <summary>Memo entries a worker's generator keeps between tiles: neighbouring tiles share knots, and a small
-        /// cache stays fast (measured: 18 ms a tile at 20k against 34 ms at 250k and 64 ms starting fresh).</summary>
-        const int KitCache = 20_000;
 
         /// <summary>Tiles generated at once.</summary>
         public int Workers = 2;
@@ -52,9 +51,36 @@ namespace Ski.Game
         public Ski.Sim.World.Groves Groves;
         static Material rampMaterial;
 
+        /// <summary>
+        /// A tile in flight and the buffers it reuses: its axis strips and the job's outputs (native), then the ground
+        /// arrays the worker task finishes (managed).
+        /// </summary>
+        sealed class Slot
+        {
+            public long Id;
+            public float[] Xs, Zs;
+            public readonly TileGroundBuffers Ground = new();
+            public JobHandle Job;
+            public bool Running;
+            public long Scheduled;
+            public Tiles.Tile Tile = new();
+            public float[] RimCopy = Array.Empty<float>();
+            public Task<Built> Task;
+
+            public void Dispose()
+            {
+                if (Running) Job.Complete();
+                Running = false;
+                Ground.Dispose();
+            }
+        }
+
         CoreTerrain core;
         readonly Dictionary<long, LiveTile> live = new();
-        readonly Dictionary<long, Task<Built>> pending = new();
+        readonly Dictionary<long, Slot> pending = new();
+        readonly Stack<Slot> slots = new();
+        TerrainCaches caches;
+        Ski.BurstTerrain.WinterB winter;
         readonly Stack<LiveTile> spare = new();
         readonly HashSet<long> wantedIds = new();
         readonly List<long> scratch = new();
@@ -62,22 +88,29 @@ namespace Ski.Game
         double planX = double.NaN, planZ, planRadius;
         public int Live => live.Count;
 
-        /// <summary>One worker's kit: a generator for the seed and every buffer a tile needs, reused tile after tile.</summary>
-        sealed class Kit
+        // What tiles cost, for the log when the streamer goes: the ground jobs from scheduled to seen done (to the
+        // frame), and the workers' finishing (groom, normals, stands, kickers).
+        long groundTicks, finishTicks;
+        int groundCount, finishCount;
+
+        /// <summary>
+        /// One worker's kit: a Burst sampler of its own for the groom survey and the wild field's tree checks, and the
+        /// buffers the finishing needs, reused tile after tile.
+        /// </summary>
+        sealed class Kit : IDisposable
         {
-            public readonly Winter H;
+            public readonly BurstSampler H;
             public readonly Wild Wild;
-            public readonly Func<double, double, double> Lifted;
-            public Tiles.Tile Tile;
-            public float[] Rim, Normals, Sum;
+            public float[] Normals, Sum;
             public bool[] Pinned;
 
             public Kit(double seed)
             {
-                H = new Winter(seed);
-                Wild = new Wild(H);
-                Lifted = (x, z) => { var l = H.LayersAt(x, z); return l.Bed + Wild.Lift(x, z) + l.Depth; };
+                H = new BurstSampler(seed);
+                Wild = new Wild(H.Surface, H.LayersAt);
             }
+
+            public void Dispose() => H.Dispose();
 
             public static float[] Buffer(ref float[] a, int length)
             {
@@ -86,7 +119,8 @@ namespace Ski.Game
             }
         }
 
-        readonly ConcurrentBag<Kit> kits = new();
+        readonly Stack<Kit> kits = new();
+        bool closed;
 
         public static TileStreamer Create(CoreTerrain core)
         {
@@ -143,13 +177,18 @@ namespace Ski.Game
         void Update()
         {
             using var _ = UploadMarker.Auto();
+            foreach (var slot in pending.Values)
+                if (slot.Running && slot.Job.IsCompleted) Finish(slot);
             scratch.Clear();
             foreach (var pair in pending)
-                if (pair.Value.IsCompleted && scratch.Count < UploadsPerFrame) scratch.Add(pair.Key);
+                if (pair.Value.Task != null && pair.Value.Task.IsCompleted && scratch.Count < UploadsPerFrame) scratch.Add(pair.Key);
             foreach (var id in scratch)
             {
-                var task = pending[id];
+                var slot = pending[id];
+                var task = slot.Task;
                 pending.Remove(id);
+                slot.Task = null;
+                slots.Push(slot);
                 if (task.IsFaulted)
                 {
                     Debug.LogError($"[Ski] Tile {id >> 32}:{(int)id} failed: {task.Exception?.GetBaseException()}");
@@ -194,35 +233,104 @@ namespace Ski.Game
                 if (pending.Count >= Workers) return;
                 if (live.ContainsKey(t.Id) || pending.ContainsKey(t.Id)) continue;
                 var axis = core.Axis;
-                var grid = core.Grid;
                 var seed = core.Seed;
                 var (i, j) = (t.I, t.J);
-                pending[t.Id] = Task.Run(() => Build(grid, axis, seed, i, j));
+                var slot = slots.Count > 0 ? slots.Pop() : new Slot();
+                slot.Id = t.Id;
+                slot.Xs = Tiles.AxisStrip(axis, i);
+                slot.Zs = Tiles.AxisStrip(axis, j);
+                if (!caches.IsCreated)
+                {
+                    caches = TerrainCaches.Create();
+                    winter = Ski.BurstTerrain.WinterB.Create(seed);
+                    Debug.Log($"[Ski] Tiles: ground jobs (WinterB, Burst {(Unity.Burst.BurstCompiler.IsEnabled ? "on" : "OFF")}) on {Unity.Jobs.LowLevel.Unsafe.JobsUtility.JobWorkerCount} job workers, {Workers} tiles in flight.");
+                }
+                slot.Scheduled = System.Diagnostics.Stopwatch.GetTimestamp();
+                slot.Job = slot.Ground.Schedule(winter, caches, slot.Xs, slot.Zs);
+                slot.Running = true;
+                slot.Task = null;
+                pending[t.Id] = slot;
             }
+            JobHandle.ScheduleBatchedJobs();
+        }
+
+        /// <summary>A tile's ground job is done: copy it out and hand the rest to a worker task.</summary>
+        void Finish(Slot slot)
+        {
+            slot.Job.Complete();
+            slot.Running = false;
+            groundTicks += System.Diagnostics.Stopwatch.GetTimestamp() - slot.Scheduled;
+            groundCount++;
+            int n = slot.Ground.Nx, m = slot.Ground.Nz, size = n * m;
+            var tile = slot.Tile;
+            if (tile.Positions == null || tile.Positions.Length != size * 3)
+            {
+                tile.Positions = new float[size * 3];
+                tile.Snow = new float[size];
+                tile.Indices = new int[6 * (n - 1) * (m - 1)];
+                slot.RimCopy = new float[size * 3];
+            }
+            tile.Nx = n;
+            tile.Nz = m;
+            NativeArray<float>.Copy(slot.Ground.Snow, tile.Snow, size);
+            NativeArray<float>.Copy(slot.Ground.Rim, slot.RimCopy, size * 3);
+            var height = slot.Ground.Height;
+            var p = tile.Positions;
+            var k = 0;
+            for (var j = 0; j < m; j++)
+                for (var i = 0; i < n; i++)
+                {
+                    var a = j * n + i;
+                    p[a * 3] = slot.Xs[i];
+                    p[a * 3 + 1] = height[a];
+                    p[a * 3 + 2] = slot.Zs[j];
+                    if (i != 0 && j != 0)
+                    {
+                        tile.Indices[k++] = a - n - 1; tile.Indices[k++] = a - 1; tile.Indices[k++] = a - n;
+                        tile.Indices[k++] = a - 1; tile.Indices[k++] = a; tile.Indices[k++] = a - n;
+                    }
+                }
+            var grid = core.Grid;
+            var axis = core.Axis;
+            var seed = core.Seed;
+            slot.Task = Task.Run(() => Build(grid, axis, seed, slot));
         }
 
         static string GroveKey(long id) => "tile " + (id >> 32) + ":" + (int)id;
 
-        Built Build(CoreGrid grid, float[] axis, double seed, int i, int j)
+        Kit TakeKit(double seed)
         {
-            if (!kits.TryTake(out var kit) || kit.H.WorldSeed != seed) kit = new Kit(seed);
+            lock (kits)
+                while (kits.Count > 0)
+                {
+                    var kit = kits.Pop();
+                    if (kit.H.Seed == seed) return kit;
+                    kit.Dispose();
+                }
+            return new Kit(seed);
+        }
+
+        void ReturnKit(Kit kit)
+        {
+            lock (kits)
+            {
+                if (closed) kit.Dispose();
+                else kits.Push(kit);
+            }
+        }
+
+        Built Build(CoreGrid grid, float[] axis, double seed, Slot slot)
+        {
+            var started = System.Diagnostics.Stopwatch.GetTimestamp();
+            var kit = TakeKit(seed);
             try
             {
-                var xs = Tiles.AxisStrip(axis, i);
-                var zs = Tiles.AxisStrip(axis, j);
-                var tile = kit.Tile = Tiles.Generate(kit.H, kit.Wild, xs, zs, kit.Tile);
+                var tile = slot.Tile;
                 var p = tile.Positions;
                 int n = tile.Nx, m = tile.Nz, count = n * m;
                 // worker.mjs: the districts' runs cut into the tile (groom.mjs gradeTile).
                 var groom = Ski.Sim.World.Groom.GradeTile(p, tile.Snow, kit.H.Surface, seed);
-                var rim = Kit.Buffer(ref kit.Rim, p.Length);
-                Array.Clear(rim, 0, rim.Length);
-                for (var b = 0; b < m; b++)
-                    for (var a = 0; a < n; a++)
-                    {
-                        if (a > 0 && b > 0 && a < n - 1 && b < m - 1) continue;
-                        GroundNormals.Rim(kit.Lifted, p[3 * (b * n + a)], p[3 * (b * n + a) + 2], rim, 3 * (b * n + a));
-                    }
+                var rim = slot.RimCopy;
                 // stream.mjs: copy the frozen border verbatim, including its Float32 rounding.
                 float lo = axis[0], hi = axis[axis.Length - 1];
                 for (var v = 0; v < count; v++)
@@ -241,7 +349,6 @@ namespace Ski.Game
                     }
                 if (kit.Pinned == null || kit.Pinned.Length != count) kit.Pinned = new bool[count];
                 GroundNormals.Smooth(p, tile.Indices, normals, 2, kit.Pinned, Kit.Buffer(ref kit.Sum, p.Length), groom);
-                kit.H.TrimCaches(KitCache);
                 kit.Wild.TrimCaches();
                 // stream.mjs: the tile's stands (none on the line of a knoll, a drop or a kicker), then its kicker, clear of
                 // them and of anything packed.
@@ -278,22 +385,46 @@ namespace Ski.Game
                     Ski.Sim.World.Ramps.Geometry(g, ramps, false, built.RampPos, built.RampUv, built.RampWeight, built.RampIdx);
                 }
                 built.Part = GroundMeshes.Convert("Tile", p, normals, tile.Snow, null, count, tile.Indices, tile.Indices.Length, groom);
+                System.Threading.Interlocked.Add(ref finishTicks, System.Diagnostics.Stopwatch.GetTimestamp() - started);
+                System.Threading.Interlocked.Increment(ref finishCount);
                 return built;
             }
             finally
             {
-                kits.Add(kit);
+                ReturnKit(kit);
             }
         }
 
         void OnDestroy()
         {
+            if (groundCount > 0)
+            {
+                var ms = 1000.0 / System.Diagnostics.Stopwatch.Frequency;
+                Debug.Log($"[Ski] Tiles: {groundCount} grounds, {groundTicks * ms / groundCount:0.0} ms a tile scheduled to done; " +
+                          $"{finishCount} finished, {finishTicks * ms / Math.Max(1, finishCount):0.0} ms a tile on the workers.");
+            }
             foreach (var tile in live.Values)
                 if (tile.Mesh != null) Destroy(tile.Mesh);
             foreach (var tile in spare)
                 if (tile.Mesh != null) Destroy(tile.Mesh);
-            foreach (var task in pending.Values)
-                task.ContinueWith(t => { if (t.Status == TaskStatus.RanToCompletion) t.Result.Part.Release(); });
+            foreach (var slot in pending.Values)
+            {
+                if (slot.Running) slot.Job.Complete();
+                slot.Running = false;
+                // A worker may still be finishing from the slot's managed arrays; the native ones are free now.
+                slot.Task?.ContinueWith(t => { if (t.Status == TaskStatus.RanToCompletion) t.Result.Part.Release(); });
+                slot.Dispose();
+            }
+            pending.Clear();
+            foreach (var slot in slots) slot.Dispose();
+            slots.Clear();
+            if (caches.IsCreated) caches.Dispose();
+            lock (kits)
+            {
+                closed = true;
+                foreach (var kit in kits) kit.Dispose();
+                kits.Clear();
+            }
         }
     }
 }

@@ -5,14 +5,16 @@ using System.IO;
 using System.Threading.Tasks;
 using Ski.Sim.Mountain;
 using Ski.Sim.World;
+using Unity.Collections;
 using UnityEngine;
 
 namespace Ski.Game
 {
     /// <summary>
     /// The 512² core (view.js unpack + world.mjs rimNormals/smoothNormals), loaded from StreamingAssets/ski/winter.bin
-    /// for seed 178 or regenerated for other seeds, normals worked out once over the whole grid on a worker thread,
-    /// then cut into chunks of <see cref="Chunk"/>² cells so each can be culled.
+    /// for seed 178 or regenerated for other seeds (a Burst job over the grid's rows, <see cref="RegenerateJob"/>),
+    /// normals worked out once over the whole grid on a worker thread, then cut into chunks of <see cref="Chunk"/>²
+    /// cells so each can be culled.
     /// </summary>
     public sealed class CoreTerrain : MonoBehaviour
     {
@@ -36,6 +38,8 @@ namespace Ski.Game
         /// <summary>The resort's painted structures, batched in scene space, waiting for <see cref="Resort"/>.</summary>
         public ResortBuild Resort { get; private set; }
         public double PrepareMs { get; private set; }
+        /// <summary>How long regenerating the grid for a seed other than 178 took (0 for 178).</summary>
+        public double RegenerateMs { get; private set; }
         /// <summary>Buried spruce tops and what lies in the open snow (debris.mjs).</summary>
         public Ski.Sim.World.Tree[] Tips { get; private set; }
         public List<Ski.Sim.World.Debris.Item> Litter { get; private set; }
@@ -44,7 +48,31 @@ namespace Ski.Game
         {
             var seed = Seed;
             var dir = Path.Combine(Application.streamingAssetsPath, "ski");
-            var work = Task.Run(() => Prepare(seed, dir));
+            var read = Task.Run(() => File.ReadAllBytes(Path.Combine(dir, "winter.bin")));
+            while (!read.IsCompleted) yield return null;
+            if (read.IsFaulted)
+            {
+                Failure = read.Exception?.GetBaseException().ToString();
+                Debug.LogError("[Ski] Core terrain failed: " + Failure);
+                yield break;
+            }
+            CoreGrid regenerated = null;
+            if (seed != 178)
+            {
+                // terrain.mjs regenerate on the job threads: rows in parallel, one memo cache per thread.
+                var started = DateTime.UtcNow;
+                var data = new NativeArray<float>(CoreGrid.Blank(CoreGrid.FromBytes(read.Result).AxisCopy()), Allocator.Persistent);
+                var caches = TerrainCaches.Create(Ski.BurstTerrain.WinterCache.RowKnotCapacity);
+                var job = RegenerateJob.Schedule(seed, data, caches);
+                while (!job.IsCompleted) yield return null;
+                job.Complete();
+                regenerated = new CoreGrid(data.ToArray());
+                data.Dispose();
+                caches.Dispose();
+                RegenerateMs = (DateTime.UtcNow - started).TotalMilliseconds;
+            }
+            var bytes = read.Result;
+            var work = Task.Run(() => Prepare(seed, dir, bytes, regenerated));
             while (!work.IsCompleted) yield return null;
             if (work.IsFaulted)
             {
@@ -61,20 +89,12 @@ namespace Ski.Game
             Ready = true;
         }
 
-        (CoreGrid, WorldResult, List<GroundMeshes.Part>, ResortBuild) Prepare(double seed, string dir)
+        (CoreGrid, WorldResult, List<GroundMeshes.Part>, ResortBuild) Prepare(double seed, string dir, byte[] bytes, CoreGrid regenerated)
         {
             var started = DateTime.UtcNow;
-            CoreGrid grid;
             var winter = new Winter(seed);
-            var bytes = File.ReadAllBytes(Path.Combine(dir, "winter.bin"));
-            if (seed == 178) grid = CoreGrid.FromBytes(bytes);
-            else
-            {
-                var axis = CoreGrid.FromBytes(bytes).AxisCopy();
-                var data = CoreGrid.Blank(axis);
-                Ski.Sim.Mountain.Terrain.Regenerate(data, seed, winter);
-                grid = new CoreGrid(data);
-            }
+            using var sampler = new BurstSampler(seed);
+            var grid = regenerated ?? CoreGrid.FromBytes(bytes);
             var generated = DateTime.UtcNow;
             var world = Ski.Sim.World.World.Prepare(GroundMesh.FromGrid(grid), seed, file => File.ReadAllText(Path.Combine(dir, file)));
             Ski.Sim.World.World.Furnish(world);
@@ -83,7 +103,7 @@ namespace Ski.Game
             var mesh = world.Mesh;
             var p = mesh.Position;
             var normals = mesh.Normal;
-            GroundNormals.RimAll(p, normals, (x, z) => { var l = winter.LayersAt(x, z); return l.Bed + l.Depth; });
+            GroundNormals.RimAll(p, normals, sampler.Surface);
             GroundNormals.Smooth(p, mesh.Index, normals, 2, mesh.Groom);
             var normalsDone = DateTime.UtcNow;
             var parts = Chunks(mesh, grid.AxisCopy());
@@ -102,7 +122,7 @@ namespace Ski.Game
             Litter = litter;
             var resort = ResortBuild.Build(world);
             PrepareMs = (DateTime.UtcNow - started).TotalMilliseconds;
-            Debug.Log($"[Ski] Core seed {seed}: terrain {(generated - started).TotalMilliseconds:0} ms, world {(prepared - generated).TotalMilliseconds:0} ms, " +
+            Debug.Log($"[Ski] Core seed {seed}: terrain {RegenerateMs + (generated - started).TotalMilliseconds:0} ms, world {(prepared - generated).TotalMilliseconds:0} ms, " +
                       $"normals {(normalsDone - prepared).TotalMilliseconds:0} ms, chunks {(chunked - normalsDone).TotalMilliseconds:0} ms, " +
                       $"resort {(DateTime.UtcNow - chunked).TotalMilliseconds:0} ms; {parts.Count} chunks, {world.Trees.Count} trees.");
             return (grid, world, parts, resort);

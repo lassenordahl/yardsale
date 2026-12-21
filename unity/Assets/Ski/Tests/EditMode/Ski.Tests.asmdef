@@ -1,9 +1,27 @@
 {
   "name": "Ski.Tests",
-  "references": ["Ski.Sim", "Ski.Game", "Ski.Tests.Support", "Unity.InputSystem", "UnityEngine.TestRunner", "UnityEditor.TestRunner"],
-  "includePlatforms": ["Editor"],
+  "references": [
+    "Ski.Sim",
+    "Ski.Game",
+    "Ski.Terrain.Burst",
+    "Ski.Tests.Support",
+    "Ski.Tests.Sim",
+    "Unity.InputSystem",
+    "Unity.Burst",
+    "Unity.Collections",
+    "UnityEngine.TestRunner",
+    "UnityEditor.TestRunner"
+  ],
+  "includePlatforms": [
+    "Editor"
+  ],
   "overrideReferences": true,
-  "precompiledReferences": ["nunit.framework.dll"],
+  "precompiledReferences": [
+    "nunit.framework.dll"
+  ],
   "autoReferenced": false,
-  "defineConstraints": ["UNITY_INCLUDE_TESTS"]
+  "defineConstraints": [
+    "UNITY_INCLUDE_TESTS"
+  ],
+  "allowUnsafeCode": true
 }

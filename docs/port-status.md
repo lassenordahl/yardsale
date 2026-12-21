@@ -231,3 +231,72 @@ Atomic Bent 110), though `paint.mjs`'s header says it carries none. Like the kic
 public repo until you say otherwise.
 
 **Now.** Milestone 7: crashes (the ragdoll on PhysX, tumbles, the yardsale, standing up).
+
+## Burst terrain (2026-12-20)
+
+**Latest.** The outer tiles and seed regeneration run on a Burst port of `Winter` instead of the managed one.
+
+- `Ski.Terrain.Burst` (`unity/Assets/Ski/Terrain/`, engine-free, unsafe): `WinterB` is `Winter` (hash, noise, fBm,
+  the cone, the ray-tree flank warp, the eleven landforms, rock, the knot envelope, snow, powder) and `Wild` as one
+  blittable, read-only struct, the same functions in the same order. Its memo caches (sites, knots, foundation grids,
+  powder knots, crowns, wild cells) are fixed open-addressing tables in a `WinterCache` block the caller owns, one per
+  thread, emptied when half full like `Winter.TrimCaches`; no managed references, no allocation. `Js` repeats
+  `JsMath` in a form Burst compiles. Unity.Mathematics is not used: its double overloads are the same intrinsics as
+  System.Math, and System.Math keeps the assembly compiling in the fast lane (which now passes `-unsafe`).
+- One departure inside the port: pow(x, 3) and pow(x, 2) are rounded once (an exact Dekker product), because Burst's
+  pow costs about 50 ns and the snow envelope calls it twelve times a sample. Against an exact cube over 2M values,
+  wherever it and the platform's `Math.Pow` differ (0.14%), `Math.Pow` is the one further off; macOS's pow(x, 2)
+  differs from x·x 0.13% of the time, while V8's fdlibm pow squares exactly. So the port is, if anything, nearer the JS.
+  The managed `Winter` stays the spec, unchanged.
+- `Ski.Game`: `TileGroundBuffers` schedules a tile as three `IJobParallelFor`s: its knot grid and its wild cells
+  (`TileWindow`, each worked out once, in parallel), then its vertices (height, snow, wild lift, rim normals) reading
+  them; samples outside the window fall back to the job thread's own cache (`TerrainCaches`, one per job thread, made
+  on first use). `TileStreamer` schedules those from the main thread and hands the finished ground to a worker task
+  for the rest (groom, the frozen border, normals, smoothing, stands, kickers); the workers' groom survey and tree
+  checks use a `BurstSampler` (Burst direct calls). `RegenerateJob` regenerates a seed's core grid a row an index;
+  `CoreTerrain` runs it before preparing the world, and takes the core's rim normals from the Burst sampler.
+
+Parity:
+
+- Fast lane (`WinterBParityTests`, the port as plain C# against `Winter`): 4,000 points × 7 values (layers, raw layers,
+  grade, wild lift) for seeds 178 and 42: 27,992 and 27,993 of 28,000 bit-exact, the rest within 3.6e-15 (the pow
+  rounding); five tiles (heights, snow, rim normals, with and without the window) and regenerated rows bit-exact; a
+  warm cache allocates nothing; `Cube`/`Square` are correctly rounded.
+- EditMode (`BurstTerrainTests`, the Burst-compiled jobs, checked to be Burst and not the managed fallback): 20,000
+  random points for seeds 178 and 42: 96–97% of values bit-exact against `Winter`, worst 1.6e-12, none over 1e-9; the
+  JS goldens `terrain-42.bin` and `terrain-7.bin` to 4.8e-13; the four `tiles-178.json` tiles exactly as the managed
+  worker (0 floats over 1e-12); regenerate(178) is `winter.bin` bit for bit (0 of 1,046,530 floats differ) and
+  regenerate(42) bit for bit with the managed regenerate over the rows compared (200–231).
+
+Measured:
+
+Measured (this Mac, shared with other sessions' builds, so ±20%; base = `2cd84aa` with the same timing log added):
+
+| | managed `Winter` | Burst `WinterB` |
+| --- | --- | --- |
+| Tile ground (heights, snow, lift, rim normals), EditMode | 78–105 ms a tile (Mono, one thread) | 3.7 ms a tile (one tile on 9 job workers), 4.0 ms a tile with four in flight |
+| Same, fast lane (CoreCLR, one thread) | 27–42 ms a tile, 37 KB garbage a tile | 14 ms a tile as plain C#, 0.3 KB a tile (none once warm) |
+| A tile in the player (terrain shot, 4 in flight) | 107–115 ms on a worker | 13–14 ms ground job, scheduled to seen done, then 9–10 ms finishing on a worker |
+| 152 tiles streamed (terrain shot, seed 178 / 42) | 4.4–4.7 s / 4.7 s | 1.1–1.2 s / 1.5 s |
+| Regenerate seed 42, player | 21.1–26.7 s | 0.49 s |
+| Regenerate seed 42, EditMode / fast lane | ~17 s (Mono, from 32 rows) / 6.0 s (CoreCLR) | 0.46–0.66 s / 2.9 s (plain C#, one thread) |
+| Core rim normals at start (player) | 0.9–1.2 s | 0.31–0.46 s (Burst direct calls) |
+
+Garbage: the ground no longer allocates (the managed generator grew dictionaries and wild `Feature` objects, 37 KB a
+tile; at the old ten tiles a second that is about 370 KB/s, the bulk of the "tile workers about 1 MB/s" above). What
+remains per tile is the finishing (groom lists, stands, kicker geometry, the task and its closure) and the axis
+strips. The perf capture could not show a before/after rate: its scripted run stops in deep powder by a cabin (88–91 m,
+0 tiles live) in most runs on every branch, so no tiles stream in it; in the runs here, with tiles paused or not,
+heap growth was 145–278 KB/s on both builds (frame p50 1.9–2.8 ms, p99 6–18 ms, noisy under the shared load).
+
+![terrain shot: base | Burst | difference ×4](captures/burst-terrain-compare.png)
+
+The terrain shot from the base build, from this one, and their difference: the same ground; the only difference is
+which fringe tiles had arrived when the shot was taken (152 against 154).
+
+**Next.** Finishing now costs about as much as the ground (9–10 ms a tile: groom, normals and smoothing, stands,
+kickers): Burst for those, and for `SkierGround`'s outer `Winter` (the rider samples it about 80 times a frame off the
+core, 0.4 ms) is the next win. The job caches take about 0.6 MB a job thread (2 MB while regenerating); size them
+down for phones.
+
+**Needs you.** Nothing.
