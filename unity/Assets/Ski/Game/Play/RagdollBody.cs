@@ -655,6 +655,15 @@ namespace Ski.Game
             double mx = c.x * M, mz = -c.z * M;
             var depthM = (session.Ground.SurfaceY(mx, mz) - c.y * M) / M + radiusM;
             session.Snowfield.StampBody(key, mx, mz, radiusM * 1.1, System.Math.Min(depthM, radiusM * 1.6), depthM > 0.01);
+            var spray = session.Spray;
+            if (depthM > 0.03 && spray != null)
+            {
+                var v = body.linearVelocity;
+                var sp = JsMath.Hypot(v.x, v.z);
+                if (sp > 2.5 && spray.Rng.Next() < 0.25)
+                    spray.Emit(mx, session.Ground.SurfaceY(mx, mz) + 0.004, mz, v.x * 0.25 * M, (0.6 + sp * 0.08) * M, -v.z * 0.25 * M, 2, 2.4, 1,
+                        session.Ground.SnowAtMountain(mx, mz).Depth > 0.2 ? Ski.Sim.Look.SprayLook.Plume : Ski.Sim.Look.SprayLook.Edge);
+            }
         }
     }
 }

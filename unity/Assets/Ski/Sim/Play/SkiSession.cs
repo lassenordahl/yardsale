@@ -2,6 +2,7 @@ using System;
 using System.Linq;
 using System.Collections.Generic;
 using Ski.Sim.Mountain;
+using Ski.Sim.Look;
 using Ski.Sim.Ride;
 
 namespace Ski.Sim.Play
@@ -200,8 +201,20 @@ namespace Ski.Sim.Play
         public void Wipeout(string reason, bool yardsale = false)
         {
             if (State != Mode.Ride) return;
-            Crash = new RideEvent { Type = RideEvent.Crash, Reason = reason, Yardsale = yardsale };
+            BeginCrash(new RideEvent { Type = RideEvent.Crash, Reason = reason, Yardsale = yardsale });
+        }
+
+        /// <summary>skier.mjs beginCrash: down, with a burst of snow (and rock chips off rock).</summary>
+        void BeginCrash(RideEvent ev)
+        {
+            Crash = ev;
             State = Mode.Down;
+            if (Spray == null) return;
+            var s = S;
+            var wp = WorldPosition();
+            var y = Ground.SurfaceY(wp.X, wp.Z) + 0.01;
+            Spray.Emit(wp.X, y, wp.Z, s.V.X * 0.3 * M, 1.5 * M, s.V.Z * 0.3 * M, ev.Yardsale ? 30 : 16, 5, 1, SprayLook.Burst);
+            if (ev.Reason == "rock") Spray.Emit(wp.X, y, wp.Z, s.V.X * 0.4 * M, 2 * M, s.V.Z * 0.4 * M, 40, 6, 0.34, SprayLook.Chips);
         }
 
         /// <summary>Stand back up where the crash ended, skis on, pointed downhill, with a hop.</summary>
@@ -286,8 +299,24 @@ namespace Ski.Sim.Play
                     {
                         var text = NameTrick(ev);
                         if (text != null) { Trick = text; TrickAt = Clock; TricksNamed++; }
+                        if (ev.Impact > 2 && Spray != null)
+                        {
+                            // A landing bursts the snow outward; into deep snow it also throws up a cloud that hangs.
+                            var ls = S;
+                            var lp = WorldPosition();
+                            var cushion = Math.Min(1, Math.Max(0, ls.Snow.Depth / 0.4));
+                            var y = Ground.SurfaceY(lp.X, lp.Z);
+                            Spray.Emit(lp.X, y + 0.006, lp.Z, ls.V.X * 0.3 * M, 1.2 * M, ls.V.Z * 0.3 * M, (int)Math.Min(40, JsMath.Round(ev.Impact * (2.5 + 3 * cushion))), 4.5 + 3 * cushion, 1, SprayLook.Burst);
+                            if (cushion > 0.3) Spray.Emit(lp.X, y + 0.02, lp.Z, ls.V.X * 0.25 * M, 0.6 * M, ls.V.Z * 0.25 * M, (int)JsMath.Round(10 * cushion), 3, 1, SprayLook.Cloud);
+                        }
                     }
-                    else if (ev.Type == RideEvent.Crash) { Crash = ev; State = Mode.Down; }
+                    else if (ev.Type == RideEvent.Brush && ev.Kind == "tree" && Spray != null)
+                    {
+                        // Through a sapling or a buried top: the snow comes off it, and that is all.
+                        var bp = WorldPosition();
+                        Spray.Emit(bp.X, Ground.SurfaceY(bp.X, bp.Z) + 0.5 * M, bp.Z, S.V.X * 0.4 * M, 0.8 * M, S.V.Z * 0.4 * M, 10, 3.5, 1, SprayLook.Burst);
+                    }
+                    else if (ev.Type == RideEvent.Crash) BeginCrash(ev);
                 }
                 // Open water: in you go, unless fast and flat enough to skim across (skier.mjs step).
                 if (State == Mode.Ride && S.Grounded && Ground.World != null &&
@@ -300,11 +329,12 @@ namespace Ski.Sim.Play
                         var keep = Math.Exp(-dt * (0.16 + 0.5 * Math.Abs(st.Edge)));
                         st.V = new V3(st.V.X * keep, st.V.Y, st.V.Z * keep);
                         Skimming = true;
+                        Spray?.Emit(st.P.X * M, Ground.SurfaceY(st.P.X * M, st.P.Z * M) + 0.01, st.P.Z * M, st.V.X * 0.5 * M, 2.2 * M, st.V.Z * 0.5 * M, (int)Math.Ceiling(sp * dt * 9), 2.6);
                     }
                     else
                     {
-                        Crash = new RideEvent { Type = RideEvent.Crash, Reason = "water" };
-                        State = Mode.Down;
+                        BeginCrash(new RideEvent { Type = RideEvent.Crash, Reason = "water" });
+                        Spray?.Emit(st.P.X * M, Ground.SurfaceY(st.P.X * M, st.P.Z * M) + 0.01, st.P.Z * M, st.V.X * 0.2 * M, 3 * M, st.V.Z * 0.2 * M, 44, 7);
                     }
                 }
                 else Skimming = false;
