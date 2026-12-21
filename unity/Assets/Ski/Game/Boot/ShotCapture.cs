@@ -103,13 +103,36 @@ namespace Ski.Game
                 game.Chase.Cam.Orbit = LaunchArgs.Float("-ski-cam-orbit", (float)game.Chase.Cam.Orbit);
             }
             var frames = (int)LaunchArgs.Float("-ski-frames", 480);
-            while (game.Ready && game.Frames < frames) yield return null;
+            // -ski-crash <frame>: go down then (-ski-crash-reason edge|backslap|tree|..., -ski-yardsale), to see the ragdoll.
+            var crashAt = (int)LaunchArgs.Float("-ski-crash", -1);
+            var reason = LaunchArgs.Value("-ski-crash-reason", "edge");
+            var yardsale = LaunchArgs.Has("-ski-yardsale");
+            var standAt = (int)LaunchArgs.Float("-ski-standup", -1); // -ski-standup <frame>: back on the skis then
+            while (game.Ready && game.Frames < frames)
+            {
+                if (crashAt >= 0 && game.Frames >= crashAt && !game.Session.WipedOut)
+                {
+                    game.Session.Wipeout(reason, yardsale);
+                    crashAt = -1;
+                }
+                if (standAt >= 0 && game.Frames >= standAt && game.Session.WipedOut)
+                {
+                    game.Session.StandUp();
+                    standAt = -1;
+                }
+                yield return null;
+            }
             game.FixedDt = 1e-9; // hold the skier still while the picture catches up
             game.Input = new ScriptedSkiInput();
             start = Time.realtimeSinceStartup;
             while (!game.Mountain.TilesReady && Time.realtimeSinceStartup - start < 60) yield return null;
             var s = game.Session;
             Debug.Log($"[Ski] Mid-run shot: {s.S.Speed:0.0} m/s, {s.SnowType()}, {s.DistanceM:0} m, wiped out {s.WipedOut}, {game.Mountain.Tiles.Live} tiles.");
+            if (s.WipedOut)
+            {
+                var p = s.WorldPosition();
+                Debug.Log($"[Ski] Ragdoll: holding {game.Ragdoll.Holding}, pelvis {(p.Y - s.Ground.SurfaceY(p.X, p.Z)) / Ski.Sim.Units.Metre:0.00} m above the snow.");
+            }
         }
 
         /// <summary>

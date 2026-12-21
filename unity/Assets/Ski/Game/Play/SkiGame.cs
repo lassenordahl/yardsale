@@ -32,6 +32,7 @@ namespace Ski.Game
         public int Frames { get; private set; }
 
         SkierView rig;
+        public RagdollBody Ragdoll { get; private set; }
         Transform beaconMark;
         SkiHud hud;
 
@@ -75,6 +76,7 @@ namespace Ski.Game
             Chase = new ChaseCam(SkiPrefs.LoadCamera());
             Session.OnDropped += () => Chase.Snap(Session.WorldPosition());
             rig = SkierView.Create(Session.Body, skiMeshes);
+            Ragdoll = RagdollBody.Create(Session, rig);
             beaconMark = BeaconMark();
             hud = gameObject.AddComponent<SkiHud>();
             hud.Game = this;
@@ -104,6 +106,7 @@ namespace Ski.Game
             Commands();
             var held = Input.Held();
             Session.Frame(dt, held, Chase.Angle, Chase.Cam.Orbit);
+            Ragdoll.Frame(dt);
             Mountain.Resort?.Fold(Session.Gates);
             if (Input is ScriptedSkiInput scripted) scripted.Frame++;
             Frames++;

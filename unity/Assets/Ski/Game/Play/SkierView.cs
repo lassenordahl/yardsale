@@ -225,9 +225,29 @@ namespace Ski.Game
                 // placeSkisFromJoints: the ski frame is (ahead, shin, right) at the base under the boot.
                 var right = V3.Cross(ahead, shin);
                 var at = AddScaled(AddScaled(ankle, shin, -SkierBody.SkiBase), ahead, SkierBody.BootAhead);
+                if (SkisFree) continue;
                 var t = i == 0 ? skiL : skiR;
                 t.SetPositionAndRotation(P(at), Quaternion.LookRotation(-D(right), D(shin)));
             }
+        }
+
+        /// <summary>While the ragdoll has them, the skis go where its ski bodies are, not under the boots.</summary>
+        public bool SkisFree;
+
+        /// <summary>skier.mjs syncRagdoll: a ski at its body (rider metres), pointing along ahead with its top up.</summary>
+        public void PlaceSki(int side, V3 at, V3 ahead, V3 up)
+        {
+            var right = V3.Cross(ahead, up);
+            (side == 0 ? skiL : skiR).SetPositionAndRotation(P(at), Quaternion.LookRotation(-D(right), D(up)));
+        }
+
+        /// <summary>A loose pole or hat after a yardsale: a painted box the ragdoll moves.</summary>
+        public Transform GearPiece(string name, bool isHat, Vector3 size)
+        {
+            var go = new GameObject("Loose " + name);
+            go.AddComponent<MeshFilter>().sharedMesh = RoundedBox.Get(size.x, size.y, size.z, 2, Round * Mathf.Min(size.x, Mathf.Min(size.y, size.z)));
+            go.AddComponent<MeshRenderer>().sharedMaterial = Paint(isHat ? "hat" : "pole");
+            return go.transform;
         }
 
         public void ShowGear(bool poles_, bool hat_)

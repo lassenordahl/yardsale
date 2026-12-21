@@ -231,3 +231,37 @@ Atomic Bent 110), though `paint.mjs`'s header says it carries none. Like the kic
 public repo until you say otherwise.
 
 **Now.** Milestone 7: crashes (the ragdoll on PhysX, tumbles, the yardsale, standing up).
+
+## Milestone 7 — crashes (2026-12-20)
+
+**Latest.** A crash hands the skier to a ragdoll on PhysX, in the pose they were in, and they stand back up with the hop.
+
+- `Ski.Sim.Play.Ragdoll` holds the rules, engine-free: the 13 body parts and 2 skis of `physics/body/spec.mjs` (masses,
+  inertias, shapes), the joints with their ranges and muscles (tracking and limp gains, the protective curl), seeding
+  from the posed body (`seedRagdoll`: each part where the pose has it, leaving at the rider's velocity and pitching over
+  by crash reason, bouncing off trunks), the 17 joints read back for the rig (`bodiesToRigJoints`), the tumble nudge,
+  clothing friction, ragdoll air drag, and the soft layer holding up and dragging a body (`bodyInSnow`).
+  `RagdollPatch` samples the 96 m ground under a crash (`createLocalTerrain`), a slice a frame, ahead of the skier.
+  `RagdollTests`: the seeded body draws the pose it came from (to 2e-15 m), the spin, the trunk bounce, the tumble gate,
+  powder against groomed.
+- `Ski.Game.RagdollBody` builds them once as rigidbodies and ConfigurableJoints (slerp drives for the muscles), parked
+  kinematic below the mountain between crashes, and steps PhysX by script at 1/480 s while the skier is down: a heightfield
+  mesh of the firm base, the near trees as capsules and built things as boxes (rebuilt as the body rolls on), the
+  bindings holding the skis on, or a yardsale flinging both skis, both poles and the hat. The body dents the snowfield.
+- The session reads the pelvis while down (`SkiSession.ICrashBody`), so the camera, gates and stand-up follow the body.
+- `tools/dev capture midrun --args="-ski-drop Moguls -ski-crash 30 [-ski-yardsale] [-ski-standup 150] [-ski-ragdoll-trace]"`.
+
+![down on the moguls](captures/m7-down.png)
+![a yardsale](captures/m7-yardsale.png)
+![back up after a hop](captures/m7-standup.png)
+
+Departures:
+- The web runs its full ski-snow model (station by station) on attached skis during a crash; here an attached ski is a
+  low-friction box on the ground.
+- Jolt's swing-twist cones are three ranges per joint here (flex, twist and side), each with the web's limits.
+- Friction combines as an average, where Jolt takes the geometric mean.
+
+Spray from crashes waits for the spray track (M8).
+
+**Now.** The M8 and M9 tracks run in their own sessions (ground shader, trees, lights/night/spray, shell, Burst
+terrain); they merge here one at a time with a full test run and a build after each.

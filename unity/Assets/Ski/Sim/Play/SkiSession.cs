@@ -154,6 +154,16 @@ namespace Ski.Sim.Play
             GatePunch += (punch - GatePunch) * (1 - Math.Exp(-dt / (punch > GatePunch ? 0.035 : 0.14)));
         }
 
+        /// <summary>Whatever carries the body while the skier is down (the game's ragdoll): where its pelvis is.</summary>
+        public interface ICrashBody
+        {
+            bool Holding { get; }
+            /// <summary>Mountain units.</summary>
+            V3 Pelvis { get; }
+        }
+
+        public ICrashBody CrashBody;
+
         public RiderState S => Rider.State;
         public bool WipedOut => State != Mode.Ride;
 
@@ -185,6 +195,14 @@ namespace Ski.Sim.Play
             Place(mx, mz, h, speed * 1.6);
         }
 
+        /// <summary>Go down on the spot, as if the rider had crashed (captures and tests).</summary>
+        public void Wipeout(string reason, bool yardsale = false)
+        {
+            if (State != Mode.Ride) return;
+            Crash = new RideEvent { Type = RideEvent.Crash, Reason = reason, Yardsale = yardsale };
+            State = Mode.Down;
+        }
+
         /// <summary>Stand back up where the crash ended, skis on, pointed downhill, with a hop.</summary>
         public void StandUp()
         {
@@ -200,6 +218,7 @@ namespace Ski.Sim.Play
         /// <summary>Pelvis height above the snow in mountain units: the camera's target (skier.mjs worldPosition).</summary>
         public V3 WorldPosition()
         {
+            if (State != Mode.Ride && CrashBody != null && CrashBody.Holding) return CrashBody.Pelvis;
             var s = S;
             var c = s.Grounded ? new V3(s.N.X * BodyHeight, s.N.Y * BodyHeight, s.N.Z * BodyHeight) : airPivot;
             return new V3((s.P.X + c.X) * M, (s.P.Y + c.Y) * M, (s.P.Z + c.Z) * M);
