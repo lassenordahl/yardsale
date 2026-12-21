@@ -34,6 +34,9 @@ namespace Ski.Sim.World
         public List<Lamp> Lamps;
         public Painter Edging, Roping;
         public List<Rope> Ropes;
+        public List<ParkPaint> ParkPaints;
+        /// <summary>The snowcat's windrow along the runs (berms.mjs), built in <see cref="World.Furnish"/>.</summary>
+        public Berms Berms;
         public AnimalTracks Tracks;
         public Dictionary<string, (double x, double z)?> Landmarks;
         /// <summary>The park's entry, for the landmark drop: where and which way.</summary>
@@ -316,6 +319,15 @@ namespace Ski.Sim.World
             }
             w.Lamps = lamps;
             w.Ropes = new List<Rope>(roping.Ropes);
+            // park.mjs buildPark's drawing (its own painters), and its rope lines among the ones to duck.
+            w.ParkPaints = new List<ParkPaint>();
+            if (w.Parks != null)
+                foreach (var park in w.Parks.List)
+                {
+                    var paint = ParkPaint.Paint(park, surface);
+                    w.ParkPaints.Add(paint);
+                    w.Ropes.AddRange(paint.Soft.Ropes);
+                }
             Placements.Blocked wild = (x, z, pad) => w.Excluded(x, z, pad + .05) || ponds.Inside(x, z, pad) || w.Cabins.Exists(c => JsMath.Hypot(x - c[0], z - c[1]) < .3 + pad);
             w.Tracks = AnimalTracks.Build(surface, w.Trees, wild, w.Seed);
             RampSite nearest = null;
@@ -337,6 +349,40 @@ namespace Ski.Sim.World
                 ["ParkEntry"] = w.ParkEntry == null ? null : (w.ParkEntry.Value.x, w.ParkEntry.Value.z),
                 ["Pond"] = ponds.List.Count > 0 ? (ponds.List[0].X, ponds.List[0].Z) : null,
             };
+            // world.mjs build: the windrow along each groomed run but the mogul run, never across another run or a kicker's in-run.
+            var cut = w.Runs.FindAll(run => run.Id != 2);
+            var besideRuns = new Dictionary<Run, List<Run>>();
+            foreach (var run in cut) besideRuns[run] = w.Runs.FindAll(r => r != run);
+            w.Berms = Berms.Build(cut, (run, x, z) => !OnDeck(w, x, z) && !OnRuns(besideRuns[run], w.Links, x, z, .05));
+        }
+
+        /// <summary>world.mjs: on a kicker's deck or in-run.</summary>
+        public static bool OnDeck(WorldResult w, double x, double z)
+        {
+            foreach (var site in w.Ramps)
+            {
+                var d = Ramps.DeckAt(site, x, z, 0);
+                if (d != null && (d.Value.Lane > .02 || d.Value.Blend > .02)) return true;
+            }
+            return false;
+        }
+
+        /// <summary>world.mjs build: the debris in the open snow, kept off the runs, decks, ice, lakes, cabins, lift
+        /// posts and guards. <paramref name="cover"/> is coverAtJS.</summary>
+        public static (List<Tree> tips, List<Debris.Item> items) Litter(WorldResult w, Func<double, double, double> cover, float[] axis)
+        {
+            var posts = new List<LiftPoint>();
+            foreach (var r in w.Routes) posts.AddRange(r);
+            bool Closed(double x, double z)
+            {
+                if (OnRuns(w.Runs, w.Links, x, z, .14) || OnDeck(w, x, z) || Chute.InIce(x, z, w.Chute) || w.Ponds.Inside(x, z, .15)) return true;
+                foreach (var c in w.Cabins) if (JsMath.Hypot(x - c[0], z - c[1]) < .5) return true;
+                foreach (var p in posts) if (JsMath.Hypot(x - p.X, z - p.Z) < .3) return true;
+                foreach (var g in w.Guards) if (JsMath.Hypot(x - g.X, z - g.Z) < .6) return true;
+                return false;
+            }
+            var reach = Math.Min(24, Math.Min(axis[axis.Length - 1] - 1, -axis[0] - 1));
+            return Debris.Sites(w.Surface, cover, Closed, reach);
         }
     }
 }

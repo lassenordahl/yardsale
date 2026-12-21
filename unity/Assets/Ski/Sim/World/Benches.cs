@@ -52,5 +52,75 @@ namespace Ski.Sim.World
             }
             g.ComputeVertexNormals();
         }
+    
+        /// <summary>benches.mjs outcrops: rock shelves either side of each lift station, as flat-shaded triangles with
+        /// their snow depth (positions, depth per vertex; not indexed).</summary>
+        public static (float[] pos, float[] depth) Outcrops(Func<double, double, double> h, List<List<LiftPoint>> routes)
+        {
+            var vertices = new List<float>();
+            var depth = new List<float>();
+            void Face(double[] a, double[] b, double[] c)
+            {
+                foreach (var p in new[] { a, b, c })
+                {
+                    vertices.Add((float)p[0]); vertices.Add((float)p[1]); vertices.Add((float)p[2]);
+                    depth.Add((float)p[3]);
+                }
+            }
+            foreach (var path in routes)
+                foreach (var center in new[] { path[0], path[path.Count - 1] })
+                {
+                    double x = center.X, z = center.Z;
+                    double dx = h(x + .21, z) - h(x - .21, z), dz = h(x, z + .21) - h(x, z - .21);
+                    var len = JsMath.Hypot(dx, dz);
+                    if (len == 0) len = 1;
+                    double u = dx / len, v = dz / len;
+                    double[] Point(double a, double b, double y, double d) => new[] { x + a * u + b * v, y, z + a * v - b * u, d };
+                    var state = (uint)JsMath.ToInt32(JsMath.Round(1e6 * x));
+                    double Rand() => (state = 1664525u * state + 1013904223u) / 4294967296.0;
+                    foreach (var side in new[] { -1, 1 })
+                    {
+                        var count = 2 + (int)Math.Floor(Rand() * 3);
+                        for (var k = 0; k < count; k++)
+                        {
+                            double a = -.157 - .062 * k - .044 * Rand(), b = side * (.153 + .155 * Rand());
+                            var cp = Point(a, b, 0, 0);
+                            double cx = cp[0], cz = cp[2];
+                            double along = path[1].X - path[0].X, forward = path[1].Z - path[0].Z;
+                            var reach = JsMath.Hypot(along, forward);
+                            var cross = ((cx - x) * forward - (cz - z) * along) / reach;
+                            if (Math.Abs(cross) < .17) continue;
+                            var y = Math.Min(h(x, z) - .02, h(cx, cz) + .012 + .024 * Rand());
+                            double w = .059 + .061 * Rand(), l = .049 + .032 * Rand();
+                            var ring = new double[8][][];
+                            for (var i = 0; i < 8; i++)
+                            {
+                                var angle = i * Math.PI / 4;
+                                double da = l * Math.Sin(angle) * (.7 + .52 * Rand()), db = w * Math.Cos(angle) * (.74 + .44 * Rand());
+                                var cap = y + .51 * da + .013 * Rand();
+                                var pp = Point(a + da, b + db, 0, 0);
+                                var r1 = Point(a + da * .66, b + db * .75, cap + .012, .05);
+                                var r2 = Point(a + da, b + db, cap, .025);
+                                var r3 = Point(a + da - .007, b + db, cap - .009, .002);
+                                var r4 = Point(a + da * 1.14 - .015, b + db * 1.17, cap - .036 - .023 * Rand(), .001);
+                                var r5 = Point(a + da * 1.34 - .034, b + db * 1.4, Math.Min(cap - .112, h(pp[0], pp[2]) - .134), .001);
+                                ring[i] = new[] { r1, r2, r3, r4, r5 };
+                            }
+                            for (var i = 0; i < 8; i++)
+                            {
+                                var A = ring[i];
+                                var B = ring[(i + 1) % 8];
+                                Face(Point(a, b, y + .026, .07), B[0], A[0]);
+                                for (var j = 0; j < 4; j++)
+                                {
+                                    Face(A[j], B[j], B[j + 1]);
+                                    Face(A[j], B[j + 1], A[j + 1]);
+                                }
+                            }
+                        }
+                    }
+                }
+            return (vertices.ToArray(), depth.ToArray());
+        }
     }
 }

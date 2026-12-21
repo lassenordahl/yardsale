@@ -173,6 +173,54 @@ namespace Ski.Sim.World
             return site;
         }
 
+        static RampSite Fit(Grid grid, double x, double z, List<(double x, double y, double z, double h)> trees, Func<double, double, bool> blocked)
+        {
+            var dx = grid.Sample(x - .16, z).y - grid.Sample(x + .16, z).y;
+            var dz = grid.Sample(x, z - .16).y - grid.Sample(x, z + .16).y;
+            double d = JsMath.Hypot(dx, dz), grade = d / .32;
+            if (grade < .14 || grade > .66) return null;
+            var site = new RampSite { X = x, Z = z, Dx = dx / d, Dz = dz / d, Grade = grade, Y = grid.Sample(x, z).y };
+            foreach (var q in new[] { 0, -.09 * K, .09 * K })
+            {
+                double? prev = null;
+                for (var i = -9; i <= 10; i++)
+                {
+                    var s = .05 * K * i;
+                    var (u, v) = Point(site, s, q);
+                    var (y, snow) = grid.Sample(u, v);
+                    if (snow < .018 || blocked(u, v)) return null;
+                    if (prev != null && (prev - y < 0 || prev - y > .048 * K)) return null;
+                    if (s >= -.3 * K && s <= .15 * K && Math.Abs(y - site.Y + grade * s) > .022 * K) return null;
+                    prev = y;
+                }
+            }
+            foreach (var (tx, _, tz, h) in trees)
+            {
+                double a = tx - x, b = tz - z;
+                if (Math.Abs(a * site.Dz - b * site.Dx) < .19 * K + .2 * h && Math.Abs(a * site.Dx + b * site.Dz) < .81 * K) return null;
+            }
+            return site;
+        }
+
+        /// <summary>ramps.mjs rampSites for a streamed tile: at most one kicker, seeded by the tile's corner.</summary>
+        public static List<RampSite> TileSites(GroundMesh g, List<(double x, double y, double z, double h)> trees, Func<double, double, bool> blocked)
+        {
+            var grid = new Grid(g, false);
+            var sites = new List<RampSite>();
+            double w = grid.X1 - grid.X0, h = grid.Z1 - grid.Z0, left = grid.X0, top = grid.Z0;
+            if (Math.Min(w, h) < 1.8 * K) return sites;
+            var seed = JsMath.Imul(JsMath.ToInt32(JsMath.Round(left * 100)), 374761393) ^ JsMath.Imul(JsMath.ToInt32(JsMath.Round(top * 100)), 668265263);
+            double Next() => (uint)(seed = JsMath.Imul(seed, 1664525) + 1013904223) / 4294967296.0;
+            if (Next() > .65) return sites;
+            for (var k = 0; k < 95; k++)
+            {
+                double x = left + .9 * K + Next() * (w - 1.8 * K), z = top + .9 * K + Next() * (h - 1.8 * K);
+                var site = Fit(grid, x, z, trees, blocked);
+                if (site != null) { sites.Add(site); break; }
+            }
+            return sites;
+        }
+
         /// <summary>Seeded tries, first beside the runs, then over the whole core; each well clear of the ones before.</summary>
         public static List<RampSite> CoreRamps(GroundMesh g, List<TreeSite> trees, List<List<LiftPoint>> routes, List<double[]> cabins,
             Func<double, double, bool> blocked, (double x, double z) lip, Chute.Site chute, List<GuardSite> guards, List<RunAt> beside,

@@ -85,6 +85,7 @@ namespace Ski.Sim.Mountain
             chuteSite = world.Original ? null : world.Chute;
             runLookup = new RunLookup(world.Runs, world.Links);
             Powder = powder ?? new Powder((x, z) => InCore(x, z) ? world.Surface(x, z) : outer.Surface(x, z), axisMin, axisMax, (int)seed);
+            if (world.Berms != null) Berm = world.Berms.HeightAt;
             if (!Groves.Map.ContainsKey("core")) Groves.Set("core", world.Trees.ToArray());
         }
 
@@ -175,7 +176,10 @@ namespace Ski.Sim.Mountain
 
         // --- cover: the mountain's snow cover as the ground shader reads it ---
 
-        double AxisAt(double v)
+        /// <summary>world.mjs coverAtJS: the cover (0 to <see cref="CoverScale"/>) smoothed as the shader smooths it.</summary>
+        public double Cover(double x, double z) => coverSnow == null ? 1 : CoverAt(axis, coverSnow, outer, x, z);
+
+        static double AxisAt(float[] axis, double v)
         {
             var n = axis.Length;
             if (v <= axis[0]) return 0;
@@ -197,13 +201,12 @@ namespace Ski.Sim.Mountain
             w[3] = JsMath.Pow(t, 3) / 6;
         }
 
-        /// <summary>world.mjs coverAtJS: the cover (0 to <see cref="CoverScale"/>) smoothed as the shader smooths it.</summary>
-        public double Cover(double x, double z)
+        /// <summary>coverAtJS over any core: its axis, its vertex snow, and the generator for outside it.</summary>
+        public static double CoverAt(float[] axis, float[] snow, Winter outer, double x, double z)
         {
-            if (coverSnow == null) return 1;
             var n = axis.Length;
             if (x < axis[0] || x > axis[n - 1] || z < axis[0] || z > axis[n - 1]) return Math.Min(CoverScale, outer.LayersAt(x, z).Depth);
-            double fx = AxisAt(x), fz = AxisAt(z);
+            double fx = AxisAt(axis, x), fz = AxisAt(axis, z);
             int i = (int)Math.Floor(fx), j = (int)Math.Floor(fz);
             Span<double> wx = stackalloc double[4], wz = stackalloc double[4];
             Bs(fx - i, wx);
@@ -213,7 +216,7 @@ namespace Ski.Sim.Mountain
                 for (var b = 0; b < 4; b++)
                 {
                     int ci = Math.Min(n - 1, Math.Max(0, i + a - 1)), cj = Math.Min(n - 1, Math.Max(0, j + b - 1));
-                    v += wx[a] * wz[b] * Math.Min(CoverScale, Math.Max(0, (double)coverSnow[cj * n + ci]));
+                    v += wx[a] * wz[b] * Math.Min(CoverScale, Math.Max(0, (double)snow[cj * n + ci]));
                 }
             return v;
         }

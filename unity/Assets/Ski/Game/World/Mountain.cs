@@ -20,6 +20,7 @@ namespace Ski.Game
             mountain.Core = CoreTerrain.Create(seed);
             mountain.Core.transform.SetParent(mountain.transform, false);
             mountain.Tiles = TileStreamer.Create(mountain.Core);
+            mountain.Tiles.Groves = mountain.Groves;
             mountain.Tiles.transform.SetParent(mountain.transform, false);
             return mountain;
         }
@@ -35,6 +36,8 @@ namespace Ski.Game
             {
                 Resort = Resort.Create(transform, Core.Resort);
                 if (!Groves.Map.ContainsKey("core")) Groves.Set("core", Core.World.Trees.ToArray());
+                if (Core.Tips != null) Groves.Set("tips", Core.Tips);
+                if (Core.Litter != null) DebrisField.Create(transform, Core.Litter);
                 Forest = Forest.Create(transform, Groves);
             }
             var camera = Stage.Camera;

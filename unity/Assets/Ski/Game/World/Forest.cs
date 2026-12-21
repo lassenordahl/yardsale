@@ -170,7 +170,6 @@ namespace Ski.Game
             foreach (var group in Groves.Map.Values)
                 foreach (var t in group)
                 {
-                    if (t.Debris) continue;
                     // trees.mjs: a sphere round the crown, in view, then which level by distance over height.
                     double cx = t.X, cy = t.Y + .45 * t.H, cz = t.Z, r = .7 * t.H;
                     var centre = new Vector3(Units.SceneX(cx), Units.SceneY(cy), Units.SceneZ(cz));

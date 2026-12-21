@@ -37,11 +37,24 @@ namespace Ski.Game
         /// <summary>How far the focus moves (units) before the wanted tiles are worked out again.</summary>
         public double Replan = 1;
 
-        struct LiveTile { public GameObject Go; public Mesh Mesh; }
+        struct LiveTile { public GameObject Go; public Mesh Mesh; public GameObject Ramps; }
+
+        /// <summary>What a worker hands back: the ground, the tile's stands of trees and its kicker, if it has one.</summary>
+        sealed class Built
+        {
+            public GroundMeshes.Part Part;
+            public Ski.Sim.World.Tree[] Trees;
+            public List<float> RampPos, RampUv, RampWeight;
+            public List<int> RampIdx;
+        }
+
+        /// <summary>The mountain's groves: each tile's trees go in under its key while it is live.</summary>
+        public Ski.Sim.World.Groves Groves;
+        static Material rampMaterial;
 
         CoreTerrain core;
         readonly Dictionary<long, LiveTile> live = new();
-        readonly Dictionary<long, Task<GroundMeshes.Part>> pending = new();
+        readonly Dictionary<long, Task<Built>> pending = new();
         readonly Stack<LiveTile> spare = new();
         readonly HashSet<long> wantedIds = new();
         readonly List<long> scratch = new();
@@ -120,8 +133,10 @@ namespace Ski.Game
             {
                 var tile = live[id];
                 tile.Go.SetActive(false);
+                if (tile.Ramps != null) { Destroy(tile.Ramps.GetComponent<MeshFilter>().sharedMesh); Destroy(tile.Ramps); tile.Ramps = null; }
                 spare.Push(tile);
                 live.Remove(id);
+                Groves?.Remove(GroveKey(id));
             }
         }
 
@@ -140,7 +155,8 @@ namespace Ski.Game
                     Debug.LogError($"[Ski] Tile {id >> 32}:{(int)id} failed: {task.Exception?.GetBaseException()}");
                     continue;
                 }
-                var part = task.Result;
+                var built = task.Result;
+                var part = built.Part;
                 if (!wantedIds.Contains(id)) { part.Release(); continue; }
                 LiveTile tile;
                 if (spare.Count > 0)
@@ -154,7 +170,19 @@ namespace Ski.Game
                     var mesh = GroundMeshes.Upload(part);
                     tile = new LiveTile { Mesh = mesh, Go = GroundMeshes.Spawn(transform, mesh, "Tile") };
                 }
+                if (built.RampIdx != null && built.RampIdx.Count > 0)
+                {
+                    if (rampMaterial == null)
+                    {
+                        var paint = Resources.Load<Texture2D>("Textures/RampPaint");
+                        paint.wrapMode = TextureWrapMode.Clamp;
+                        rampMaterial = new Material(Resources.Load<Shader>("Shaders/Ramp")) { name = "Ramp" };
+                        rampMaterial.SetTexture("_Paint", paint);
+                    }
+                    tile.Ramps = MountainMesh.Spawn(tile.Go.transform.parent, MountainMesh.Build("Tile kicker", built.RampPos, built.RampIdx, built.RampUv, built.RampWeight), rampMaterial);
+                }
                 live[id] = tile;
+                Groves?.Set(GroveKey(id), built.Trees);
             }
             Pump();
         }
@@ -173,7 +201,9 @@ namespace Ski.Game
             }
         }
 
-        GroundMeshes.Part Build(CoreGrid grid, float[] axis, double seed, int i, int j)
+        static string GroveKey(long id) => "tile " + (id >> 32) + ":" + (int)id;
+
+        Built Build(CoreGrid grid, float[] axis, double seed, int i, int j)
         {
             if (!kits.TryTake(out var kit) || kit.H.WorldSeed != seed) kit = new Kit(seed);
             try
@@ -213,7 +243,42 @@ namespace Ski.Game
                 GroundNormals.Smooth(p, tile.Indices, normals, 2, kit.Pinned, Kit.Buffer(ref kit.Sum, p.Length), groom);
                 kit.H.TrimCaches(KitCache);
                 kit.Wild.TrimCaches();
-                return GroundMeshes.Convert("Tile", p, normals, tile.Snow, null, count, tile.Indices, tile.Indices.Length, groom);
+                // stream.mjs: the tile's stands (none on the line of a knoll, a drop or a kicker), then its kicker, clear of
+                // them and of anything packed.
+                var stands = new List<Ski.Sim.World.Tree>();
+                Ski.Sim.World.Trees.Stands(p, normals, tile.Snow, groom, stands);
+                stands.RemoveAll(t => kit.Wild.Clear(t.X, t.Z));
+                var built = new Built { Trees = stands.ToArray() };
+                var packed = new Dictionary<long, List<(double x, double z)>>();
+                for (var v = 0; v < count; v++)
+                    if (groom[4 * v + 2] > 0)
+                    {
+                        double x = p[3 * v], z = p[3 * v + 2];
+                        var key = ((long)Math.Floor(x / .3) << 32) ^ ((long)Math.Floor(z / .3) & 0xffffffffL);
+                        if (!packed.TryGetValue(key, out var list)) packed[key] = list = new List<(double, double)>();
+                        list.Add((x, z));
+                    }
+                bool Packed(double x, double z)
+                {
+                    long ci = (long)Math.Floor(x / .3), cj = (long)Math.Floor(z / .3);
+                    for (var dj = -1; dj <= 1; dj++)
+                        for (var di = -1; di <= 1; di++)
+                            if (packed.TryGetValue(((ci + di) << 32) ^ ((cj + dj) & 0xffffffffL), out var list))
+                                foreach (var (u, w) in list)
+                                    if ((u - x) * (u - x) + (w - z) * (w - z) < .09) return true;
+                    return false;
+                }
+                var treeSpots = new List<(double, double, double, double)>();
+                foreach (var t in stands) treeSpots.Add((t.X, t.Y, t.Z, t.H));
+                var g = new Ski.Sim.World.GroundMesh { Position = p, Snow = tile.Snow, Index = tile.Indices };
+                var ramps = Ski.Sim.World.Ramps.TileSites(g, treeSpots, (x, z) => (z < -30 && z > -39 && Math.Abs(x - 4.5) < 4) || Packed(x, z));
+                if (ramps.Count > 0)
+                {
+                    built.RampPos = new List<float>(); built.RampUv = new List<float>(); built.RampWeight = new List<float>(); built.RampIdx = new List<int>();
+                    Ski.Sim.World.Ramps.Geometry(g, ramps, false, built.RampPos, built.RampUv, built.RampWeight, built.RampIdx);
+                }
+                built.Part = GroundMeshes.Convert("Tile", p, normals, tile.Snow, null, count, tile.Indices, tile.Indices.Length, groom);
+                return built;
             }
             finally
             {
@@ -228,7 +293,7 @@ namespace Ski.Game
             foreach (var tile in spare)
                 if (tile.Mesh != null) Destroy(tile.Mesh);
             foreach (var task in pending.Values)
-                task.ContinueWith(t => { if (t.Status == TaskStatus.RanToCompletion) t.Result.Release(); });
+                task.ContinueWith(t => { if (t.Status == TaskStatus.RanToCompletion) t.Result.Part.Release(); });
         }
     }
 }

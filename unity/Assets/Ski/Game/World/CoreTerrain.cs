@@ -36,6 +36,9 @@ namespace Ski.Game
         /// <summary>The resort's painted structures, batched in scene space, waiting for <see cref="Resort"/>.</summary>
         public ResortBuild Resort { get; private set; }
         public double PrepareMs { get; private set; }
+        /// <summary>Buried spruce tops and what lies in the open snow (debris.mjs).</summary>
+        public Ski.Sim.World.Tree[] Tips { get; private set; }
+        public List<Ski.Sim.World.Debris.Item> Litter { get; private set; }
 
         IEnumerator Start()
         {
@@ -84,7 +87,19 @@ namespace Ski.Game
             GroundNormals.Smooth(p, mesh.Index, normals, 2, mesh.Groom);
             var normalsDone = DateTime.UtcNow;
             var parts = Chunks(mesh, grid.AxisCopy());
+            // benches.mjs outcrops: rock at the lift stations, drawn with the ground's own material (no cover map).
+            var (stone, stoneSnow) = Benches.Outcrops(world.H, world.Routes);
+            if (stone.Length > 0)
+            {
+                var order = new int[stone.Length / 3];
+                for (var i = 0; i < order.Length; i++) order[i] = i;
+                parts.Add(GroundMeshes.Convert("Outcrops", stone, GroundNormals.Compute(stone, order), stoneSnow, null, order.Length, order, order.Length));
+            }
             var chunked = DateTime.UtcNow;
+            var coreAxis = grid.AxisCopy();
+            var (tips, litter) = Ski.Sim.World.World.Litter(world, (x, z) => SkierGround.CoverAt(coreAxis, mesh.Snow, winter, x, z), coreAxis);
+            Tips = tips.ToArray();
+            Litter = litter;
             var resort = ResortBuild.Build(world);
             PrepareMs = (DateTime.UtcNow - started).TotalMilliseconds;
             Debug.Log($"[Ski] Core seed {seed}: terrain {(generated - started).TotalMilliseconds:0} ms, world {(prepared - generated).TotalMilliseconds:0} ms, " +

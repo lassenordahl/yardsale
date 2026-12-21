@@ -25,6 +25,7 @@ namespace Ski.Game
             ["empty"] = _ => Empty(),
             ["terrain"] = _ => TerrainOverview(),
             ["midrun"] = _ => MidRun(),
+            ["landmark"] = _ => Landmark(),
             ["perf"] = c => PerfTrace.Run(c.Output),
         };
 
@@ -99,6 +100,40 @@ namespace Ski.Game
             while (!game.Mountain.TilesReady && Time.realtimeSinceStartup - start < 60) yield return null;
             var s = game.Session;
             Debug.Log($"[Ski] Mid-run shot: {s.S.Speed:0.0} m/s, {s.SnowType()}, {s.DistanceM:0} m, wiped out {s.WipedOut}, {game.Mountain.Tiles.Live} tiles.");
+        }
+
+        /// <summary>
+        /// Looking down on a landmark of the world (<c>-ski-at Park</c>, Pond, Ramp, Lifts, Chute ...; the names in
+        /// WorldResult.Landmarks), from <c>-ski-cam-dist</c> metres (default 120) to the south, <c>-ski-cam-tilt</c>
+        /// degrees down (default 50). <c>-ski-hour</c> is kept for the look shots.
+        /// </summary>
+        static IEnumerator Landmark()
+        {
+            var mountain = Mountain.Build(LaunchArgs.Float("-ski-seed", 178));
+            mountain.Radius = 12;
+            while (!mountain.Core.Ready)
+            {
+                if (mountain.Core.Failure != null) yield break;
+                yield return null;
+            }
+            var name = LaunchArgs.Value("-ski-at", "Park");
+            if (!mountain.Core.World.Landmarks.TryGetValue(name, out var at) || at == null)
+            {
+                Debug.LogError($"[Ski] Landmark shot: no landmark {name}. Known: {string.Join(", ", mountain.Core.World.Landmarks.Keys)}");
+                yield break;
+            }
+            var (x, z) = at.Value;
+            var target = SceneUnits.Point(x, mountain.Core.World.Surface(x, z), z);
+            mountain.Focus = target;
+            float distance = LaunchArgs.Float("-ski-cam-dist", 120), tilt = LaunchArgs.Float("-ski-cam-tilt", 50) * Mathf.Deg2Rad;
+            var camera = Stage.Camera;
+            camera.fieldOfView = 40;
+            camera.transform.position = target + new Vector3(0, distance * Mathf.Sin(tilt), -distance * Mathf.Cos(tilt));
+            camera.transform.LookAt(target);
+            var start = Time.realtimeSinceStartup;
+            while (!mountain.TilesReady && Time.realtimeSinceStartup - start < 60) yield return null;
+            for (var i = 0; i < 30; i++) yield return null; // the forest and resort come up the frame after the core
+            Debug.Log($"[Ski] Landmark shot: {name} at ({x:0.00}, {z:0.00}).");
         }
 
         /// <summary>Seed 178 from the south-east, high, the core and its tiles in view.</summary>

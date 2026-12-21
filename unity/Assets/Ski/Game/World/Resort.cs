@@ -19,6 +19,12 @@ namespace Ski.Game
         public const double Area = 16; // mountain units across one batch
         public readonly Dictionary<(int, int), PaintedMeshes.Batch> Static = new();
         public readonly List<(LiftLine line, PaintedMeshes.Batch chair)> Lifts = new();
+        /// <summary>ramps.mjs rampGeometry for the core's kickers (mountain units).</summary>
+        public readonly List<float> RampPos = new(), RampUv = new(), RampWeight = new();
+        public readonly List<int> RampIdx = new();
+        public readonly List<double[]> Banners = new();
+        public List<Tarns.Sheet> Tarns;
+        public AnimalTracks Tracks;
 
         void Add(Painted p)
         {
@@ -53,6 +59,17 @@ namespace Ski.Game
                     r.Add(layer);
             r.Add(w.Edging.Named("Piste netting and floodlights"));
             r.Add(w.Roping.Named("Rope lines"));
+            foreach (var park in w.ParkPaints ?? new List<ParkPaint>())
+            {
+                r.Add(park.Solid.Named("Park fences and gate"));
+                r.Add(park.Soft.Named("Park rope lines"));
+                r.Add(park.Deck.Named("Park boxes"));
+                r.Banners.Add(park.Banner);
+            }
+            r.Tracks = w.Tracks;
+            r.Tarns = Ski.Sim.Paint.Tarns.Sheets(w.Ponds.List, w.BareSurface);
+            r.Add(Ski.Sim.Paint.Tarns.Boulders(w.Ponds.List, w.BareSurface));
+            if (w.Ramps.Count > 0) Ramps.Geometry(w.Bare, w.Ramps, true, r.RampPos, r.RampUv, r.RampWeight, r.RampIdx);
             return r;
         }
     }
@@ -75,6 +92,8 @@ namespace Ski.Game
         }
 
         readonly List<Lift> lifts = new();
+        readonly List<Material> tarns = new();
+        static readonly int TimeId = Shader.PropertyToID("_Time2");
         public double Seconds;
         public bool Animate = true;
 
@@ -103,6 +122,49 @@ namespace Ski.Game
                 };
                 resort.lifts.Add(lift);
             }
+            if (build.RampIdx.Count > 0)
+            {
+                var paint = Resources.Load<Texture2D>("Textures/RampPaint");
+                paint.wrapMode = TextureWrapMode.Clamp;
+                paint.anisoLevel = 4;
+                var material = new Material(Resources.Load<Shader>("Shaders/Ramp")) { name = "Ramp" };
+                material.SetTexture("_Paint", paint);
+                MountainMesh.Spawn(resort.transform, MountainMesh.Build("Kickers", build.RampPos, build.RampIdx, build.RampUv, build.RampWeight), material);
+            }
+            var tarnShader = Resources.Load<Shader>("Shaders/Tarn");
+            foreach (var sheet in build.Tarns ?? new List<Tarns.Sheet>())
+            {
+                var material = new Material(tarnShader) { name = sheet.Site.Kind + " tarn" };
+                material.SetFloat("_Kind", sheet.Kind);
+                material.SetVector("_Site", new Vector4((float)sheet.Site.X, (float)sheet.Site.Z, (float)sheet.Site.R, (float)sheet.Site.Phase));
+                material.SetVector("_Hole", new Vector4((float)sheet.HoleX, (float)sheet.HoleZ, 0, 0));
+                resort.tarns.Add(material);
+                MountainMesh.Spawn(resort.transform, MountainMesh.Build(material.name, sheet.Pos, sheet.Idx, sheet.Shore, normals: false), material);
+            }
+            if (build.Tracks != null && build.Tracks.Idx.Count > 0)
+            {
+                var material = new Material(Resources.Load<Shader>("Shaders/Prints")) { name = "Animal tracks" };
+                MountainMesh.Spawn(resort.transform, MountainMesh.Build("Animal tracks", build.Tracks.Pos, build.Tracks.Idx, build.Tracks.Uv, build.Tracks.Shade, normals: false), material);
+            }
+            if (build.Banners.Count > 0)
+            {
+                var pos = new List<float>();
+                var uv = new List<float>();
+                var idx = new List<int>();
+                foreach (var q in build.Banners)
+                {
+                    var first = pos.Count / 3;
+                    foreach (var v in q) pos.Add((float)v);
+                    uv.AddRange(new[] { 0f, 0, 1, 0, 1, 1, 0, 1 });
+                    idx.AddRange(new[] { first, first + 1, first + 2, first, first + 2, first + 3 });
+                }
+                var picture = Resources.Load<Texture2D>("Textures/ParkBanner");
+                picture.anisoLevel = 4;
+                picture.wrapMode = TextureWrapMode.Clamp;
+                var material = new Material(Resources.Load<Shader>("Shaders/Banner")) { name = "Park banner" };
+                material.SetTexture("_MainTex", picture);
+                MountainMesh.Spawn(resort.transform, MountainMesh.Build("Park banners", pos, idx, uv, normals: false), material);
+            }
             resort.Pose();
             return resort;
         }
@@ -122,6 +184,7 @@ namespace Ski.Game
             using var _ = ChairsMarker.Auto();
             if (Animate) Seconds += Time.deltaTime;
             Pose();
+            foreach (var m in tarns) m.SetFloat(TimeId, (float)Seconds);
             foreach (var lift in lifts)
                 if (lift.Seats.Length > 0) Graphics.RenderMeshInstanced(lift.Params, lift.Chair, 0, lift.Seats);
         }
