@@ -34,8 +34,20 @@ namespace Ski.Sim.World
             Length = curve.GetLength();
         }
 
+        readonly Func<double, RunAt> custom;
+
+        /// <summary>A run given by its own stations (the test pistes of gates.test.mjs).</summary>
+        public Run(int id, double length, Func<double, RunAt> at)
+        {
+            Id = id;
+            Length = length;
+            custom = at;
+            Points = Array.Empty<(double, double)>();
+        }
+
         public RunAt At(double s)
         {
+            if (custom != null) return custom(s);
             var t = Groom.Clamp(s / Length);
             var p = curve.GetPointAt(t);
             var d = curve.GetTangentAt(t);

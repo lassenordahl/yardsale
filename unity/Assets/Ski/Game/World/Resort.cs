@@ -25,6 +25,19 @@ namespace Ski.Game
         public readonly List<double[]> Banners = new();
         public List<Tarns.Sheet> Tarns;
         public AnimalTracks Tracks;
+        /// <summary>Each race course on its own, to be redrawn as its gates fold (gates.mjs).</summary>
+        public readonly List<(RaceCourse course, PaintedMeshes.Batch batch)> Courses = new();
+
+        /// <summary>world.mjs structures.objects less its skip list: what the solids grid reads.</summary>
+        public readonly List<(Painted, bool)> Solids = new();
+        /// <summary>solids.mjs, built on the worker from <see cref="Solids"/>.</summary>
+        public SolidGrid Grid;
+
+        void Add(Painted p, bool solid)
+        {
+            if (solid && p != null) Solids.Add((p, false));
+            Add(p);
+        }
 
         void Add(Painted p)
         {
@@ -46,22 +59,27 @@ namespace Ski.Game
             for (var i = 0; i < w.Routes.Count; i++)
             {
                 var line = LiftLine.Build(w.Routes[i], surface, i == 0 ? 0xc6442cu : 0xd4792du);
-                r.Add(line.Mesh);
+                r.Add(line.Mesh, solid: true);
                 var chair = new PaintedMeshes.Batch { Name = "Chair " + i };
                 chair.Add(line.Chair, local: true);
                 r.Lifts.Add((line, chair));
             }
-            foreach (var g in Guard.Groups(surface, w.Excluded, w.Guards)) r.Add(g);
-            r.Add(Snowcat.Build(surface, w.Runs));
-            foreach (var course in w.Courses) r.Add(course.Mesh);
+            foreach (var g in Guard.Groups(surface, w.Excluded, w.Guards)) r.Add(g, solid: true);
+            r.Add(Snowcat.Build(surface, w.Runs), solid: true);
+            foreach (var course in w.Courses)
+            {
+                var batch = new PaintedMeshes.Batch { Name = "Race course " + course.RunId };
+                batch.Add(course.Mesh);
+                r.Courses.Add((course, batch));
+            }
             foreach (var c in w.Cabins)
                 foreach (var layer in Cabin.Build(surface, c[0], c[1], c[2], c.Length > 3 ? c[3] : 178))
-                    r.Add(layer);
-            r.Add(w.Edging.Named("Piste netting and floodlights"));
+                    r.Add(layer, solid: true);
+            r.Add(w.Edging.Named("Piste netting and floodlights"), solid: true);
             r.Add(w.Roping.Named("Rope lines"));
             foreach (var park in w.ParkPaints ?? new List<ParkPaint>())
             {
-                r.Add(park.Solid.Named("Park fences and gate"));
+                r.Add(park.Solid.Named("Park fences and gate"), solid: true);
                 r.Add(park.Soft.Named("Park rope lines"));
                 r.Add(park.Deck.Named("Park boxes"));
                 r.Banners.Add(park.Banner);
@@ -70,6 +88,8 @@ namespace Ski.Game
             r.Tarns = Ski.Sim.Paint.Tarns.Sheets(w.Ponds.List, w.BareSurface);
             r.Add(Ski.Sim.Paint.Tarns.Boulders(w.Ponds.List, w.BareSurface));
             if (w.Ramps.Count > 0) Ramps.Geometry(w.Bare, w.Ramps, true, r.RampPos, r.RampUv, r.RampWeight, r.RampIdx);
+            // skier.mjs: cells of 0.4 m against a 1.7 m body.
+            r.Grid = SolidGrid.Build(r.Solids, surface, .4 * Units.Metre, 1.7 * Units.Metre);
             return r;
         }
     }
@@ -93,6 +113,7 @@ namespace Ski.Game
 
         readonly List<Lift> lifts = new();
         readonly List<Material> tarns = new();
+        readonly Dictionary<RaceCourse, (Mesh mesh, PaintedVertex[] vertices)> courses = new();
         static readonly int TimeId = Shader.PropertyToID("_Time2");
         public double Seconds;
         public bool Animate = true;
@@ -141,6 +162,12 @@ namespace Ski.Game
                 resort.tarns.Add(material);
                 MountainMesh.Spawn(resort.transform, MountainMesh.Build(material.name, sheet.Pos, sheet.Idx, sheet.Shore, normals: false), material);
             }
+            foreach (var (course, batch) in build.Courses)
+            {
+                var mesh = PaintedMeshes.Upload(batch, dynamic: true);
+                PaintedMeshes.Spawn(resort.transform, mesh);
+                resort.courses[course] = (mesh, batch.Vertices.ToArray());
+            }
             if (build.Tracks != null && build.Tracks.Idx.Count > 0)
             {
                 var material = new Material(Resources.Load<Shader>("Shaders/Prints")) { name = "Animal tracks" };
@@ -167,6 +194,21 @@ namespace Ski.Game
             }
             resort.Pose();
             return resort;
+        }
+
+        /// <summary>gates.mjs draw: the courses whose poles moved, rewritten from the sim's folded positions.</summary>
+        public void Fold(Ski.Sim.Play.Gates gates)
+        {
+            if (gates == null) return;
+            foreach (var set in gates.Changed)
+            {
+                if (!courses.TryGetValue(set.Course, out var drawn)) continue;
+                var v = drawn.vertices;
+                var o = set.Out;
+                for (var k = 0; k < v.Length; k++)
+                    v[k].Position = new Unity.Mathematics.float3(Units.SceneX(o[3 * k]), Units.SceneY(o[3 * k + 1]), Units.SceneZ(o[3 * k + 2]));
+                PaintedMeshes.Rewrite(drawn.mesh, v);
+            }
         }
 
         void Pose()

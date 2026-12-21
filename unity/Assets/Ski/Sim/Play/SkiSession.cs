@@ -55,6 +55,24 @@ namespace Ski.Sim.Play
         /// <summary>A drop happened: the camera snaps round (view.js dropSkier).</summary>
         public event Action OnDropped;
 
+        /// <summary>The snow the skier has moved (snowfield.mjs): the rider reads it, the ground shader draws it.</summary>
+        public readonly Ski.Sim.Snow.Snowfield Snowfield = new(Units.Metre);
+
+        /// <summary>The race gates (gates.mjs), or null on a mountain without courses.</summary>
+        public readonly Gates Gates;
+        /// <summary>skier.mjs gateCue: how far into the move that clears a pole (W), the hit itself (Punch), which side.</summary>
+        public double GateW, GatePunch;
+        public bool GateRight, GateOver;
+        public string GateKind = "slalom";
+        double gateHold;
+        /// <summary>0..1: folding down under a rope line (skier.mjs ducking).</summary>
+        public double Duck { get; private set; }
+        double duckHold;
+        struct RopeSeg { public double Ax, Az, Bx, Bz, Y; }
+        readonly List<RopeSeg> ropeSegs = new();
+        /// <summary>Snow shaken off a pole this frame: (x, y, z, count) in mountain units, for the spray.</summary>
+        public readonly List<(double x, double y, double z, int count)> GateBursts = new();
+
         V3 airPivot;
         bool hasLast;
         double lastX, lastZ;
@@ -67,7 +85,70 @@ namespace Ski.Sim.Play
             Ground = ground;
             Rider = new Rider(ground, feel ?? Feel.Defaults(), ski ?? Skis.AllMountain);
             ground.Velocity = () => Rider.State.V;
+            ground.TracksAt = (x, z) => { var a = Snowfield.At(x, z); return (a.Compaction, a.HeightM); };
             ground.RebuildSolids();
+            var world = ground.World;
+            if (world?.Courses != null && world.Courses.Count > 0) Gates = new Gates(world.Courses, M, world.Surface);
+            if (world?.Ropes != null)
+                foreach (var line in world.Ropes)
+                    for (var i = 1; i < line.Poles.Count; i++)
+                    {
+                        var a = line.Poles[i - 1];
+                        var b = line.Poles[i];
+                        // The sag in the middle.
+                        ropeSegs.Add(new RopeSeg { Ax = a.x / M, Az = a.z / M, Bx = b.x / M, Bz = b.z / M, Y = (Math.Min(a.y, b.y) + line.Height) / M - 0.16 });
+                    }
+        }
+
+        /// <summary>skier.mjs ropeAhead: seconds until the path crosses a rope low enough to matter, or infinity.</summary>
+        double RopeAhead(RiderState s, double within)
+        {
+            double px = s.P.X, pz = s.P.Z, vx = s.V.X, vz = s.V.Z;
+            var soonest = double.PositiveInfinity;
+            foreach (var g in ropeSegs)
+            {
+                if (Math.Abs(g.Ax - px) > 16 || Math.Abs(g.Az - pz) > 16) continue;
+                double ex = g.Bx - g.Ax, ez = g.Bz - g.Az, den = vx * ez - vz * ex;
+                if (Math.Abs(den) < 1e-6) continue;
+                double t = ((g.Ax - px) * ez - (g.Az - pz) * ex) / den, u = ((g.Ax - px) * vz - (g.Az - pz) * vx) / den;
+                if (t < -0.02 || t > within || u < -0.03 || u > 1.03 || s.P.Y + s.V.Y * t > g.Y + 0.2) continue;
+                if (t < soonest) soonest = t;
+            }
+            return soonest;
+        }
+
+        void RideRopes(double dt)
+        {
+            var t = ropeSegs.Count > 0 ? RopeAhead(S, 0.45) : double.PositiveInfinity;
+            if (t < 0.45) duckHold = Math.Max(duckHold, t + 0.18);
+            duckHold = Math.Max(0, duckHold - dt);
+            Duck += ((duckHold > 0 ? 1 : 0) - Duck) * (1 - Math.Exp(-dt / (duckHold > 0 ? 0.06 : 0.14)));
+        }
+
+        static double Smooth01(double t) { t = Math.Max(0, Math.Min(1, t)); return t * t * (3 - 2 * t); }
+
+        void RideGates(double dt)
+        {
+            if (Gates == null) return;
+            var s = S;
+            double want = 0, punch = 0;
+            foreach (var hit in Gates.Touch(s))
+            {
+                Rider.Knock(hit.Keep, hit.Over ? 0.08 : 0);
+                GateRight = !hit.Left; GateKind = hit.Kind; GateOver = hit.Over;
+                gateHold = 0.14;
+                GateBursts.Add((hit.X, hit.Y + 0.3 * M, hit.Z, hit.Over ? 8 : 4));
+            }
+            if (gateHold > 0) { gateHold -= dt; want = punch = 1; }
+            else if (s.Grounded && Gates.AheadOf(s, out var next))
+            {
+                GateRight = !next.Left; GateKind = next.Kind; GateOver = next.Over;
+                want = 1 - Smooth01((next.T - 0.1) / 0.3);
+                punch = 1 - Smooth01(next.T / 0.16);
+            }
+            if (!s.Grounded) want = punch = 0;
+            GateW += (want - GateW) * (1 - Math.Exp(-dt / (want > GateW ? 0.05 : 0.16)));
+            GatePunch += (punch - GatePunch) * (1 - Math.Exp(-dt / (punch > GatePunch ? 0.035 : 0.14)));
         }
 
         public RiderState S => Rider.State;
@@ -83,6 +164,7 @@ namespace Ski.Sim.Play
             State = Mode.Ride;
             Crash = null;
             Trick = null;
+            Duck = duckHold = 0;
             airPivot = new V3(S.N.X * BodyHeight, S.N.Y * BodyHeight, S.N.Z * BodyHeight);
             hasLast = true;
             lastX = mx;
@@ -202,6 +284,11 @@ namespace Ski.Sim.Play
                     }
                 }
                 else Skimming = false;
+                if (State == Mode.Ride)
+                {
+                    RideGates(dt);
+                    RideRopes(dt);
+                }
                 if ((int)(Clock * 2) != (int)((Clock - dt) * 2)) Ground.RebuildSolids();
                 // poseRide's pivot: the middle of the body in the air, drifting toward the snow below.
                 var s = S;
@@ -219,7 +306,11 @@ namespace Ski.Sim.Play
             {
                 var dm = JsMath.Hypot(wp.X - lastX, wp.Z - lastZ) / M;
                 if (dm < 20) DistanceM += dm;
+                // A tumbling body takes the gates down with it.
+                if (Gates != null && State != Mode.Ride && dm < 20 && dt > 0)
+                    Gates.Sweep(new V3(wp.X / M, wp.Y / M - BodyHeight, wp.Z / M), (wp.X - lastX) / M / dt, (wp.Z - lastZ) / M / dt);
             }
+            Gates?.Update(dt);
             hasLast = true;
             lastX = wp.X;
             lastZ = wp.Z;
@@ -277,12 +368,14 @@ namespace Ski.Sim.Play
         /// <summary>One frame (view.js draw, ski mode): read the keys, step the skier, finish and lift.</summary>
         public void Frame(double dtSec, in HeldKeys keys, double camAngle, double orbitDeg)
         {
+            GateBursts.Clear();
             var input = Controls.Read(keys, S, WipedOut, camAngle, orbitDeg);
             // At the bottom the skier throws the skis sideways and stops, whatever is held.
             if (Finished) input = new RideInput { Slide = 1 };
             StepSkier(dtSec, input);
             if (++frames % 240 == 0) Ground.TrimCaches();
             var wp = WorldPosition();
+            Snowfield.Recenter(wp.X, wp.Z);
             var r = JsMath.Hypot(wp.X, wp.Z);
             if (!Finished && r > BaseRadius && !WipedOut) FinishedAt = Clock;
             if (Finished && Clock - FinishedAt > LiftDelay) Summit();

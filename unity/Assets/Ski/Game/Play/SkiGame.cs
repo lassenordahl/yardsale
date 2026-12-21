@@ -56,7 +56,8 @@ namespace Ski.Game
             var world = Mountain.Core.World;
             var axis = Mountain.Core.Axis;
             var groves = Mountain.Groves;
-            var work = Task.Run(() => new SkierGround(world, axis, groves));
+            var solids = Mountain.Core.Resort.Grid;
+            var work = Task.Run(() => new SkierGround(world, axis, groves) { Built = solids });
             while (!work.IsCompleted) yield return null;
             if (work.IsFaulted)
             {
@@ -64,6 +65,7 @@ namespace Ski.Game
                 yield break;
             }
             Session = new SkiSession(work.Result);
+            SnowfieldView.Create(transform, Session.Snowfield);
             Session.RestoreBeacon(SkiPrefs.LoadBeacon(Seed));
             Session.OnBeaconChanged += b => SkiPrefs.SaveBeacon(Seed, b);
             Chase = new ChaseCam(SkiPrefs.LoadCamera());
@@ -98,6 +100,7 @@ namespace Ski.Game
             Commands();
             var held = Input.Held();
             Session.Frame(dt, held, Chase.Angle, Chase.Cam.Orbit);
+            Mountain.Resort?.Fold(Session.Gates);
             if (Input is ScriptedSkiInput scripted) scripted.Frame++;
             Frames++;
         }

@@ -167,7 +167,28 @@ drawn in Arial Black, not Poppins (no Poppins in this repo).
 The world takes about 5.4 s to prepare in the Mono player (normals 1.1 s, chunks 0.8 s): Burst and IL2CPP are for
 milestone 8.
 
-**Now.** Milestone 5: snow and collisions.
-
 **Needs you.** The kicker art says "Red Bull", as `ramps.mjs` draws it on the web. This repo is public: keep the
 brand name, or should the kickers carry something else? Ported as is until you say.
+
+## Milestone 5 — snow and collisions (2026-12-20)
+
+**Latest.** What the skier runs into, ducks under, knocks over and presses into the snow.
+
+- `SolidGrid` (solids.mjs): the built things (lift lines, guards, the snowcat, cabins, piste netting and floodlight
+  masts, the park's fences) read from their painted meshes onto 0.4 m cells, kept where they cross a 1.7 m body. A cable
+  overhead is open, a tower is a wall. Built once on the worker with the resort, handed to the skier's ground.
+- Trees as before (trunk stops, branches brush, saplings and buried tops are skied through).
+- Rope lines: the skier folds down to pass under (skier.mjs ropeAhead/duck), from the world's and the park's ropes.
+- Race gates fold (gates.mjs `Gates`): run over, blocked aside, jumped, a GS panel down as one with its cloth, the
+  body told a pole is coming; a tumbling body sweeps them down. The drawn courses are their own dynamic meshes,
+  rewritten only on the frames a pole moves.
+- `Snowfield` (snowfield.mjs): sparse 128-texel tiles over the whole mountain; press, pile, stamp, sample. The rider
+  reads packed snow and ruts ahead from it. On the GPU it is a 3072² wrapping window that takes only the changed rows,
+  through one 128² staging texture and `Graphics.CopyTexture`. The skis stamp it once milestone 6 gives them ankles and
+  toes; the ground shader draws it in milestone 8.
+- Snow under the skier as before: powder bake, rock where the cover runs out, chute ice, lake ice and the park boxes'
+  slick decks.
+- Tests: `GatesTests` and `SnowfieldTests` (gates.test.mjs and snowfield.test.mjs ported), `SolidsTests` (a lift's
+  terminal is solid and the span between towers open; a cabin wall and a tree trunk stop the skier).
+
+**Now.** Milestone 6: the character.

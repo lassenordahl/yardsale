@@ -58,7 +58,16 @@ namespace Ski.Tests.Sim
             chase.Snap(session.WorldPosition());
             frame = 0;
             var tricks = session.TricksNamed;
-            var bytes = Allocated(Step, 2399);
+            long bytes = 0;
+            Step();
+            for (var i = 0; i < 2399; i++)
+            {
+                var b0 = GC.GetAllocatedBytesForCurrentThread();
+                Step();
+                var d = GC.GetAllocatedBytesForCurrentThread() - b0;
+                if (d > 0) Console.WriteLine($"allocated at frame {frame} +{d} bytes, trick {session.Trick}");
+                bytes += d;
+            }
             tricks = session.TricksNamed - tricks;
             Console.WriteLine($"{bytes} bytes, {tricks} tricks named");
             Assert.That(bytes <= 2048 * tricks, $"{bytes} bytes over the replayed run with {tricks} tricks named");

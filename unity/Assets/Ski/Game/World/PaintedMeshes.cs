@@ -83,9 +83,10 @@ namespace Ski.Game
             public bool Empty => Vertices.Count == 0;
         }
 
-        public static Mesh Upload(Batch batch)
+        public static Mesh Upload(Batch batch, bool dynamic = false)
         {
             var mesh = new Mesh { name = batch.Name };
+            if (dynamic) mesh.MarkDynamic();
             var count = batch.Vertices.Count;
             mesh.SetVertexBufferParams(count, Layout);
             var vertices = NoAllocHelpers(batch.Vertices);
@@ -103,8 +104,14 @@ namespace Ski.Game
             mesh.subMeshCount = 1;
             mesh.SetSubMesh(0, new SubMeshDescriptor(0, batch.Indices.Count) { bounds = bounds, vertexCount = count }, Quiet);
             mesh.bounds = bounds;
-            mesh.UploadMeshData(true);
+            if (!dynamic) mesh.UploadMeshData(true);
             return mesh;
+        }
+
+        /// <summary>Rewrites a dynamic mesh's vertices (same count and order) from <paramref name="vertices"/>.</summary>
+        public static void Rewrite(Mesh mesh, PaintedVertex[] vertices)
+        {
+            mesh.SetVertexBufferData(vertices, 0, 0, vertices.Length, 0, Quiet);
         }
 
         static PaintedVertex[] NoAllocHelpers(List<PaintedVertex> list) => list.ToArray();

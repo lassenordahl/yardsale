@@ -1,0 +1,111 @@
+using System;
+using System.Collections.Generic;
+using Ski.Sim.Mountain;
+using Ski.Sim.Paint;
+
+namespace Ski.Sim.World
+{
+    /// <summary>
+    /// solids.mjs solidGrid: what is built on the mountain that a skier can run into (cabins, lift towers, snow fences,
+    /// the snowcat), read from the drawn meshes onto a grid of 0.4 m cells, each with the span of height its geometry
+    /// covers. A cell is kept where that span crosses a skier's body: a lift cable overhead is not, the tower under it
+    /// is. Mountain units throughout.
+    /// </summary>
+    public sealed class SolidGrid : ISolids
+    {
+        public sealed class Cell { public double Lo, Hi, X, Z; public bool Soft; }
+
+        readonly Dictionary<long, Cell> cells = new();
+        public readonly double Size, Body;
+        public int Count => cells.Count;
+
+        static long Key(long ix, long iz) => (ix + 32768) * 65536 + (iz + 32768);
+
+        SolidGrid(double cell, double body) { Size = cell; Body = body; }
+
+        /// <param name="objects">The painted meshes and whether each is skied through (soft).</param>
+        public static SolidGrid Build(IEnumerable<(Painted mesh, bool soft)> objects, Func<double, double, double> groundAt, double cell, double body)
+        {
+            var g = new SolidGrid(cell, body);
+            void Mark(double x, double y, double z, bool soft)
+            {
+                var k = Key((long)Math.Floor(x / cell), (long)Math.Floor(z / cell));
+                if (!g.cells.TryGetValue(k, out var c)) g.cells[k] = new Cell { Lo = y, Hi = y, Soft = soft };
+                else
+                {
+                    if (y < c.Lo) c.Lo = y;
+                    if (y > c.Hi) c.Hi = y;
+                    if (!soft) c.Soft = false;
+                }
+            }
+            foreach (var (mesh, soft) in objects)
+            {
+                if (mesh == null || mesh.Empty) continue;
+                var world = new (double x, double y, double z)[mesh.Count];
+                for (var i = 0; i < world.Length; i++) world[i] = mesh.World(i);
+                var idx = mesh.Idx;
+                for (var t = 0; t + 2 < idx.Count; t += 3)
+                {
+                    var a = world[idx[t]];
+                    var b = world[idx[t + 1]];
+                    var c = world[idx[t + 2]];
+                    var longest = Math.Max(Dist(a, b), Math.Max(Dist(b, c), Dist(c, a)));
+                    var n = Math.Min(16, Math.Max(1, (int)Math.Ceiling(longest / (cell * .6))));
+                    for (var u = 0; u <= n; u++)
+                        for (var v = 0; v <= n - u; v++)
+                        {
+                            double s = (double)u / n, q = (double)v / n, w = 1 - s - q;
+                            Mark(a.x * w + b.x * s + c.x * q, a.y * w + b.y * s + c.y * q, a.z * w + b.z * s + c.z * q, soft);
+                        }
+                }
+            }
+            // Keep what stands in the way of a body: taller than a shin, and not wholly overhead.
+            var drop = new List<long>();
+            foreach (var pair in g.cells)
+            {
+                var k = pair.Key;
+                long ix = k / 65536 - 32768, iz = k % 65536 - 32768;
+                var s = pair.Value;
+                var ground = groundAt((ix + .5) * cell, (iz + .5) * cell);
+                if (s.Hi - ground < body * .18 || s.Lo - ground > body * 1.1) drop.Add(k);
+                else { s.X = (ix + .5) * cell; s.Z = (iz + .5) * cell; s.Lo = Math.Min(s.Lo, ground); }
+            }
+            foreach (var k in drop) g.cells.Remove(k);
+            return g;
+        }
+
+        static double Dist((double x, double y, double z) a, (double x, double y, double z) b) => JsMath.Hypot(a.x - b.x, a.y - b.y, a.z - b.z);
+
+        /// <summary>hit: the nearest solid cell within r of (x, z) that a body standing at height y would touch.</summary>
+        public bool Hit(double x, double y, double z, double r, out BuiltHit hit)
+        {
+            hit = default;
+            var reach = (long)Math.Ceiling((r + Size * .5) / Size);
+            long cx = (long)Math.Floor(x / Size), cz = (long)Math.Floor(z / Size);
+            Cell best = null;
+            var bestD = double.PositiveInfinity;
+            for (var dz = -reach; dz <= reach; dz++)
+                for (var dx = -reach; dx <= reach; dx++)
+                {
+                    if (!cells.TryGetValue(Key(cx + dx, cz + dz), out var s) || y > s.Hi || y + Body < s.Lo) continue;
+                    var d = JsMath.Hypot(x - s.X, z - s.Z);
+                    if (d < r + Size * .5 && d < bestD) { best = s; bestD = d; }
+                }
+            if (best == null) return false;
+            var dd = bestD == 0 ? 1 : bestD;
+            hit = new BuiltHit { Soft = best.Soft, Depth = r + Size * .5 - bestD, Nx = (x - best.X) / dd, Nz = (z - best.Z) / dd };
+            return true;
+        }
+
+        /// <summary>near: solid (not soft) cells within range of (x, z), nearest first, at most max.</summary>
+        public List<Cell> Near(double x, double z, double range, int max)
+        {
+            var list = new List<Cell>();
+            foreach (var s in cells.Values)
+                if (!s.Soft && Math.Max(Math.Abs(s.X - x), Math.Abs(s.Z - z)) < range) list.Add(s);
+            list.Sort((p, q) => JsMath.Hypot(p.X - x, p.Z - z).CompareTo(JsMath.Hypot(q.X - x, q.Z - z)));
+            if (list.Count > max) list.RemoveRange(max, list.Count - max);
+            return list;
+        }
+    }
+}
