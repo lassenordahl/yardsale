@@ -89,6 +89,13 @@ namespace Ski.Game
             {
                 Script = f => (f / 90) % 2 == 0 ? new Ski.Sim.Play.HeldKeys { Left = true } : new Ski.Sim.Play.HeldKeys { Right = true },
             };
+            // -ski-slide <frame>: hold Shift from then on (a hockey stop), to see the snow the skis throw.
+            var slideAt = (int)LaunchArgs.Float("-ski-slide", -1);
+            if (slideAt >= 0)
+            {
+                var turns = ((ScriptedSkiInput)game.Input).Script;
+                ((ScriptedSkiInput)game.Input).Script = f => f >= slideAt ? new Ski.Sim.Play.HeldKeys { Shift = true, Left = true } : turns(f);
+            }
             var start = Time.realtimeSinceStartup;
             while (!game.Ready && Time.realtimeSinceStartup - start < 60) yield return null;
             // Closer than the web's default chase (11 units) so the skier is more than a speck.
@@ -98,6 +105,8 @@ namespace Ski.Game
                 // -ski-drop <landmark>: start there instead of the summit (view.js landmark drops).
                 var drop = LaunchArgs.Value("-ski-drop", null);
                 if (drop != null) game.Session.Drop(drop);
+                // -ski-tree <m/s>: straight down into the nearest big tree at that speed, to see a tree crash.
+                if (LaunchArgs.Has("-ski-tree")) AimAtTree(game, LaunchArgs.Float("-ski-tree", 12));
                 game.Chase.Cam.Distance = LaunchArgs.Float("-ski-cam-dist", 2.5f);
                 game.Chase.Cam.Tilt = LaunchArgs.Float("-ski-cam-tilt", (float)game.Chase.Cam.Tilt);
                 game.Chase.Cam.Orbit = LaunchArgs.Float("-ski-cam-orbit", (float)game.Chase.Cam.Orbit);
@@ -127,12 +136,36 @@ namespace Ski.Game
             start = Time.realtimeSinceStartup;
             while (!game.Mountain.TilesReady && Time.realtimeSinceStartup - start < 60) yield return null;
             var s = game.Session;
-            Debug.Log($"[Ski] Mid-run shot: {s.S.Speed:0.0} m/s, {s.SnowType()}, {s.DistanceM:0} m, wiped out {s.WipedOut}, {game.Mountain.Tiles.Live} tiles.");
+            Debug.Log($"[Ski] Mid-run shot: {s.S.Speed:0.0} m/s, {s.SnowType()}, {s.DistanceM:0} m, wiped out {s.WipedOut}, {game.Mountain.Tiles.Live} tiles, spray {s.Spray?.Spray.Count ?? -1} in the air.");
             if (s.WipedOut)
             {
                 var p = s.WorldPosition();
                 Debug.Log($"[Ski] Ragdoll: holding {game.Ragdoll.Holding}, pelvis {(p.Y - s.Ground.SurfaceY(p.X, p.Z)) / Ski.Sim.Units.Metre:0.00} m above the snow.");
             }
+        }
+
+        static void AimAtTree(SkiGame game, float speed)
+        {
+            const double M = Ski.Sim.Units.Metre;
+            var s = game.Session;
+            var wp = s.WorldPosition();
+            Ski.Sim.World.Tree best = default;
+            var bestD = double.MaxValue;
+            foreach (var group in s.Ground.Groves.Map.Values)
+                foreach (var t in group)
+                {
+                    if (t.Debris || t.H < 4 * M) continue;
+                    var d = (t.X - wp.X) * (t.X - wp.X) + (t.Z - wp.Z) * (t.Z - wp.Z);
+                    if (d < bestD) { bestD = d; best = t; }
+                }
+            var groups = 0; var total = 0; var tall = 0;
+            foreach (var group in s.Ground.Groves.Map.Values) { groups++; total += group.Length; foreach (var t in group) if (t.H >= 4 * M) tall++; }
+            Debug.Log($"[Ski] Trees: {groups} groups, {total} trees, {tall} tall.");
+            var h = s.Ground.DownhillHeadingAt(best.X, best.Z);
+            double back = 5 * M;
+            s.Spawn(best.X - System.Math.Sin(h) * back, best.Z - System.Math.Cos(h) * back, h, speed / 1.6);
+            game.Input = new ScriptedSkiInput();
+            Debug.Log($"[Ski] Aimed at a {best.H / M:0} m tree at {speed:0} m/s.");
         }
 
         /// <summary>

@@ -229,6 +229,27 @@ namespace Ski.Sim.Play
             Rider.Hop(3.4);
         }
 
+        /// <summary>
+        /// Where the picture should draw the riding skier relative to the state, in metres: the rider steps at a fixed
+        /// 1/120 s and a frame rarely ends on a step, so the skier is carried on along its velocity by the time left over
+        /// (under 8 ms). Without it the skier lurches whenever a frame takes one step and the next two. Zero off the skis.
+        /// </summary>
+        public V3 ViewLead()
+        {
+            if (State != Mode.Ride || !Active) return V3.Zero;
+            var t = Rider.Lead;
+            var v = S.V;
+            return new V3(v.X * t, v.Y * t, v.Z * t);
+        }
+
+        /// <summary><see cref="WorldPosition"/> carried on by <see cref="ViewLead"/>: what the camera follows.</summary>
+        public V3 ViewPosition()
+        {
+            var wp = WorldPosition();
+            var l = ViewLead();
+            return new V3(wp.X + l.X * M, wp.Y + l.Y * M, wp.Z + l.Z * M);
+        }
+
         /// <summary>Pelvis height above the snow in mountain units: the camera's target (skier.mjs worldPosition).</summary>
         public V3 WorldPosition()
         {

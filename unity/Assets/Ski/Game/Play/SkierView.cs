@@ -140,7 +140,10 @@ namespace Ski.Game
             return mesh;
         }
 
-        static Vector3 P(V3 v) => SceneUnits.Point(v.X * M, v.Y * M, v.Z * M);
+        /// <summary>Metres to carry the whole figure on by (the session's view lead), set each frame before it is drawn.</summary>
+        public V3 Lead;
+
+        Vector3 P(V3 v) => SceneUnits.Point((v.X + Lead.X) * M, (v.Y + Lead.Y) * M, (v.Z + Lead.Z) * M);
         static Vector3 D(V3 v) => SceneUnits.Direction(v.X, v.Y, v.Z);
         static V3 Sub(V3 a, V3 b) => new(a.X - b.X, a.Y - b.Y, a.Z - b.Z);
         static V3 Add(V3 a, V3 b) => new(a.X + b.X, a.Y + b.Y, a.Z + b.Z);

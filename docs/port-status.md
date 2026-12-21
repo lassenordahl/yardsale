@@ -579,3 +579,33 @@ applied per pixel.
 **Needs you.** These are still open from earlier slices:
 - The kicker art says "Red Bull", and the skis carry their makers' names, in a public repo.
 - The 1500-pixel cap on desktop.
+
+## Playtest fixes — smooth riding, sharp picture, spray, sane crashes (2026-12-21)
+
+Lasse's first play on the Mac build: frame jitter going down, a blurry "through a mesh" picture, no snow off the skis,
+and a ragdoll that flies off after a hit. All four, measured in the player:
+
+- **Jitter.** The rider steps at a fixed 1/120 s and nothing smoothed the picture between steps, so a frame that took
+  one step and the next two showed as a lurch. The camera, the drawn skier and its shadow are now carried on along the
+  velocity by the leftover time (`SkiSession.ViewLead`, under 8 ms; the simulation is untouched). The perf trace's new
+  move-error figure (each frame's move against speed × frame time, `-ski-perf-vsync`): p95 1.00 → 0.26–0.34.
+  A capture-to-capture hitch hunt also found a lambda in `Parks.OnBox` that made 96 bytes of garbage on every snow
+  sample (three a frame): player heap growth 450 → 175 KB/s, and no collection in a 30 s run. A new test,
+  `ASessionFrameOnTheFurnishedMountainAllocatesNothing`, runs the session on seed 178's furnished world with spray.
+- **Blur.** The web's 1500-pixel cap halved the picture on a 3024-wide Retina screen. Desktop now draws every pixel
+  and the pace may take it down only to 70%, upscaled with FSR 1 (`m_UpscalingFilter: 3`). Phones keep the cap.
+  Departure from the web, deliberate: the web's cap and its 50% floor apply on phones only.
+- **Spray.** The snow was thrown (1300 puffs in a hockey stop) but drawn 1.5 px wide: the projection is flipped when
+  drawing into a texture, `UNITY_MATRIX_P[1][1]` went negative and the size clamped. Fixed with `abs`.
+  ![hockey stop](captures/fix-spray-hockey-stop.png)
+- **Crash launch.** Seeded from the skier's pose, knees and elbows sit up to 23° off their hinge axis and a hip past its
+  side limit; PhysX snapped them on the first step and the straightening legs threw the body up (+4 m/s, 1.6 m high
+  off a 19 m/s hit). Joint limits are now springs sized by each part's inertia, stiffening over 0.4 s to near-hard
+  (`RagdollBody.SoftLimits`), and depenetration is capped at 0.8 m/s. The same hit now leaves the body at the
+  bounce's speed and it settles without kicks. `-ski-tree <m/s>` (straight into the nearest big tree) and
+  `-ski-slide <frame>` (a hockey stop) are new mid-run capture flags; `-ski-ragdoll-trace` logs the seed and joints.
+  ![after a hit](captures/fix-crash-settles.png)
+
+Next: a few 70–200 ms stalls remain in paced play with the main thread idle (GPU or driver side); the snow-track
+upload (one staging texture applied and copied per dirty tile) is the first suspect. Measurements were noisy while
+another session ran its own player.

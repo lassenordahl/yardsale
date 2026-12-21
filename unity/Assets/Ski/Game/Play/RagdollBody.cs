@@ -56,6 +56,7 @@ namespace Ski.Game
         double blend, simAccum;
         System.Random fling;
         readonly bool trace = Ski.Game.LaunchArgs.Has("-ski-ragdoll-trace");
+        int stepsLogged;
         int traceFrame;
 
         public bool Holding { get; private set; }
@@ -131,6 +132,9 @@ namespace Ski.Game
                 rb.inertiaTensorRotation = Quaternion.identity;
                 rb.maxAngularVelocity = 40;
                 rb.maxLinearVelocity = 80;
+                // The body starts where the skier's pose had it, a little into the snow or the trunk it hit. PhysX would
+                // push it out at up to 10 m/s, a launch the crash never had (Jolt's recovery is gentler): ease it out.
+                rb.maxDepenetrationVelocity = 0.8f;
                 rb.solverIterations = 8;
                 rb.solverVelocityIterations = 4;
                 rb.collisionDetectionMode = CollisionDetectionMode.ContinuousSpeculative;
@@ -435,6 +439,18 @@ namespace Ski.Game
                 rb.linearVelocity = S(state[i].Vel);
                 rb.angularVelocity = Spin(state[i].AngVel);
             }
+            if (trace)
+                for (var k = 0; k < joints.Length; k++)
+                {
+                    var def = Ragdoll.Joints[k];
+                    var q = Quaternion.Inverse(bodies[def.Parent].rotation) * bodies[def.Child].rotation;
+                    var e = q.eulerAngles;
+                    float W(float a) => a > 180 ? a - 360 : a;
+                    Debug.Log($"[Ski] Ragdoll joint {Ragdoll.Segments[def.Child].Name}: rel ({W(e.x):0}, {W(e.y):0}, {W(e.z):0}) deg, x limits [{joints[k].lowAngularXLimit.limit:0}, {joints[k].highAngularXLimit.limit:0}], y ±{joints[k].angularYLimit.limit:0}, z ±{joints[k].angularZLimit.limit:0}, hinge {def.Hinge}");
+                }
+            softT = 0;
+            SoftLimits(0);
+            if (trace) Debug.Log($"[Ski] Ragdoll seed: pelvis v {bodies[Ragdoll.Pelvis].linearVelocity}, w {bodies[Ragdoll.Pelvis].angularVelocity}, rider v ({session.S.V.X:0.00}, {session.S.V.Y:0.00}, {session.S.V.Z:0.00}), reason {session.Crash?.Reason}");
             Physics.SyncTransforms();
             // The bindings hold the skis where the boots have them now; a yardsale lets them go.
             for (var side = 0; side < 2; side++)
@@ -564,8 +580,40 @@ namespace Ski.Game
             }
         }
 
+        /// <summary>
+        /// The skier's pose is not the ragdoll's: knees and elbows come in bent a little off their one axis, a hip past its
+        /// side limit. Hard limits snap them back in the first step and the legs, straightening, throw the body into the
+        /// air (Jolt's softer correction never did); hard limits put back later snap whatever is left. So the limits are
+        /// springs, sized by each part's own inertia, that start gentle and stiffen over <see cref="StiffenFor"/> s to
+        /// near-hard, and stay that way: a knee keeps to its one axis and its range, and is never yanked there.
+        /// </summary>
+        void SoftLimits(double t)
+        {
+            // Critically damped, turning back at w rad/s: from 25 (about a tenth of a second) to 90.
+            var w = (float)(25 + (90 - 25) * System.Math.Min(1, t / StiffenFor));
+            for (var k = 0; k < joints.Length; k++)
+            {
+                var def = Ragdoll.Joints[k];
+                var j = joints[k];
+                var inertia = Ragdoll.Segments[def.Child].Inertia;
+                var i = (float)System.Math.Max(inertia.X, System.Math.Max(inertia.Y, inertia.Z));
+                var spring = new SoftJointLimitSpring { spring = i * w * w, damper = 2 * i * w };
+                j.angularXLimitSpring = spring;
+                j.angularYZLimitSpring = spring;
+                if (def.Hinge) j.angularYMotion = j.angularZMotion = ConfigurableJointMotion.Limited;
+            }
+        }
+
+        const double StiffenFor = 0.4;
+        double softT = double.MaxValue;
+
         void Substep(double dt)
         {
+            if (softT < StiffenFor)
+            {
+                softT += dt;
+                SoftLimits(softT);
+            }
             if (blend < 1)
             {
                 blend = System.Math.Min(1, blend + dt / 0.06);
@@ -597,6 +645,7 @@ namespace Ski.Game
                 if (drag.LengthSq > 0) rb.AddForce(S(drag), ForceMode.Force);
             }
             Physics.Simulate((float)dt);
+            if (trace && stepsLogged++ < 8) Debug.Log($"[Ski] Ragdoll substep: pelvis v {bodies[Ragdoll.Pelvis].linearVelocity}, torso v {bodies[Ragdoll.Torso].linearVelocity}");
         }
 
         void Tumble(double dt)

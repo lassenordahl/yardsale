@@ -4,6 +4,7 @@ using System.Collections.Generic;
 using System.IO;
 using Ski.Sim;
 using Ski.Sim.Play;
+using Ski.Sim.Ride;
 using Unity.Profiling;
 using UnityEngine;
 using UnityEngine.Profiling;
@@ -25,7 +26,9 @@ namespace Ski.Game
 
         public static IEnumerator Run(string output)
         {
-            QualitySettings.vSyncCount = 0;
+            // -ski-perf-vsync: paced to the display, as in play (for judging smoothness rather than raw speed).
+            var vsync = LaunchArgs.Has("-ski-perf-vsync");
+            QualitySettings.vSyncCount = vsync ? 1 : 0;
             Application.targetFrameRate = -1;
             var game = SkiGame.Create(LaunchArgs.Float("-ski-seed", 178));
             var script = new ScriptedSkiInput();
@@ -57,10 +60,25 @@ namespace Ski.Game
             var hudComponent = game.GetComponent<SkiHud>();
             var phaseGrowth = new long[4];
             var phaseFrames = new int[4];
-            while (Time.realtimeSinceStartup - t0 < Seconds)
+            // Smoothness: how far each frame's move of the skier strays from speed × frame time, as a share of it, for
+            // the rider's stepped position and for the drawn one (carried on by the view lead).
+            var rawErr = new List<double>(8192);
+            var viewErr = new List<double>(8192);
+            V3 lastRaw = default, lastView = default;
+            var haveLast = false;
+            // -ski-perf-laps 2: the same run again from the summit, to tell first-use costs from steady ones.
+            var laps = (int)LaunchArgs.Float("-ski-perf-laps", 1);
+            var lap = 0;
+            while (Time.realtimeSinceStartup - t0 < Seconds * laps)
             {
+                if ((int)((Time.realtimeSinceStartup - t0) / Seconds) > lap)
+                {
+                    lap++;
+                    game.Session.Summit();
+                    turnAt = 0; left = true;
+                }
                 yield return null;
-                var phase = phases ? (int)Math.Min(3, (Time.realtimeSinceStartup - t0) / (Seconds / 4)) : 0;
+                var phase = phases ? (int)Math.Min(3, (Time.realtimeSinceStartup - t0) / (Seconds * laps / 4)) : 0;
                 if (phases)
                 {
                     game.Mountain.Tiles.enabled = phase == 0;
@@ -76,6 +94,12 @@ namespace Ski.Game
                     if (timings[0].gpuFrameTime > 0) gpu.Add(timings[0].gpuFrameTime);
                 }
                 else frame.Add(Time.unscaledDeltaTime * 1000);
+                if (Time.unscaledDeltaTime > 0.025f)
+                {
+                    var res = game.GetComponent<HudResolution>();
+                    Debug.Log($"[Ski] Hitch: {Time.unscaledDeltaTime * 1000:0} ms at {Time.realtimeSinceStartup - t0 - lap * Seconds:0.00} s of lap {lap}, main {(main.Count > 0 ? main[^1] : 0):0.0} ms, " +
+                              $"tiles {game.Mountain.Tiles.Live}, scale {(res != null ? res.Scale : 1):0.00}, wiped {game.Session.WipedOut}, gc {GC.CollectionCount(0) - gcCount}");
+                }
                 var heap = Profiler.GetMonoUsedSizeLong();
                 var growth = Math.Max(0, heap - lastHeap);
                 grown += growth;
@@ -83,6 +107,21 @@ namespace Ski.Game
                 phaseFrames[phase]++;
                 garbage.Add(gcRecorder.Valid ? gcRecorder.LastValue : growth);
                 lastHeap = heap;
+                {
+                    var ss = game.Session;
+                    var raw = ss.WorldPosition();
+                    var view = ss.ViewPosition();
+                    var dt = Time.unscaledDeltaTime;
+                    var speed = ss.S.Speed * Units.Metre; // units/s
+                    if (haveLast && !ss.WipedOut && ss.S.Grounded && ss.S.Speed > 3 && dt > 0)
+                    {
+                        var expect = speed * dt;
+                        rawErr.Add(Math.Abs(Dist(raw, lastRaw) - expect) / expect);
+                        viewErr.Add(Math.Abs(Dist(view, lastView) - expect) / expect);
+                    }
+                    lastRaw = raw; lastView = view;
+                    haveLast = !ss.WipedOut;
+                }
                 if (game.Session.WipedOut)
                 {
                     if (downSince < 0) downSince = Time.realtimeSinceStartup;
@@ -100,7 +139,10 @@ namespace Ski.Game
                 ["frames"] = (double)frame.Count,
                 ["screen"] = new List<object> { (double)Screen.width, (double)Screen.height },
                 ["device"] = SystemInfo.deviceModel + " · " + SystemInfo.graphicsDeviceName,
+                ["vsync"] = vsync,
                 ["frameMs"] = Stats(frame),
+                ["moveErrorRaw"] = Stats(rawErr),
+                ["moveErrorDrawn"] = Stats(viewErr),
                 ["mainThreadMs"] = Stats(main),
                 ["gpuMs"] = Stats(gpu),
                 ["gcBytesPerFrame"] = Stats(garbage),
@@ -114,7 +156,7 @@ namespace Ski.Game
             };
             File.WriteAllText(Path.Combine(output, "trace.json"), Json.Write(trace) + "\n");
             Debug.Log($"[Ski] Perf trace: {frame.Count} frames, p50 {Percentile(frame, .5):0.00} ms, p99 {Percentile(frame, .99):0.00} ms, " +
-                      $"GPU p50 {Percentile(gpu, .5):0.00} ms, heap growth {grown / 1024.0 / Seconds:0} KB/s, {GC.CollectionCount(0) - gcCount} collections.");
+                      $"GPU p50 {Percentile(gpu, .5):0.00} ms, move error p95 raw {Percentile(rawErr, .95):0.00} drawn {Percentile(viewErr, .95):0.00}, heap growth {grown / 1024.0 / Seconds:0} KB/s, {GC.CollectionCount(0) - gcCount} collections.");
         }
 
         static Dictionary<string, object> Stats(List<double> v) => new()
@@ -123,6 +165,8 @@ namespace Ski.Game
             ["p99"] = Math.Round(Percentile(v, .99), 3), ["max"] = Math.Round(Percentile(v, 1), 3),
             ["mean"] = v.Count == 0 ? 0 : Math.Round(Mean(v), 3),
         };
+
+        static double Dist(V3 a, V3 b) => Math.Sqrt((a.X - b.X) * (a.X - b.X) + (a.Y - b.Y) * (a.Y - b.Y) + (a.Z - b.Z) * (a.Z - b.Z));
 
         static double Mean(List<double> v) { double s = 0; foreach (var x in v) s += x; return s / v.Count; }
 

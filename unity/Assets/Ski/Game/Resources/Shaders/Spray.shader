@@ -41,8 +41,9 @@ Shader "Ski/Spray"
                 float4 info = float4(_SprayInfo[id * 4], _SprayInfo[id * 4 + 1], _SprayInfo[id * 4 + 2], _SprayInfo[id * 4 + 3]);
                 float4 cs = TransformWorldToHClip(float3(m.x, m.y, -m.z) / METRE);
                 float2 corner = Corners[vid];
-                // Pixels across: the web's point size, at least 1.5.
-                float px = max(1.5, info.x / METRE * _ScreenParams.y * .5 * UNITY_MATRIX_P[1][1] / max(cs.w, 1e-4));
+                // Pixels across: the web's point size, at least 1.5. The projection is flipped (negative [1][1]) when
+                // drawing into a texture, which the game always does (MSAA, render scale): hence abs.
+                float px = max(1.5, info.x / METRE * _ScreenParams.y * .5 * abs(UNITY_MATRIX_P[1][1]) / max(cs.w, 1e-4));
                 cs.xy += corner * px * 2. / _ScreenParams.xy * cs.w;
                 o.positionCS = info.y > 0. ? cs : float4(0, 0, -2, 1);
                 // Down the screen is +y, as gl_PointCoord's; a flipped projection (_ProjectionParams.x = -1) turns it over.

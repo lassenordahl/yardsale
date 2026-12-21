@@ -142,7 +142,13 @@ namespace Ski.Sim.World
             return y;
         }
 
-        public bool OnBox(double x, double z) => List.Exists(p => p.OnBox(x, z));
+        public bool OnBox(double x, double z)
+        {
+            // A loop, not List.Exists: the lambda would capture (x, z) and be garbage on every snow sample.
+            for (var i = 0; i < List.Count; i++)
+                if (List[i].OnBox(x, z)) return true;
+            return false;
+        }
         public RunAt Middle => List[0].Middle;
         public (double x, double z, double heading) Entry => List[0].Entry;
     }

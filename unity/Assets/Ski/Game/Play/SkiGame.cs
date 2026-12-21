@@ -110,6 +110,7 @@ namespace Ski.Game
             var held = Input.Held();
             Session.Frame(dt, held, Chase.Angle, Chase.Cam.Orbit);
             Ragdoll.Frame(dt);
+            rig.Lead = Session.ViewLead();
             Mountain.Resort?.Fold(Session.Gates);
             if (Input is ScriptedSkiInput scripted) scripted.Frame++;
             Frames++;
@@ -136,7 +137,7 @@ namespace Ski.Game
             using var _ = FollowMarker.Auto();
             var camera = Stage.Camera;
             var dtMs = (FixedDt > 0 ? FixedDt : Time.unscaledDeltaTime) * 1000;
-            var wp = Session.WorldPosition();
+            var wp = Session.ViewPosition();
             Chase.Update(wp, Math.Min(40, Math.Max(1, dtMs)), camera.aspect);
             camera.fieldOfView = (float)Chase.Cam.Lens;
             camera.nearClipPlane = 0.5f;

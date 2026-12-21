@@ -38,10 +38,58 @@ namespace Ski.Tests.Sim
         }
 
         [Test]
+        public void ASessionFrameOnTheFurnishedMountainAllocatesNothing()
+        {
+            // The played ground: seed 178's world, its trees and structures solid, the gates folding.
+            var world = WorldParityTests.Build(178, out _);
+            var axis = CoreGrid.FromBytes(System.IO.File.ReadAllBytes(Goldens.Web("static/tools/ski/winter.bin"))).AxisCopy();
+            var g = new SkierGround(world, axis);
+            g.RebuildSolids();
+            var session = new SkiSession(g);
+            session.Body = new SkierBody(session, PoseParityTests.Library(), SkiMeshes.Parse(System.IO.File.ReadAllText(Goldens.Path_("ski-meshes.json"))));
+            session.Spray = new Ski.Sim.Look.SkierSpray(Ski.Sim.Units.Metre, 5) { Surface = g.SurfaceY };
+            var chase = new ChaseCam(new CameraSettings());
+            var frame = 0;
+            void Step()
+            {
+                var keys = new HeldKeys { Left = (frame / 90) % 2 == 0, Right = (frame / 90) % 2 == 1 };
+                session.Frame(1 / 60.0, keys, chase.Angle, 0);
+                session.Spray.Step(1 / 60.0);
+                chase.Update(session.WorldPosition(), 16.7, 16 / 9.0);
+                if (session.WipedOut && frame % 60 == 0) session.StandUp();
+                frame++;
+            }
+            session.Drop("Summit");
+            for (var i = 0; i < 2400; i++) Step();
+            session.Drop("Summit");
+            session.Snowfield.Clear();
+            chase.Snap(session.WorldPosition());
+            frame = 0;
+            long bytes = 0;
+            var small = 0;
+            Step();
+            for (var i = 0; i < 2399; i++)
+            {
+                var b0 = GC.GetAllocatedBytesForCurrentThread();
+                Step();
+                var d = GC.GetAllocatedBytesForCurrentThread() - b0;
+                if (d <= 0 || d % 65536 < 1024 && d >= 65536) continue; // nothing, or track tiles
+                if (small++ < 20) Console.WriteLine($"allocated at frame {frame} +{d} bytes, wiped {session.WipedOut}, snow {session.SnowType()}");
+                bytes += d;
+            }
+            Console.WriteLine($"{bytes} bytes in {small} frames that made garbage");
+            // A crash or a brush with branches makes an event (a few hundred bytes, now and then); new ground lays track
+            // tiles (64 KB, kept, not garbage). Garbage every frame, as a lambda in a snow sample once made, fails.
+            Assert.That(small, Is.LessThan(60), $"{small} of 2400 frames made garbage ({bytes} bytes)");
+        }
+
+        [Test]
         public void ASessionFrameAllocatesNothing()
         {
             var session = new SkiSession(Ground);
             session.Body = new SkierBody(session, PoseParityTests.Library(), SkiMeshes.Parse(System.IO.File.ReadAllText(Goldens.Path_("ski-meshes.json"))));
+            // The snow in the air too (EffectsView hangs one on every played session).
+            session.Spray = new Ski.Sim.Look.SkierSpray(Ski.Sim.Units.Metre, 5) { Surface = Ground.SurfaceY };
             var chase = new ChaseCam(new CameraSettings());
             session.Drop("Summit");
             var frame = 0;
@@ -49,6 +97,7 @@ namespace Ski.Tests.Sim
             {
                 var keys = new HeldKeys { Left = (frame / 90) % 2 == 0, Right = (frame / 90) % 2 == 1 };
                 session.Frame(1 / 60.0, keys, chase.Angle, 0);
+                session.Spray.Step(1 / 60.0);
                 chase.Update(session.WorldPosition(), 16.7, 16 / 9.0);
                 frame++;
             }

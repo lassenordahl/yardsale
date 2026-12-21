@@ -663,6 +663,9 @@ namespace Ski.Sim.Ride
             else Air(input, h);
         }
 
+        /// <summary>Seconds of input not yet stepped (under one 1/120 s sub-step): how far the picture should lead the state.</summary>
+        public double Lead => acc;
+
         /// <summary>Advance by dt seconds of input (rider.mjs step): fixed 1/120 s sub-steps, at most 14 a call.</summary>
         public void Step(in RideInput input, double dt)
         {

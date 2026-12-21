@@ -36,7 +36,7 @@ namespace Ski.Game
             SkierShadowView.Create(rig, surface, () =>
             {
                 var s = session.S;
-                var wp = session.WorldPosition();
+                var wp = session.ViewPosition();
                 var above = Math.Max(0, (wp.Y - surface(wp.X, wp.Z)) / M - SkiSession.BodyHeight);
                 return (wp, above, session.Body != null && session.Body.Posed);
             }).transform.SetParent(game.transform, false);
