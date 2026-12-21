@@ -51,9 +51,12 @@ namespace Ski.Game
                 if (Mountain.Core.Failure != null) yield break;
                 yield return null;
             }
-            var grid = Mountain.Core.Grid;
-            var seed = Seed;
-            var work = Task.Run(() => new SkierGround(grid, seed));
+            // The mountain plants the core's trees first; the skier shares those groves.
+            while (Mountain.Forest == null) yield return null;
+            var world = Mountain.Core.World;
+            var axis = Mountain.Core.Axis;
+            var groves = Mountain.Groves;
+            var work = Task.Run(() => new SkierGround(world, axis, groves));
             while (!work.IsCompleted) yield return null;
             if (work.IsFaulted)
             {

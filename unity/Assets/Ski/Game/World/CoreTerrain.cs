@@ -4,6 +4,7 @@ using System.Collections.Generic;
 using System.IO;
 using System.Threading.Tasks;
 using Ski.Sim.Mountain;
+using Ski.Sim.World;
 using UnityEngine;
 
 namespace Ski.Game
@@ -30,11 +31,17 @@ namespace Ski.Game
             return terrain;
         }
 
+        /// <summary>The prepared world (world.mjs prepareWorld and its furniture), once <see cref="Ready"/>.</summary>
+        public WorldResult World { get; private set; }
+        /// <summary>The resort's painted structures, batched in scene space, waiting for <see cref="Resort"/>.</summary>
+        public ResortBuild Resort { get; private set; }
+        public double PrepareMs { get; private set; }
+
         IEnumerator Start()
         {
             var seed = Seed;
-            var path = Path.Combine(Application.streamingAssetsPath, "ski", "winter.bin");
-            var work = Task.Run(() => Prepare(seed, path));
+            var dir = Path.Combine(Application.streamingAssetsPath, "ski");
+            var work = Task.Run(() => Prepare(seed, dir));
             while (!work.IsCompleted) yield return null;
             if (work.IsFaulted)
             {
@@ -42,62 +49,94 @@ namespace Ski.Game
                 Debug.LogError("[Ski] Core terrain failed: " + Failure);
                 yield break;
             }
-            var (grid, parts) = work.Result;
+            var (grid, world, parts, resort) = work.Result;
             Grid = grid;
+            World = world;
+            Resort = resort;
             Axis = grid.AxisCopy();
             foreach (var part in parts) GroundMeshes.Spawn(transform, GroundMeshes.Upload(part, keepReadable: false));
             Ready = true;
         }
 
-        static (CoreGrid, List<GroundMeshes.Part>) Prepare(double seed, string path)
+        (CoreGrid, WorldResult, List<GroundMeshes.Part>, ResortBuild) Prepare(double seed, string dir)
         {
             var started = DateTime.UtcNow;
             CoreGrid grid;
             var winter = new Winter(seed);
-            if (seed == 178) grid = CoreGrid.FromBytes(File.ReadAllBytes(path));
+            var bytes = File.ReadAllBytes(Path.Combine(dir, "winter.bin"));
+            if (seed == 178) grid = CoreGrid.FromBytes(bytes);
             else
             {
-                var axis = CoreGrid.FromBytes(File.ReadAllBytes(path)).AxisCopy();
+                var axis = CoreGrid.FromBytes(bytes).AxisCopy();
                 var data = CoreGrid.Blank(axis);
                 Ski.Sim.Mountain.Terrain.Regenerate(data, seed, winter);
                 grid = new CoreGrid(data);
             }
-            grid.Unpack(out var p, out var idx);
-            var normals = GroundNormals.Compute(p, idx);
+            var generated = DateTime.UtcNow;
+            var world = Ski.Sim.World.World.Prepare(GroundMesh.FromGrid(grid), seed, file => File.ReadAllText(Path.Combine(dir, file)));
+            Ski.Sim.World.World.Furnish(world);
+            var prepared = DateTime.UtcNow;
+            // world.mjs build: rim normals from the height function, then two smoothing passes (the moguls kept sharp).
+            var mesh = world.Mesh;
+            var p = mesh.Position;
+            var normals = mesh.Normal;
             GroundNormals.RimAll(p, normals, (x, z) => { var l = winter.LayersAt(x, z); return l.Bed + l.Depth; });
-            GroundNormals.Smooth(p, idx, normals, 2);
-            var snow = new float[CoreGrid.Vertices];
-            Array.Copy(grid.Data, CoreGrid.N + CoreGrid.Vertices, snow, 0, snow.Length);
-            var parts = new List<GroundMeshes.Part>();
-            const int n = CoreGrid.N, cells = n - 1;
-            for (var cz = 0; cz < cells; cz += Chunk)
-                for (var cx = 0; cx < cells; cx += Chunk)
-                    parts.Add(Cut(p, normals, snow, cx, cz, Math.Min(Chunk, cells - cx), Math.Min(Chunk, cells - cz)));
-            Debug.Log($"[Ski] Core seed {seed}: {parts.Count} chunks in {(DateTime.UtcNow - started).TotalMilliseconds:0} ms.");
-            return (grid, parts);
+            GroundNormals.Smooth(p, mesh.Index, normals, 2, mesh.Groom);
+            var normalsDone = DateTime.UtcNow;
+            var parts = Chunks(mesh, grid.AxisCopy());
+            var chunked = DateTime.UtcNow;
+            var resort = ResortBuild.Build(world);
+            PrepareMs = (DateTime.UtcNow - started).TotalMilliseconds;
+            Debug.Log($"[Ski] Core seed {seed}: terrain {(generated - started).TotalMilliseconds:0} ms, world {(prepared - generated).TotalMilliseconds:0} ms, " +
+                      $"normals {(normalsDone - prepared).TotalMilliseconds:0} ms, chunks {(chunked - normalsDone).TotalMilliseconds:0} ms, " +
+                      $"resort {(DateTime.UtcNow - chunked).TotalMilliseconds:0} ms; {parts.Count} chunks, {world.Trees.Count} trees.");
+            return (grid, world, parts, resort);
         }
 
-        /// <summary>Cells [cx, cx+w) × [cz, cz+h): their corner and centre vertices and four faces each, as core.mjs.</summary>
-        static GroundMeshes.Part Cut(float[] p, float[] normals, float[] snow, int cx, int cz, int w, int h)
+        /// <summary>
+        /// The shaped core cut into chunks of about <see cref="Chunk"/>² cells for culling: each triangle goes to the
+        /// chunk under its centroid (the chute and the moguls add vertices off the grid, so this is by place, not index).
+        /// </summary>
+        static List<GroundMeshes.Part> Chunks(GroundMesh mesh, float[] axis)
         {
-            const int n = CoreGrid.N;
-            int corners = (w + 1) * (h + 1);
-            var map = new int[corners + w * h];
-            for (var z = 0; z <= h; z++)
-                for (var x = 0; x <= w; x++) map[z * (w + 1) + x] = (cz + z) * n + cx + x;
-            for (var z = 0; z < h; z++)
-                for (var x = 0; x < w; x++) map[corners + z * w + x] = CoreGrid.Centre(cx + x, cz + z);
-            var tris = new int[w * h * 12];
-            for (var z = 0; z < h; z++)
-                for (var x = 0; x < w; x++)
-                {
-                    int a = z * (w + 1) + x, b = a + w + 1, m = corners + z * w + x, k = (z * w + x) * 12;
-                    tris[k] = a; tris[k + 1] = b; tris[k + 2] = m;
-                    tris[k + 3] = b; tris[k + 4] = b + 1; tris[k + 5] = m;
-                    tris[k + 6] = b + 1; tris[k + 7] = a + 1; tris[k + 8] = m;
-                    tris[k + 9] = a + 1; tris[k + 10] = a; tris[k + 11] = m;
-                }
-            return GroundMeshes.Convert($"Core {cx / Chunk},{cz / Chunk}", p, normals, snow, map, map.Length, tris, tris.Length);
+            const int per = (CoreGrid.N - 1 + Chunk - 1) / Chunk;
+            var p = mesh.Position;
+            var idx = mesh.Index;
+            int Cell(double v)
+            {
+                var i = Array.BinarySearch(axis, (float)v);
+                if (i < 0) i = ~i - 1;
+                return Math.Min(per - 1, Math.Max(0, i / Chunk));
+            }
+            var buckets = new List<int>[per * per];
+            for (var t = 0; t < idx.Length; t += 3)
+            {
+                int a = idx[t], b = idx[t + 1], c = idx[t + 2];
+                var cx = Cell((p[3 * a] + p[3 * b] + p[3 * c]) / 3);
+                var cz = Cell((p[3 * a + 2] + p[3 * b + 2] + p[3 * c + 2]) / 3);
+                (buckets[cz * per + cx] ??= new List<int>()).Add(t);
+            }
+            var parts = new List<GroundMeshes.Part>();
+            var remap = new int[mesh.Count];
+            for (var k = 0; k < buckets.Length; k++)
+            {
+                var list = buckets[k];
+                if (list == null) continue;
+                Array.Fill(remap, -1);
+                var map = new List<int>();
+                var tris = new int[list.Count * 3];
+                var n = 0;
+                foreach (var t in list)
+                    for (var e = 0; e < 3; e++)
+                    {
+                        var v = idx[t + e];
+                        if (remap[v] < 0) { remap[v] = map.Count; map.Add(v); }
+                        tris[n++] = remap[v];
+                    }
+                parts.Add(GroundMeshes.Convert($"Core {k % per},{k / per}", p, mesh.Normal, mesh.Snow, map.ToArray(), map.Count, tris, tris.Length,
+                    mesh.Groom, mesh.Glacier, mesh.Shelter));
+            }
+            return parts;
         }
 
         /// <summary>The core's corner height at grid index (i, j), for tiles that copy the frozen border.</summary>

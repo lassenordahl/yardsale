@@ -61,12 +61,12 @@ namespace Ski.Sim.Mountain
             }
         }
 
-        /// <summary>core.mjs smoothNormals (without the mogul pin, which arrives with groom in milestone 4).</summary>
-        public static void Smooth(float[] p, int[] idx, float[] n, int passes = 2) => Smooth(p, idx, n, passes, null, null);
+        /// <summary>core.mjs smoothNormals: the mogul run's vertices (groom w near 2) keep their own normals.</summary>
+        public static void Smooth(float[] p, int[] idx, float[] n, int passes = 2, float[] groom = null) => Smooth(p, idx, n, passes, null, null, groom);
 
         /// <summary><see cref="Smooth(float[], int[], float[], int)"/> with caller-kept scratch (at least the vertex
         /// count of flags and the normals' length of floats), so a worker smoothing tile after tile makes no garbage.</summary>
-        public static void Smooth(float[] p, int[] idx, float[] n, int passes, bool[] pinnedScratch, float[] sumScratch)
+        public static void Smooth(float[] p, int[] idx, float[] n, int passes, bool[] pinnedScratch, float[] sumScratch, float[] groom = null)
         {
             Bounds(p, out var x0, out var x1, out var z0, out var z1);
             var count = p.Length / 3;
@@ -74,7 +74,8 @@ namespace Ski.Sim.Mountain
             for (var i = 0; i < count; i++)
             {
                 float x = p[3 * i], z = p[3 * i + 2];
-                pinned[i] = x <= x0 || x >= x1 || z <= z0 || z >= z1;
+                pinned[i] = x <= x0 || x >= x1 || z <= z0 || z >= z1 ||
+                            (groom != null && groom[4 * i + 2] > 0 && Math.Abs(groom[4 * i + 3] - 2) < .25);
             }
             var sum = sumScratch != null && sumScratch.Length >= n.Length ? sumScratch : new float[n.Length];
             for (var pass = 0; pass < passes; pass++)

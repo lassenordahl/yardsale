@@ -8,13 +8,17 @@ using UnityEngine.Rendering;
 
 namespace Ski.Game
 {
-    /// <summary>One ground vertex as the GPU gets it: 24 bytes (position, a 16-bit normal, the snow depth as a half).</summary>
+    /// <summary>
+    /// One ground vertex as the GPU gets it: 36 bytes. Position, a 16-bit normal, then halves: snow depth, glacier,
+    /// shelter, and the groom attribute (world.mjs: across, along, compaction, run id).
+    /// </summary>
     [StructLayout(LayoutKind.Sequential)]
     public struct GroundVertex
     {
         public float3 Position;
         public short Nx, Ny, Nz, Nw;
-        public half Snow, Spare;
+        public half Snow, Glacier, Shelter, Spare;
+        public half GroomX, GroomY, GroomZ, GroomW;
     }
 
     /// <summary>
@@ -30,7 +34,8 @@ namespace Ski.Game
         {
             new(VertexAttribute.Position, VertexAttributeFormat.Float32, 3),
             new(VertexAttribute.Normal, VertexAttributeFormat.SNorm16, 4),
-            new(VertexAttribute.TexCoord0, VertexAttributeFormat.Float16, 2),
+            new(VertexAttribute.TexCoord0, VertexAttributeFormat.Float16, 4),
+            new(VertexAttribute.TexCoord1, VertexAttributeFormat.Float16, 4),
         };
 
         const MeshUpdateFlags Quiet = MeshUpdateFlags.DontRecalculateBounds | MeshUpdateFlags.DontValidateIndices |
@@ -62,7 +67,8 @@ namespace Ski.Game
         /// Converts <paramref name="count"/> vertices (sim indices <paramref name="map"/>, or the first count in order
         /// when it is null) and the triangles over them.
         /// </summary>
-        public static Part Convert(string name, float[] p, float[] n, float[] snow, int[] map, int count, int[] triangles, int triangleCount)
+        public static Part Convert(string name, float[] p, float[] n, float[] snow, int[] map, int count, int[] triangles, int triangleCount,
+            float[] groom = null, float[] glacier = null, float[] shelter = null)
         {
             var part = new Part { Name = name, VertexCount = count, IndexCount = triangleCount, Vertices = ArrayPool<GroundVertex>.Shared.Rent(count) };
             var v = part.Vertices;
@@ -76,7 +82,14 @@ namespace Ski.Game
                     Position = position,
                     Nx = Snorm(n[3 * s]), Ny = Snorm(n[3 * s + 1]), Nz = Snorm((float)Units.SceneDirZ(n[3 * s + 2])),
                     Snow = (half)snow[s],
+                    Glacier = (half)(glacier != null ? glacier[s] : 0),
+                    Shelter = (half)(shelter != null ? shelter[s] : 0),
                 };
+                if (groom != null)
+                {
+                    v[i].GroomX = (half)groom[4 * s]; v[i].GroomY = (half)groom[4 * s + 1];
+                    v[i].GroomZ = (half)groom[4 * s + 2]; v[i].GroomW = (half)groom[4 * s + 3];
+                }
                 min = math.min(min, position);
                 max = math.max(max, position);
             }

@@ -1,5 +1,7 @@
+using System.Collections.Generic;
 using System;
 using Ski.Sim.Ride;
+using Ski.Sim.World;
 
 namespace Ski.Sim.Mountain
 {
@@ -8,67 +10,159 @@ namespace Ski.Sim.Mountain
     /// surface the rider rides (rideHeight), its normal, the snow under the skis (snowAt) and the solids (collide).
     /// The rider works in metres; the mountain in its own units (<see cref="Units.Metre"/> to a metre): this is where
     /// the two meet for the rider.
-    ///
-    /// What the world adds arrives in later milestones and is marked so here: the groomed runs and catwalks
-    /// (buildRunLookup, districtField), ramps and kicker decks, cliffs, the berm, the cover map's rock, the chute's ice,
-    /// lakes and park boxes, the snowfield's ruts, trees and built things to hit. Until then the core is open powder
-    /// and the outer mountain is Winter with the wild lift.
     /// </summary>
     public sealed class SkierGround : IRideTerrain
     {
         const double M = Units.Metre;
         public const double GroomedDepth = 0.03; // loose snow left on a groomed run, metres
         const double Soak = 1.8; // metres either side that the legs average over
+        const double Sapling = 3.4; // only big trees are hit: anything shorter than this (metres) is skied straight through
+        public const double CoverScale = .08;
 
         readonly Winter outer;
-        readonly Func<double, double, double> wildLift;
-        readonly CoreSurface core;
+        readonly double seed;
+        readonly Func<double, double, double> wildLift, winterH;
+        readonly Wild wild;
+        readonly Func<double, double, double> coreSurface;
         readonly double axisMin, axisMax;
+        readonly float[] axis;
         public readonly Powder Powder;
+        /// <summary>The prepared world, or null for a bare core (tests).</summary>
+        public readonly WorldResult World;
+        readonly float[] coverSnow;
+        readonly Chute.Site chuteSite;
+        readonly RunLookup runLookup;
+
+        /// <summary>Trees anyone can run into, per group (the core, each streamed tile).</summary>
+        public readonly Groves Groves;
+        int builtVersion = -1;
+        readonly Dictionary<long, List<Solid>> solidCells = new();
+        /// <summary>Built things (cabins, towers, fences): the solids grid, or null until one is attached.</summary>
+        public ISolids Built;
+        /// <summary>The snowfield's look ahead (compaction, rut height) for the rider's snow, or null.</summary>
+        public Func<double, double, (double compaction, double heightM)> TracksAt;
+        /// <summary>The rider's current velocity, for reading the tracks ahead of the tips.</summary>
+        public Func<V3> Velocity;
+
+        struct Solid { public double X, Z, R, Reach, Y, H; }
 
         // outerAt: asked for the same point several times over (height, then pack, then the slope round it).
         // A small direct-mapped cache instead of the JS Map, so lookups do not allocate.
         const int MemoSize = 4096;
-        readonly double[] memoX = new double[MemoSize], memoZ = new double[MemoSize], memoY = new double[MemoSize];
+        readonly double[] memoX = new double[MemoSize], memoZ = new double[MemoSize], memoY = new double[MemoSize], memoPack = new double[MemoSize], memoHard = new double[MemoSize];
         readonly bool[] memoSet = new bool[MemoSize];
 
         public SkierGround(CoreGrid grid, double seed = 178, Powder powder = null)
         {
+            this.seed = seed;
             outer = new Winter(seed);
-            var axis = grid.AxisCopy();
-            wildLift = new Wild(outer).Drawn(axis);
-            core = new CoreSurface(grid);
+            winterH = outer.Surface;
+            axis = grid.AxisCopy();
+            wild = new Wild(outer);
+            wildLift = wild.Drawn(axis);
+            var core = new CoreSurface(grid);
+            coreSurface = core.At;
             axisMin = axis[0];
             axisMax = axis[axis.Length - 1];
             Powder = powder ?? new Powder((x, z) => InCore(x, z) ? core.At(x, z) : outer.Surface(x, z), axisMin, axisMax, (int)seed);
         }
 
+        /// <summary>The skier on the prepared world (skier.mjs createMountainSkier): its surface, runs, ramps, lakes and trees.</summary>
+        public SkierGround(WorldResult world, float[] axis, Groves groves = null, Powder powder = null)
+        {
+            Groves = groves ?? new Groves();
+            World = world;
+            seed = world.Seed;
+            outer = new Winter(seed);
+            winterH = outer.Surface;
+            this.axis = axis;
+            wild = new Wild(outer);
+            wildLift = wild.Drawn(axis);
+            coreSurface = world.Surface;
+            axisMin = axis[0];
+            axisMax = axis[axis.Length - 1];
+            coverSnow = world.Mesh.Snow;
+            chuteSite = world.Original ? null : world.Chute;
+            runLookup = new RunLookup(world.Runs, world.Links);
+            Powder = powder ?? new Powder((x, z) => InCore(x, z) ? world.Surface(x, z) : outer.Surface(x, z), axisMin, axisMax, (int)seed);
+            if (!Groves.Map.ContainsKey("core")) Groves.Set("core", world.Trees.ToArray());
+        }
+
         public bool InCore(double mx, double mz) => mx >= axisMin && mx < axisMax && mz >= axisMin && mz < axisMax;
 
-        /// <summary>outerAt(mx, mz).y: Winter plus the wild lift (districtField's cut and pack come with the runs).</summary>
-        double OuterY(double mx, double mz)
+        /// <summary>outerAt(mx, mz): Winter plus the wild lift, then the districts' cut and pack (groom.mjs districtField).</summary>
+        int OuterSlot(double mx, double mz)
         {
             var key = (int)(((ulong)BitConverter.DoubleToInt64Bits(mx * 7919.13 + mz) * 0x9E3779B97F4A7C15UL) >> 52) & (MemoSize - 1);
-            if (memoSet[key] && memoX[key] == mx && memoZ[key] == mz) return memoY[key];
+            if (memoSet[key] && memoX[key] == mx && memoZ[key] == mz) return key;
             var y = outer.Surface(mx, mz) + wildLift(mx, mz);
-            memoSet[key] = true; memoX[key] = mx; memoZ[key] = mz; memoY[key] = y;
-            return y;
+            if (World != null)
+            {
+                var d = Groom.DistrictField(winterH, seed, mx, mz, y);
+                memoY[key] = d.Y; memoPack[key] = d.Pack; memoHard[key] = d.Hard;
+            }
+            else { memoY[key] = y; memoPack[key] = 0; memoHard[key] = 0; }
+            memoSet[key] = true; memoX[key] = mx; memoZ[key] = mz;
+            return key;
         }
+
+        double OuterY(double mx, double mz) => memoY[OuterSlot(mx, mz)];
 
         /// <summary>Keep the outer generator's memo caches bounded on a long session (they are memoization only).</summary>
         public void TrimCaches() => outer.TrimCaches(60_000);
 
-        /// <summary>visualSurfaceAt(mx, mz).y: the snow as drawn, in mountain units (ramps and the berm come later).</summary>
-        public double SurfaceY(double mx, double mz) => InCore(mx, mz) ? core.At(mx, mz) : OuterY(mx, mz);
+        public double GroomWeightAt(double mx, double mz) =>
+            InCore(mx, mz) ? (runLookup?.At(mx, mz) ?? 0) : World != null ? memoPack[OuterSlot(mx, mz)] : 0;
+
+        /// <summary>skier.mjs visualSurfaceAt: the snow as drawn (mountain units), and how much of it is a built ramp.</summary>
+        public double VisualSurface(double mx, double mz, out bool onRamp, out double hard)
+        {
+            var y = InCore(mx, mz) ? coreSurface(mx, mz) + (Berm?.Invoke(mx, mz) ?? 0) : OuterY(mx, mz);
+            onRamp = false;
+            hard = 0;
+            var ramps = World?.Ramps;
+            if (ramps == null) return y;
+            var ground = y;
+            for (var i = 0; i < ramps.Count; i++)
+            {
+                var site = ramps[i];
+                double rx = mx - site.X, rz = mz - site.Z;
+                if (rx * rx + rz * rz > 9) continue;
+                var d = Ramps.DeckAt(site, mx, mz, ground);
+                if (d == null) continue;
+                var deck = d.Value;
+                if (deck.Y > y) y = deck.Y;
+                hard = Math.Max(hard, Math.Max(deck.Blend, deck.Lane));
+                if (deck.Blend > 0.15) onRamp = true;
+            }
+            return y;
+        }
+
+        /// <summary>The snowcat's berm along a run edge (berms.mjs), mountain units; null until it is built.</summary>
+        public Func<double, double, double> Berm;
+
+        /// <summary>visualSurfaceAt(mx, mz).y: the snow as drawn, in mountain units.</summary>
+        public double SurfaceY(double mx, double mz) => VisualSurface(mx, mz, out _, out _);
 
         /// <summary>height(x, z): the drawn surface in metres.</summary>
         public double Height(double x, double z) => SurfaceY(x * M, z * M) / M;
 
+        static double Smoothstep(double t)
+        {
+            var c = Math.Min(1, Math.Max(0, t));
+            return c * c * (3 - 2 * c);
+        }
+
         /// <summary>rideHeight: the hill with its bumps rounded off over <see cref="Soak"/> metres, as legs take them.</summary>
         public double RideHeight(double x, double z)
         {
-            var y = SurfaceY(x * M, z * M);
-            return 0.3 * y / M + 0.175 * (Height(x - Soak, z) + Height(x + Soak, z) + Height(x, z - Soak) + Height(x, z + Soak));
+            var y = VisualSurface(x * M, z * M, out _, out var rampHard);
+            if (World != null && Cliffs.OnCliff(World.Cliffs, x * M, z * M, .2)) return y / M;
+            var built = InCore(x * M, z * M) || World == null ? 0 : memoHard[OuterSlot(x * M, z * M)];
+            if (built > 0.98) return y / M;
+            var soaked = 0.3 * y / M + 0.175 * (Height(x - Soak, z) + Height(x + Soak, z) + Height(x, z - Soak) + Height(x, z + Soak));
+            var hard = Math.Max(rampHard, built);
+            return hard > 0 ? Lerp(soaked, y / M, Smoothstep(hard * 1.5)) : soaked;
         }
 
         double IRideTerrain.Height(double x, double z) => RideHeight(x, z);
@@ -79,20 +173,159 @@ namespace Ski.Sim.Mountain
             return V3.Unit(new V3((RideHeight(x - e, z) - RideHeight(x + e, z)) / (2 * e), 1, (RideHeight(x, z - e) - RideHeight(x, z + e)) / (2 * e)));
         }
 
-        /// <summary>snowAt: depth (m), firm, ice, rock. Untouched powder until the runs, ice and rock come in.</summary>
-        public SnowAt Snow(double x, double z)
+        // --- cover: the mountain's snow cover as the ground shader reads it ---
+
+        double AxisAt(double v)
         {
-            double mx = x * M, mz = z * M;
-            const double firm = 0; // groomWeightAt: no runs yet
-            var depth = Lerp(Powder.DepthAt(mx, mz), GroomedDepth, firm);
-            return new SnowAt(depth, firm);
+            var n = axis.Length;
+            if (v <= axis[0]) return 0;
+            if (v >= axis[n - 1]) return n - 1;
+            int lo = 0, hi = n - 1;
+            while (hi - lo > 1)
+            {
+                var mid = (lo + hi) >> 1;
+                if (axis[mid] <= v) lo = mid; else hi = mid;
+            }
+            return lo + (v - axis[lo]) / ((double)axis[hi] - axis[lo]);
         }
 
-        public bool HasSolids => true;
+        static void Bs(double t, Span<double> w)
+        {
+            w[0] = JsMath.Pow(1 - t, 3) / 6;
+            w[1] = (3 * JsMath.Pow(t, 3) - 6 * t * t + 4) / 6;
+            w[2] = (-3 * JsMath.Pow(t, 3) + 3 * t * t + 3 * t + 1) / 6;
+            w[3] = JsMath.Pow(t, 3) / 6;
+        }
+
+        /// <summary>world.mjs coverAtJS: the cover (0 to <see cref="CoverScale"/>) smoothed as the shader smooths it.</summary>
+        public double Cover(double x, double z)
+        {
+            if (coverSnow == null) return 1;
+            var n = axis.Length;
+            if (x < axis[0] || x > axis[n - 1] || z < axis[0] || z > axis[n - 1]) return Math.Min(CoverScale, outer.LayersAt(x, z).Depth);
+            double fx = AxisAt(x), fz = AxisAt(z);
+            int i = (int)Math.Floor(fx), j = (int)Math.Floor(fz);
+            Span<double> wx = stackalloc double[4], wz = stackalloc double[4];
+            Bs(fx - i, wx);
+            Bs(fz - j, wz);
+            double v = 0;
+            for (var a = 0; a < 4; a++)
+                for (var b = 0; b < 4; b++)
+                {
+                    int ci = Math.Min(n - 1, Math.Max(0, i + a - 1)), cj = Math.Min(n - 1, Math.Max(0, j + b - 1));
+                    v += wx[a] * wz[b] * Math.Min(CoverScale, Math.Max(0, (double)coverSnow[cj * n + ci]));
+                }
+            return v;
+        }
+
+        bool BareAt(double mx, double mz, double under)
+        {
+            var c = Cover(mx, mz);
+            if (c >= under + 0.01) return false;
+            const double e = 3 * M;
+            var ny = 1 / JsMath.Hypot((SurfaceY(mx + e, mz) - SurfaceY(mx - e, mz)) / (2 * e), 1, (SurfaceY(mx, mz + e) - SurfaceY(mx, mz - e)) / (2 * e));
+            var t = 1 - Math.Min(1, Math.Max(0, (ny - 0.55) / 0.35));
+            var hold = Math.Min(1, Math.Max(0, (ny - 0.6) / 0.18));
+            return c - 0.01 * t * t * (3 - 2 * t) + 0.03 * hold * hold * (3 - 2 * hold) < under;
+        }
+
+        /// <summary>features.at: a park box, lake ice or open water there.</summary>
+        public Ponds.Water WaterAt(double mx, double mz, out bool box)
+        {
+            box = World?.Parks != null && World.Parks.OnBox(mx, mz);
+            if (box || World == null) return Ponds.Water.None;
+            return World.Ponds.At(mx, mz);
+        }
+
+        /// <summary>skier.mjs snowAt: depth (m), firm, ice, rock.</summary>
+        public SnowAt SnowAtMountain(double mx, double mz)
+        {
+            VisualSurface(mx, mz, out var onRamp, out var hard);
+            var firm = Math.Max(hard, GroomWeightAt(mx, mz));
+            double ice = 0, rock = 0;
+            if (World != null)
+            {
+                var slick = WaterAt(mx, mz, out var box) != Ponds.Water.None || box;
+                ice = slick || (!onRamp && firm < 0.3 && Chute.InIce(mx, mz, chuteSite)) ? 1 : 0;
+                rock = !onRamp && firm < 0.3 && JsMath.Hypot(mx, mz) > 1.9 && !(wildLift(mx, mz) > 0.004) && BareAt(mx, mz, 0.009) ? 1 : 0;
+            }
+            var depth = ice != 0 || rock != 0 ? 0 : Lerp(Powder.DepthAt(mx, mz), GroomedDepth, firm);
+            return new SnowAt(depth, firm, ice, 0, rock);
+        }
+
+        public SnowAt Snow(double x, double z)
+        {
+            var s = SnowAtMountain(x * M, z * M);
+            if (TracksAt != null && Velocity != null)
+            {
+                var v = Velocity();
+                var vh = JsMath.Hypot(v.X, v.Z);
+                if (vh > 1)
+                {
+                    var a = TracksAt((x + v.X / vh * 1.5) * M, (z + v.Z / vh * 1.5) * M);
+                    s.Depth *= 1 - 0.6 * a.compaction;
+                    s.Rough = Math.Min(1, Math.Max(0, Math.Abs(a.heightM) / 0.12));
+                }
+            }
+            return s;
+        }
+
+        public bool HasSolids => World != null;
+
+        static long CellKey(long ix, long iz) => ix * 65536 + iz;
+
+        /// <summary>skier.mjs rebuildSolids: tree trunks hashed on a 4 m grid, when the groves have changed.</summary>
+        public void RebuildSolids()
+        {
+            if (Groves == null || builtVersion == Groves.Version) return;
+            builtVersion = Groves.Version;
+            foreach (var list in solidCells.Values) list.Clear();
+            foreach (var group in Groves.Map.Values)
+                foreach (var t in group)
+                {
+                    if (t.Debris) continue;
+                    var o = new Solid
+                    {
+                        X = t.X / M, Z = t.Z / M, R = Math.Min(0.2, Math.Max(0.07, t.H * 0.022 / M)), Reach = Math.Min(0.9, Math.Max(0.3, t.H * 0.1 / M)), Y = t.Y, H = t.H,
+                    };
+                    var k = CellKey((long)Math.Floor(o.X / 4), (long)Math.Floor(o.Z / 4));
+                    if (!solidCells.TryGetValue(k, out var cell)) solidCells[k] = cell = new List<Solid>();
+                    cell.Add(o);
+                }
+        }
 
         public bool Collide(V3 p, double r, out SolidHit hit)
         {
-            hit = default; // trees and built things come with the world
+            hit = default;
+            if (World == null) return false;
+            if (Built != null && Built.Hit(p.X * M, p.Y * M, p.Z * M, r * M, out var b))
+            {
+                hit = b.Soft ? new SolidHit { Kind = "rope", Soft = true, Keep = 0.97, Nx = b.Nx, Nz = b.Nz } : new SolidHit { Kind = "wall", Nx = b.Nx, Nz = b.Nz, Depth = b.Depth / M, Keep = 1 };
+                return true;
+            }
+            long ix = (long)Math.Floor(p.X / 4), iz = (long)Math.Floor(p.Z / 4);
+            for (var dz = -1; dz <= 1; dz++)
+                for (var dx = -1; dx <= 1; dx++)
+                {
+                    if (!solidCells.TryGetValue(CellKey(ix + dx, iz + dz), out var list)) continue;
+                    foreach (var o in list)
+                    {
+                        double ex = p.X - o.X, ez = p.Z - o.Z, d = JsMath.Hypot(ex, ez);
+                        if (p.Y * M >= o.Y + o.H * 0.8) continue;
+                        var small = o.H < Sapling * M;
+                        var dd = d == 0 ? 1 : d;
+                        if (d < o.R + r * 0.6)
+                        {
+                            hit = new SolidHit { Kind = "tree", Soft = small, Keep = 1, Nx = ex / dd, Nz = ez / dd, Depth = o.R + r * 0.6 - d };
+                            return true;
+                        }
+                        if (d < o.Reach + r)
+                        {
+                            hit = new SolidHit { Kind = "tree", Soft = true, Keep = small ? 1 : 0.96, Nx = ex / dd, Nz = ez / dd };
+                            return true;
+                        }
+                    }
+                }
             return false;
         }
 
@@ -107,5 +340,71 @@ namespace Ski.Sim.Mountain
         }
 
         static double Lerp(double a, double b, double t) => a + (b - a) * t;
+    }
+
+    /// <summary>solids.mjs hit: what a sphere at (x, y, z) radius r (mountain units) runs into among built things.</summary>
+    public interface ISolids
+    {
+        bool Hit(double x, double y, double z, double r, out BuiltHit hit);
+    }
+
+    public struct BuiltHit
+    {
+        public double Nx, Nz, Depth;
+        public bool Soft;
+    }
+
+    /// <summary>skier.mjs buildRunLookup: how groomed a point is, from run stations every 0.1 units.</summary>
+    public sealed class RunLookup
+    {
+        sealed class Item
+        {
+            public RunAt[] Pts;
+            public double X0, X1, Z0, Z1;
+        }
+
+        readonly List<Item> items = new();
+
+        public RunLookup(List<Run> runs, List<Catwalk> links)
+        {
+            void Add(double length, Func<double, RunAt> at)
+            {
+                var n = Math.Max(8, (int)Math.Ceiling(length / 0.1));
+                var pts = new List<RunAt>();
+                double x0 = double.PositiveInfinity, x1 = double.NegativeInfinity, z0 = double.PositiveInfinity, z1 = double.NegativeInfinity;
+                for (var i = 0; i <= n; i++)
+                {
+                    var p = at(i * length / n);
+                    if (p.Weight <= 0.02) continue;
+                    pts.Add(p);
+                    var pad = p.HalfWidth + 0.4;
+                    x0 = Math.Min(x0, p.X - pad); x1 = Math.Max(x1, p.X + pad);
+                    z0 = Math.Min(z0, p.Z - pad); z1 = Math.Max(z1, p.Z + pad);
+                }
+                if (pts.Count > 0) items.Add(new Item { Pts = pts.ToArray(), X0 = x0, X1 = x1, Z0 = z0, Z1 = z1 });
+            }
+            foreach (var run in runs ?? new List<Run>()) if (run != null && run.Length > 0) Add(run.Length, run.At);
+            foreach (var link in links ?? new List<Catwalk>()) if (link != null && link.Length > 0) Add(link.Length, link.At);
+        }
+
+        public double At(double mx, double mz)
+        {
+            double best = 0;
+            foreach (var item in items)
+            {
+                if (mx < item.X0 || mx > item.X1 || mz < item.Z0 || mz > item.Z1) continue;
+                var pts = item.Pts;
+                for (var i = 0; i < pts.Length; i++)
+                {
+                    var p = pts[i];
+                    var d = JsMath.Hypot(mx - p.X, mz - p.Z);
+                    var t = Math.Min(1, Math.Max(0, (d - p.HalfWidth) / 0.16));
+                    var w = p.Weight * (1 - t * t * (3 - 2 * t));
+                    if (w > best) best = w;
+                    if (best >= 0.99) return 1;
+                }
+            }
+            return best;
+        }
     }
 }

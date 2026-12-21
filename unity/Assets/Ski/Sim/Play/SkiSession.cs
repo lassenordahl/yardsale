@@ -45,6 +45,8 @@ namespace Ski.Sim.Play
         /// <summary>Landings named so far (each makes one string).</summary>
         public int TricksNamed { get; private set; }
         public string ActiveLandmark { get; private set; } = "Summit";
+        /// <summary>Planing across open water this frame (for the spray).</summary>
+        public bool Skimming { get; private set; }
 
         /// <summary>The planted flag (mountain units), or null. Saved by whoever owns storage (OnBeaconChanged).</summary>
         public V3? Beacon { get; private set; }
@@ -64,6 +66,8 @@ namespace Ski.Sim.Play
         {
             Ground = ground;
             Rider = new Rider(ground, feel ?? Feel.Defaults(), ski ?? Skis.AllMountain);
+            ground.Velocity = () => Rider.State.V;
+            ground.RebuildSolids();
         }
 
         public RiderState S => Rider.State;
@@ -100,7 +104,10 @@ namespace Ski.Sim.Play
         {
             if (State == Mode.Ride) return;
             var wp = WorldPosition();
-            Place(wp.X, wp.Z, Ground.DownhillHeadingAt(wp.X, wp.Z), 0);
+            double x = wp.X, z = wp.Z;
+            // Out of a lake: stand up on the nearest shore.
+            if (Ground.World != null && Ground.WaterAt(x, z, out _) == Ski.Sim.World.Ponds.Water.Open) (x, z) = Ground.World.Ponds.Exit(x, z);
+            Place(x, z, Ground.DownhillHeadingAt(x, z), 0);
             Rider.Hop(3.4);
         }
 
@@ -176,6 +183,26 @@ namespace Ski.Sim.Play
                     }
                     else if (ev.Type == RideEvent.Crash) { Crash = ev; State = Mode.Down; }
                 }
+                // Open water: in you go, unless fast and flat enough to skim across (skier.mjs step).
+                if (State == Mode.Ride && S.Grounded && Ground.World != null &&
+                    Ground.WaterAt(S.P.X * M, S.P.Z * M, out _) == Ski.Sim.World.Ponds.Water.Open)
+                {
+                    var st = S;
+                    var sp = JsMath.Hypot(st.V.X, st.V.Z);
+                    if (sp > Rider.Feel.SkimSpeed && Math.Abs(st.Edge) < 0.6 && st.Slide < 0.35)
+                    {
+                        var keep = Math.Exp(-dt * (0.16 + 0.5 * Math.Abs(st.Edge)));
+                        st.V = new V3(st.V.X * keep, st.V.Y, st.V.Z * keep);
+                        Skimming = true;
+                    }
+                    else
+                    {
+                        Crash = new RideEvent { Type = RideEvent.Crash, Reason = "water" };
+                        State = Mode.Down;
+                    }
+                }
+                else Skimming = false;
+                if ((int)(Clock * 2) != (int)((Clock - dt) * 2)) Ground.RebuildSolids();
                 // poseRide's pivot: the middle of the body in the air, drifting toward the snow below.
                 var s = S;
                 if (s.Grounded) airPivot = new V3(s.N.X * BodyHeight, s.N.Y * BodyHeight, s.N.Z * BodyHeight);

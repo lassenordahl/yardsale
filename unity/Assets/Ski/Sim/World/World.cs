@@ -1,0 +1,342 @@
+using System;
+using System.Collections.Generic;
+using Ski.Sim.Mountain;
+using Ski.Sim.Paint;
+
+namespace Ski.Sim.World
+{
+    /// <summary>Everything world.mjs prepareWorld returns that the game and the skier read.</summary>
+    public sealed class WorldResult
+    {
+        public double Seed;
+        public bool Original;
+        /// <summary>The core mesh before incision (g): what ramps and outcrops sample.</summary>
+        public GroundMesh Bare;
+        /// <summary>The finished core mesh (chute incised, moguls refined).</summary>
+        public GroundMesh Mesh;
+        public Func<double, double, double> H, Surface, BareSurface;
+        public List<Run> Surveyed, BaseRuns, ParkRuns, Runs;
+        public List<Catwalk> Links;
+        public List<List<LiftPoint>> Routes, Added;
+        public List<CliffSite> Cliffs;
+        public Ponds Ponds;
+        public Parks Parks;
+        public List<double[]> Cabins;
+        public List<GuardSite> Guards;
+        public List<TreeSite> Candidates;
+        public List<Tree> Trees;
+        public List<RampSite> Ramps;
+        public Chute.Site Chute;
+        public Site Lip, ChuteSite, PowderSite;
+        public List<(string name, double x, double z)> Stages = new();
+        // --- Furnished (the second half of prepareWorld): what is painted and where it is lit ---
+        public List<RaceCourse> Courses;
+        public List<Lamp> Lamps;
+        public Painter Edging, Roping;
+        public List<Rope> Ropes;
+        public AnimalTracks Tracks;
+        public Dictionary<string, (double x, double z)?> Landmarks;
+        /// <summary>The park's entry, for the landmark drop: where and which way.</summary>
+        public (double x, double z, double heading)? ParkEntry;
+        public Placements.Blocked Blocked, Excluded, NearLift, NearAdded, Cliffy, Reserved, Structures, Occupied;
+    }
+
+    /// <summary>world.mjs prepareWorld: shape the core mesh and place everything on it, in the web game's order.</summary>
+    public static class World
+    {
+        public static readonly List<GuardSite> OriginalGuards = new()
+        {
+            new GuardSite { X = -1.64, Z = -2.85, Material = "timber", Seed = 178 },
+            new GuardSite { X = -4.24, Z = -.12, Material = "steel", Seed = 181 },
+        };
+
+        static List<List<LiftPoint>> ParseRoutes(string text)
+        {
+            var routes = new List<List<LiftPoint>>();
+            foreach (var line in Json.Arr(Json.Parse(text)))
+            {
+                var route = new List<LiftPoint>();
+                foreach (var p in Json.Arr(line))
+                {
+                    var o = Json.Obj(p);
+                    route.Add(new LiftPoint(Json.Num(o, "x"), Json.Num(o, "y"), Json.Num(o, "z")));
+                }
+                routes.Add(route);
+            }
+            return routes;
+        }
+
+        static List<double[]> ParseRows(string text)
+        {
+            var rows = new List<double[]>();
+            foreach (var row in Json.Arr(Json.Parse(text)))
+            {
+                var a = Json.Arr(row);
+                var r = new double[a.Count];
+                for (var i = 0; i < r.Length; i++) r[i] = Json.Num(a[i]);
+                rows.Add(r);
+            }
+            return rows;
+        }
+
+        static bool NearLine(List<List<LiftPoint>> lines, double x, double z, double pad)
+        {
+            foreach (var line in lines)
+            {
+                var a = line[0];
+                var b = line[line.Count - 1];
+                double dx = b.X - a.X, dz = b.Z - a.Z;
+                var t = JsMath.Max(0, JsMath.Min(1, ((x - a.X) * dx + (z - a.Z) * dz) / (dx * dx + dz * dz)));
+                if (JsMath.Hypot(x - a.X - t * dx, z - a.Z - t * dz) < pad + .3) return true;
+            }
+            return false;
+        }
+
+        static bool OnRuns(List<Run> runs, List<Catwalk> links, double x, double z, double pad)
+        {
+            return StationIndex.For(runs, links).Near(x, z, pad);
+        }
+
+        /// <summary>
+        /// prepareWorld(g, seed, load). g is changed in place; load reads one of the authored files (routes.json,
+        /// huts.json, clear.json) as text, and is only asked for seed 178.
+        /// </summary>
+        public static WorldResult Prepare(GroundMesh g, double seed, Func<string, string> load, Action<string, GroundMesh> stage = null, Action<string> mark = null)
+        {
+            var w = new WorldResult { Seed = seed, Bare = g };
+            var hs = new Sampler(g);
+            Func<double, double, double> h = hs.At;
+            w.H = h;
+            var original = seed == 178;
+            w.Original = original;
+            var sites = new Winter(seed).Sites;
+            Site SiteOf(int id) => Array.Find(sites, p => p.Id == id);
+            var lip = SiteOf(11);
+            var site3 = SiteOf(3);
+            w.Lip = lip;
+            w.ChuteSite = site3;
+            var chute = original ? null : new Chute.Site { X = site3.X, Z = site3.Z, S = site3.S, C = site3.C, Floor = h(site3.X, site3.Z) - .18 };
+            w.Chute = chute;
+            WindLip.Shape(g, h, original ? WindLip.Winter178 : new WindLip.LipSite { Seed = lip.Seed, X = lip.X, Z = lip.Z, S = lip.S, C = lip.C, Tilt = lip.Tilt, Size = lip.Size });
+            stage?.Invoke("windLip", g);
+            List<List<LiftPoint>> routes;
+            Placements.Blocked blocked;
+            if (original)
+            {
+                routes = ParseRoutes(load("routes.json"));
+                blocked = (x, z, pad) => false;
+            }
+            else (routes, blocked) = Placements.LiftPlan(h, seed, lip, site3);
+            w.Blocked = blocked;
+            Benches.Settle(g, h, routes);
+            stage?.Invoke("settle", g);
+            var huts = original ? ParseRows(load("huts.json")) : null;
+            var surveyed = original ? Groom.PlanRuns() : SeedRuns.Plan(h, seed, blocked);
+            w.Surveyed = surveyed; mark?.Invoke("surveyed");
+            var keepClear = new List<(double x, double z)>();
+            if (huts != null) foreach (var hut in huts) keepClear.Add((hut[0], hut[1]));
+            if (original) foreach (var gd in OriginalGuards) keepClear.Add((gd.X, gd.Z));
+            keepClear.Add((lip.X, lip.Z));
+            keepClear.Add((site3.X, site3.Z));
+            var sunk = SiteOf(2);
+            w.PowderSite = sunk;
+            bool Kept(List<(double x, double z)> list, double x, double z, double r)
+            {
+                foreach (var (u, v) in list) if (JsMath.Hypot(x - u, z - v) < r) return true;
+                return false;
+            }
+            var added = Lifts.ExtraRoutes(h, seed, (x, z, pad) => blocked(x, z, pad) || Groom.OnRun(surveyed, x, z, pad + .3) || World.Ice(x, z, chute) ||
+                Kept(keepClear, x, z, 1.4 + pad) || (sunk != null && JsMath.Hypot(x - sunk.X, z - sunk.Z) < 4.6 + pad) || JsMath.Hypot(x - lip.X, z - lip.Z) < 5, routes);
+            Benches.Settle(g, h, added);
+            stage?.Invoke("settleAdded", g);
+            foreach (var route in added) foreach (var p in route) p.Y = h(p.X, p.Z);
+            routes.AddRange(added);
+            w.Routes = routes;
+            w.Added = added; mark?.Invoke("extraRoutes");
+            Placements.Blocked nearAdded = (x, z, pad) => NearLine(added, x, z, pad);
+            Placements.Blocked nearLift = (x, z, pad) => NearLine(routes, x, z, pad);
+            w.NearAdded = nearAdded;
+            w.NearLift = nearLift;
+            var keepOut = keepClear; // the same list, built the same way
+            var powder = sunk;
+            var cliffs = Cliffs.Sites(h, seed, (x, z, pad) => blocked(x, z, pad) || Groom.OnRun(surveyed, x, z, pad + .6) || nearLift(x, z, pad + .4) || World.Ice(x, z, chute) ||
+                Kept(keepOut, x, z, 1.6 + pad) || (powder != null && JsMath.Hypot(x - powder.X, z - powder.Z) < 4.6 + pad) || JsMath.Hypot(x - lip.X, z - lip.Z) < 5);
+            Cliffs.Shape(g, cliffs);
+            stage?.Invoke("cliffs", g);
+            w.Cliffs = cliffs;
+            Placements.Blocked cliffy = (x, z, pad) => Cliffs.OnCliff(cliffs, x, z, pad);
+            w.Cliffy = cliffy;
+            var baseRuns = LowerRuns.Plan(h, surveyed, (x, z, pad) => blocked(x, z, pad) || cliffy(x, z, pad + .3) || nearLift(x, z, pad + .3) || World.Ice(x, z, chute) ||
+                Kept(keepOut, x, z, 1.1 + pad) || (powder != null && JsMath.Hypot(x - powder.X, z - powder.Z) < 4.6 + pad) || z < -27.5);
+            w.BaseRuns = baseRuns; mark?.Invoke("lowerRuns");
+            var parkRuns = new List<Run>();
+            for (var k = 0; k < 4; k++)
+            {
+                var run = Park.Plan(h, seed, (x, z, pad) => blocked(x, z, pad) || cliffy(x, z, pad) || Groom.OnRun(baseRuns, x, z, pad) || nearLift(x, z, pad) ||
+                    (powder != null && JsMath.Hypot(x - powder.X, z - powder.Z) < 4 + pad) || Groom.OnRun(parkRuns, x, z, pad + 6), keepOut, k > 0 ? 26.5 : 20.5);
+                if (run == null) break;
+                parkRuns.Add(run);
+            }
+            w.ParkRuns = parkRuns; mark?.Invoke("parks planned");
+            var all = new List<Run>(baseRuns);
+            all.AddRange(parkRuns);
+            var runs = Groom.GradeRuns(g, h, all);
+            stage?.Invoke("gradeRuns", g);
+            w.Runs = runs;
+            var links = Catwalks.Grade(g, h, runs);
+            stage?.Invoke("catwalks", g);
+            w.Links = links;
+            Placements.Blocked excluded = (x, z, pad) => OnRuns(runs, links, x, z, pad);
+            w.Excluded = excluded;
+            var ponds = new Ponds(Ponds.Sites(h, seed, (x, z, pad) => blocked(x, z, pad) || cliffy(x, z, pad) || excluded(x, z, pad) || nearLift(x, z, pad), keepOut));
+            Ponds.Shape(g, ponds.List);
+            stage?.Invoke("ponds", g);
+            w.Ponds = ponds;
+            var (mesh, carved) = Chute.Incise(g, h, chute);
+            stage?.Invoke("chute", mesh);
+            var bare = Moguls.Shape(mesh, runs, carved);
+            stage?.Invoke("moguls", mesh);
+            w.Mesh = mesh;
+            w.BareSurface = bare;
+            Func<double, double, double> lakeLevel = (x, z) => ponds.Cap(bare(x, z), x, z);
+            var parks = parkRuns.Count > 0 ? new Parks(parkRuns.ConvertAll(run => Park.Build(run, lakeLevel))) : null;
+            w.Parks = parks; mark?.Invoke("parks built");
+            Func<double, double, double> surface = parks != null ? (x, z) => parks.Cap(lakeLevel(x, z), x, z) : lakeLevel;
+            w.Surface = surface;
+            foreach (var route in routes) foreach (var p in route) p.Y = surface(p.X, p.Z);
+            Lifts.FitSupports(original ? added : routes, surface);
+            Placements.Blocked reserved = (x, z, pad) => blocked(x, z, pad) || excluded(x, z, pad) || ponds.Inside(x, z, pad);
+            w.Reserved = reserved;
+            var cabins = huts ?? SeedCabins.Plan(surface, routes, seed, reserved);
+            w.Cabins = cabins; mark?.Invoke("cabins");
+            Placements.Blocked structures = (x, z, pad) => reserved(x, z, pad) || cabins.Exists(c => JsMath.Hypot(x - c[0], z - c[1]) < .34 + pad);
+            w.Structures = structures;
+            var guards = original ? OriginalGuards : Placements.GuardSites(surface, seed, structures);
+            w.Guards = guards; mark?.Invoke("guards");
+            Placements.Blocked occupied = (x, z, pad) => structures(x, z, pad) || guards.Exists(gd => JsMath.Hypot(x - gd.X, z - gd.Z) < .52 + pad);
+            w.Occupied = occupied;
+            List<TreeSite> candidates;
+            if (original)
+            {
+                candidates = new List<TreeSite>();
+                foreach (var r in ParseRows(load("clear.json"))) candidates.Add(new TreeSite { X = r[0], Y = r[1], Z = r[2], Scale = r[3], Yaw = r[4], Light = r[5] });
+            }
+            else candidates = Placements.ForestSites(g, seed, occupied);
+            w.Candidates = candidates; mark?.Invoke("forest");
+            w.Trees = Trees.PlantCore(candidates, surface, (x, z, pad) => excluded(x, z, pad) || nearAdded(x, z, pad + .1) || cliffy(x, z, pad) || ponds.Inside(x, z, pad - .1), chute); mark?.Invoke("plant");
+            // Kickers keep off the runs, but their packed in-runs may come off one.
+            var beside = new List<RunAt>();
+            foreach (var run in runs)
+                for (var i = 0; i < 40; i++) beside.Add(run.At(i * run.Length / 39));
+            var ramps = Ramps.CoreRamps(g, candidates, routes, cabins,
+                (x, z) => ponds.Inside(x, z, .4) || cliffy(x, z, .3) || (!original && (blocked(x, z, .22) || cabins.Exists(c => JsMath.Hypot(x - c[0], z - c[1]) < .56) ||
+                    guards.Exists(gd => JsMath.Hypot(x - gd.X, z - gd.Z) < .74))),
+                (lip.X, lip.Z), chute, guards, beside, (x, z) => excluded(x, z, .22));
+            if (parks != null) foreach (var p in parks.List) ramps.AddRange(p.Ramps);
+            w.Ramps = ramps; mark?.Invoke("ramps");
+            return w;
+        }
+
+        public static bool Ice(double x, double z, Chute.Site chute) => Chute.InIce(x, z, chute);
+    
+        /// <summary>
+        /// The rest of prepareWorld after the ramps: race courses, lamps and netting, rope lines round open
+        /// water, the animal tracks and the landmarks. Painted in the web game's order, so every jitter matches.
+        /// </summary>
+        public static void Furnish(WorldResult w)
+        {
+            var surface = w.Surface;
+            var runs = w.Runs;
+            var ponds = w.Ponds;
+            w.Courses = new List<RaceCourse>();
+            for (var i = 0; i < Math.Min(2, runs.Count); i++) w.Courses.Add(RaceCourse.Build(surface, runs[i]));
+            var edging = new Painter(431);
+            var roping = new Painter(432);
+            w.Edging = edging;
+            w.Roping = roping;
+            Placements.Blocked offPiste = (x, z, pad) => OnRuns(new List<Run>(), w.Links, x, z, pad) || w.NearLift(x, z, pad);
+            var lamps = Lights.LightMasts(edging, surface, runs.GetRange(0, Math.Min(2, runs.Count)), blocked: offPiste);
+            for (var i = 2; i < runs.Count; i++)
+            {
+                var run = runs[i];
+                var others = runs.FindAll(r => r != run);
+                lamps.AddRange(Lights.LightMasts(edging, surface, new[] { run }, 2.3,
+                    blocked: (x, z, pad) => offPiste(x, z, pad) || Groom.OnRun(others, x, z, pad + .05) || ponds.Inside(x, z, pad + .1)));
+            }
+            bool Lit(double x, double z) => !w.Excluded(x, z, .1) && !w.NearLift(x, z, .15) && !ponds.Inside(x, z, .15) && JsMath.Max(Math.Abs(x), Math.Abs(z)) < 28.5;
+            foreach (var r in w.Ramps)
+            {
+                var u = Ramps.Width / 2 + .22;
+                double x = r.X - .25 * r.Dx + r.Dz * u, z = r.Z - .25 * r.Dz - r.Dx * u;
+                if (Lit(x, z)) lamps.Add(Lights.Mast(edging, surface, x, z, r.X + .9 * r.Dx, r.Z + .9 * r.Dz));
+            }
+            foreach (var c in w.Cliffs)
+            {
+                double x = c.X - .2 * c.Dx + c.Dz * 1.5, z = c.Z - .2 * c.Dz - c.Dx * 1.5;
+                if (Lit(x, z)) lamps.Add(Lights.Mast(edging, surface, x, z, c.X + 1.1 * c.Dx, c.Z + 1.1 * c.Dz));
+            }
+            foreach (var tarn in ponds.List)
+            {
+                var ring = Ponds.ShoreRing(tarn, 1.5);
+                foreach (var k in new[] { (int)Math.Floor(ring.Length * .2), (int)Math.Floor(ring.Length * .7) })
+                {
+                    var (x, z) = ring[k];
+                    if (Lit(x, z)) lamps.Add(Lights.Mast(edging, surface, x, z, x + .55 * (tarn.X - x), z + .55 * (tarn.Z - z)));
+                }
+            }
+            foreach (var route in w.Routes)
+                foreach (var p in route)
+                    lamps.Add(new Lamp { X = p.X, Y = surface(p.X, p.Z) + .42, Z = p.Z, Tx = p.X + .25, Ty = surface(p.X + .25, p.Z + .2), Tz = p.Z + .2 });
+            foreach (var c in w.Cabins)
+            {
+                double x = c[0], z = c[1];
+                lamps.Add(new Lamp { Dim = true, X = x, Y = surface(x, z) + .06, Z = z, Tx = x + .3, Ty = surface(x + .3, z + .3), Tz = z + .3 });
+            }
+            for (var i = 0; i < Math.Min(2, runs.Count); i++)
+            {
+                var run = runs[i];
+                var side = run.Id % 2 != 0 ? -1 : 1;
+                for (var s = 1.7; s < run.Length - 2.6; s += 2.6, side = -side)
+                {
+                    var line = Fences.RunEdge(run.At, s, s + 1.3, side, .05);
+                    if (!line.Exists(p => offPiste(p.x, p.z, .12))) Fences.NetFence(edging, surface, line);
+                }
+            }
+            foreach (var tarn in ponds.List)
+            {
+                if (tarn.Kind == "frozen") continue;
+                // Roped all round but for a 6 m way in on the uphill side.
+                var (line, gap) = Fences.OpenRing(Ponds.ShoreRing(tarn, 1.24), surface);
+                Fences.RopeLine(roping, surface, line);
+                foreach (var k in new[] { 3, 12, 21 })
+                {
+                    var (x, z) = Ponds.ShoreRing(tarn, 1.36)[k];
+                    if (JsMath.Hypot(x - gap.x, z - gap.z) > .4) Fences.CrossedPoles(roping, surface, x, z, k);
+                }
+            }
+            w.Lamps = lamps;
+            w.Ropes = new List<Rope>(roping.Ropes);
+            Placements.Blocked wild = (x, z, pad) => w.Excluded(x, z, pad + .05) || ponds.Inside(x, z, pad) || w.Cabins.Exists(c => JsMath.Hypot(x - c[0], z - c[1]) < .3 + pad);
+            w.Tracks = AnimalTracks.Build(surface, w.Trees, wild, w.Seed);
+            RampSite nearest = null;
+            foreach (var r in w.Ramps) if (nearest == null || JsMath.Hypot(r.X, r.Z) < JsMath.Hypot(nearest.X, nearest.Z)) nearest = r;
+            (double, double)? Of(RunAt? a) => a == null ? null : (a.Value.X, a.Value.Z);
+            w.ParkEntry = w.Parks?.Entry;
+            w.Landmarks = new Dictionary<string, (double x, double z)?>
+            {
+                ["Course"] = Of(runs[0].At(3)),
+                ["Slalom"] = runs.Count > 1 ? Of(runs[1].At(3)) : null,
+                ["Moguls"] = Of(w.Mesh.MogulField),
+                ["Ramp"] = nearest == null ? null : (nearest.X, nearest.Z),
+                ["Catwalk"] = w.Links.Count > 0 ? Of(w.Links[0].At(w.Links[0].Length / 2)) : null,
+                ["Chute"] = (w.ChuteSite.X, w.ChuteSite.Z),
+                ["Lip"] = (w.Lip.X, w.Lip.Z),
+                ["Lifts"] = w.Routes.Count > 0 ? (w.Routes[w.Routes.Count - 1][0].X, w.Routes[w.Routes.Count - 1][0].Z) : null,
+                ["Powder"] = w.PowderSite == null ? null : (w.PowderSite.X, w.PowderSite.Z),
+                ["Park"] = w.Parks == null ? null : (w.Parks.Middle.X, w.Parks.Middle.Z),
+                ["ParkEntry"] = w.ParkEntry == null ? null : (w.ParkEntry.Value.x, w.ParkEntry.Value.z),
+                ["Pond"] = ponds.List.Count > 0 ? (ponds.List[0].X, ponds.List[0].Z) : null,
+            };
+        }
+    }
+}

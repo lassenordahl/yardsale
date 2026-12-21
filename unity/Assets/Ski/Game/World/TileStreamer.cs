@@ -183,6 +183,8 @@ namespace Ski.Game
                 var tile = kit.Tile = Tiles.Generate(kit.H, kit.Wild, xs, zs, kit.Tile);
                 var p = tile.Positions;
                 int n = tile.Nx, m = tile.Nz, count = n * m;
+                // worker.mjs: the districts' runs cut into the tile (groom.mjs gradeTile).
+                var groom = Ski.Sim.World.Groom.GradeTile(p, tile.Snow, kit.H.Surface, seed);
                 var rim = Kit.Buffer(ref kit.Rim, p.Length);
                 Array.Clear(rim, 0, rim.Length);
                 for (var b = 0; b < m; b++)
@@ -208,10 +210,10 @@ namespace Ski.Game
                         normals[v] = rim[v]; normals[v + 1] = rim[v + 1]; normals[v + 2] = rim[v + 2];
                     }
                 if (kit.Pinned == null || kit.Pinned.Length != count) kit.Pinned = new bool[count];
-                GroundNormals.Smooth(p, tile.Indices, normals, 2, kit.Pinned, Kit.Buffer(ref kit.Sum, p.Length));
+                GroundNormals.Smooth(p, tile.Indices, normals, 2, kit.Pinned, Kit.Buffer(ref kit.Sum, p.Length), groom);
                 kit.H.TrimCaches(KitCache);
                 kit.Wild.TrimCaches();
-                return GroundMeshes.Convert("Tile", p, normals, tile.Snow, null, count, tile.Indices, tile.Indices.Length);
+                return GroundMeshes.Convert("Tile", p, normals, tile.Snow, null, count, tile.Indices, tile.Indices.Length, groom);
             }
             finally
             {

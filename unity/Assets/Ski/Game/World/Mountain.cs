@@ -24,8 +24,19 @@ namespace Ski.Game
             return mountain;
         }
 
+        public Resort Resort { get; private set; }
+        public Forest Forest { get; private set; }
+        /// <summary>The trees by group, for the forest and the skier both (the core's, then each tile's stands).</summary>
+        public readonly Ski.Sim.World.Groves Groves = new();
+
         void LateUpdate()
         {
+            if (Resort == null && Core.Ready && Core.Resort != null)
+            {
+                Resort = Resort.Create(transform, Core.Resort);
+                if (!Groves.Map.ContainsKey("core")) Groves.Set("core", Core.World.Trees.ToArray());
+                Forest = Forest.Create(transform, Groves);
+            }
             var camera = Stage.Camera;
             if (camera == null && Focus == null) return;
             var (x, _, z) = SceneUnits.ToSim(Focus ?? camera.transform.position);
