@@ -431,3 +431,40 @@ measurable; the game loop's own garbage (phase 2, tiles off) is not the shell's 
   phones?
 - `tools/dev build` shares one player cache between all worktrees, so a capture can run another session's player.
   Set `SKI_BUILD_ROOT` per worktree (this slice used `~/Library/Caches/ski-m9-shell`); worth making the default.
+
+## M8-ground — the ground shader (2026-12-20)
+
+The ground is drawn by the whole of the web's ground fragment shader (world.mjs `build`), with the bakes it reads.
+
+- `Ski.Sim.GroundBake` (engine-free): the axis pieces and `coreIndex` (core.mjs), the apron cover map (`apronCover`,
+  514²), the padded horizon heights and a CPU reference of the horizon march, the two sun bake cameras (structures
+  ±13 at slope 2.2, relief ±28 at slope .81), the berm windrow texture, and the race paint's course constants.
+  `reference/scripts/golden-ground.mjs` writes `reference/goldens/ground-178.json`; `GroundBakeTests` match it
+  (texture hashes, camera matrices to 1e-12, paint constants to the GLSL's five places).
+- `Ground.shader` is the fragment shader line for line in the mountain frame (`hash`, `noise2`, `spray`,
+  `sprayLadder`, `raceDye`, `catTurn`, `coreIndex`, `coverAt`, `rockFace`, `corduroy`, `sunUv`): rock edges from the
+  cover map, corduroy and the managed piste's grain, race dye and the turn arcs, powder, moguls, frost and glacier,
+  the uphill chevrons, terrain (horizon) / structure / relief / tree-root / gate shadows in the web's blue, and the
+  fleck dither. The snowfield track section and the trench depth stay as they were.
+- `GroundShading` bakes on a task once the core is ready (heights, cover, root contacts, gate shadows, berms),
+  marches the horizon on the GPU (`GroundHorizon.shader`, 1024²), and renders the two 2048² sun depth maps from the
+  resort's ramps, outcrops and painted structures (`GroundDepth.shader`). Each GPU bake checks itself in the player
+  against its reference and logs an error if it is off, which `verify startup` and captures refuse (the test Editor
+  runs without a GPU). Hooks: one line in `Mountain.cs`, one in `SkiGame.cs`.
+- Perf (2560×1440, `capture perf`): frame p50 2.3 ms, GPU p50 4.0 ms (3.7 on a second run), against 2.3 / 3.8 ms with
+  the flat ground. Runs while another session's player or Editor was busy read 13 ms / 38 ms for the old and new
+  shader alike, so compare perf only on an idle machine.
+
+![web (left) and Unity (right) on the Course](captures/m8-ground-compare.jpg)
+![the Course](captures/m8-ground-course.png)
+![the summit face](captures/m8-ground-summit.png)
+
+Departures, for the owner:
+- The skier's own shadow is URP's sun shadow near the rider (within about one mountain unit), standing in for
+  skier-shadow.mjs; other casters near the skier (a lift tower) also show it there, blockier than the web's.
+- Streamed tiles take their cover from the vertex attribute rather than a per-tile cover map, and tree roots on tiles
+  come from one 32-unit window around the skier rather than one map per tile.
+- The groom attribute is now float32 (the ground vertex is 44 bytes).
+- The web caps its render resolution at 1500 px on the long side and drops to half when frames run late; Unity
+  draws at full resolution.
+- The reference frame is the live site, which may be newer than be4e7b3.

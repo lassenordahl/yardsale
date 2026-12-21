@@ -72,6 +72,7 @@ namespace Ski.Game
             var skiMeshes = Ski.Sim.Pose.SkiMeshes.Parse(System.IO.File.ReadAllText(System.IO.Path.Combine(data, "ski-meshes.json")));
             Session.Body = new SkierBody(Session, library, skiMeshes);
             SnowfieldView.Create(transform, Session.Snowfield);
+            GroundShading.Follow(Session); // M8 ground: the powder map, and the skier for the uphill chevrons
             Session.RestoreBeacon(SkiPrefs.LoadBeacon(Seed));
             Session.OnBeaconChanged += b => SkiPrefs.SaveBeacon(Seed, b);
             Chase = new ChaseCam(SkiPrefs.LoadCamera());

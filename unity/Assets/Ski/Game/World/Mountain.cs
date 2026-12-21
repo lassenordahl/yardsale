@@ -22,6 +22,7 @@ namespace Ski.Game
             mountain.Tiles = TileStreamer.Create(mountain.Core);
             mountain.Tiles.Groves = mountain.Groves;
             mountain.Tiles.transform.SetParent(mountain.transform, false);
+            GroundShading.Attach(mountain); // M8 ground: the ground shader's bakes and globals
             return mountain;
         }
 
