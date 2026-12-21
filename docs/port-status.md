@@ -192,3 +192,42 @@ brand name, or should the kickers carry something else? Ported as is until you s
   terminal is solid and the span between towers open; a cabin wall and a tree trunk stop the skier).
 
 **Now.** Milestone 6: the character.
+
+## Milestone 6 — the character (2026-12-20)
+
+**Latest.** The skier is the web's: the pose library, the animator, the painted box rig and the painted skis.
+
+- `Ski.Sim.Pose`: three's vector and quaternion maths as value types (`Vec`, `Quat`, with three's own slerp and
+  matrix-to-quaternion), the skeleton (`Skeleton.Forward`), the flat stance frame and `SolveRoot` (frame.mjs), and the
+  library. The library is baked once from `poses.json` by `reference/scripts/golden-pose.mjs` (buildLibrary's settled
+  feet and planted skis), 121 poses; the game loads `StreamingAssets/ski/pose-library.json`.
+- `Animator` (ride/animate.mjs): poses by style and turn phase, release, slide, skate, pole, tuck and crouch, the
+  landing, the back seat, the gate reach-and-block; then the feet each on their own snow, the squat, the posture stood up
+  out of the slope, the head levelled, the legs lowered into reach and the knees by two-bone IK. Allocation-free.
+  `PoseParityTests`: every library pose stands where buildLibrary put it (to 1e-15 m), and a 15 s scripted animator
+  trace for each ski style tracks the web to 2e-15 m.
+- `SkierBody` (skier.mjs poseRide and stampRide): the joints stood on the rider's frame, over bumps and settling after a
+  landing; a rope duck drawn as a tuck; then the skis pressed into the snowfield (the carve's line, the skid's smear,
+  the pile thrown to the outside, the powder trough).
+- `SkierView` (rig.mjs, segments mode): rounded boxes per bone and joint, boots, poles and the hat, on a toon shader
+  (three's MeshToonMaterial: the paint, four flat tones of the key light, the hemisphere light). The skis are the
+  baked `ski/mesh.mjs` meshes with each side's half of the art.
+- `tools/assets/skier_paint.py` draws the paint (paint.mjs's strokes from its seeded generator, in its order) into
+  `Resources/Textures/Skier/`.
+- The ground shader now reads the tracks: the moved snow's shading, and the trench lowering the surface's depth
+  (conservative depth, so early-Z still runs), so a ski is seen in its own track as on the web.
+- Landmark drops (view.js `skiDropFor`): `Session.Drop("Course")`, Slalom, Ramp, Park, Chute and the rest;
+  `tools/dev capture midrun --args="-ski-drop Course -ski-cam-dist 0.5 -ski-cam-tilt 25 -ski-frames 60"` for a close look.
+- The snowfield no longer allocates per stroke, and keeps evicted and cleared tile buffers for reuse.
+
+![skier on the Course](captures/m6-skier.png)
+![skier across the summit face](captures/m6-summit.png)
+
+Departures: the lettering is Helvetica Neue Bold (and Bold Italic) where the web asks for weight 900, which a browser
+on this Mac also settles on. In deep powder the skis are under the snow, as on the web.
+
+**Needs you.** The ski art carries the makers' names as the web draws them (HEAD Worldcup Rebels, Nordica Enforcer 94,
+Atomic Bent 110), though `paint.mjs`'s header says it carries none. Like the kicker's "Red Bull", ported as is in a
+public repo until you say otherwise.
+
+**Now.** Milestone 7: crashes (the ragdoll on PhysX, tumbles, the yardsale, standing up).

@@ -77,7 +77,13 @@ namespace Ski.Sim.Snow
             if (!tiles.TryGetValue(key, out var t))
             {
                 if (!make) return null;
-                t = new TileData { Key = key, Data = (byte[])BlankData.Clone(), Tx = tx, Tz = tz };
+                if (spare.Count > 0)
+                {
+                    t = spare.Pop();
+                    Buffer.BlockCopy(BlankData, 0, t.Data, 0, BlankData.Length);
+                    t.Key = key; t.Tx = tx; t.Tz = tz; t.Y0 = Tile; t.Y1 = -1;
+                }
+                else t = new TileData { Key = key, Data = (byte[])BlankData.Clone(), Tx = tx, Tz = tz };
                 tiles[key] = t;
                 if (tiles.Count > MaxTiles) Evict();
             }
@@ -86,6 +92,7 @@ namespace Ski.Sim.Snow
         }
 
         readonly List<long> evicting = new();
+        readonly Stack<TileData> spare = new();
         void Evict()
         {
             evicting.Clear();
@@ -98,7 +105,7 @@ namespace Ski.Sim.Snow
                 if (lastTile == t) lastTile = null;
                 if (--left <= MaxTiles - 50) break;
             }
-            foreach (var k in evicting) tiles.Remove(k);
+            foreach (var k in evicting) { spare.Push(tiles[k]); tiles.Remove(k); }
         }
 
         void Touch(TileData t, int ly)
@@ -108,26 +115,26 @@ namespace Ski.Sim.Snow
             Dirty.Add(t);
         }
 
-        delegate void Visit(int gx, int gz, double d, double along);
-
-        /// <summary>Every texel within reach texels of the segment a-b (texel coords).</summary>
-        static void Sweep(double ax, double az, double bx, double bz, double reach, Visit fn)
+        // The texels within reach of a segment, in texel coords: Sweep in snowfield.mjs, inlined into Press and Pile below
+        // (a visitor delegate there was a closure, and a closure per stroke is garbage every frame).
+        struct Span2
         {
-            int x0 = (int)Math.Floor(Math.Min(ax, bx) - reach), x1 = (int)Math.Ceiling(Math.Max(ax, bx) + reach);
-            int z0 = (int)Math.Floor(Math.Min(az, bz) - reach), z1 = (int)Math.Ceiling(Math.Max(az, bz) + reach);
-            if ((double)(x1 - x0) * (z1 - z0) > 400000) return; // a teleport, not a stroke
-            double dx = bx - ax, dz = bz - az, l2 = dx * dx + dz * dz;
-            for (var gz = z0; gz <= z1; gz++)
+            public int X0, X1, Z0, Z1;
+            public double Ax, Az, Dx, Dz, L2;
+            public bool Ok;
+            public Span2(double ax, double az, double bx, double bz, double reach)
             {
-                var pz = gz + 0.5 - az;
-                for (var gx = x0; gx <= x1; gx++)
-                {
-                    var px = gx + 0.5 - ax;
-                    var along = l2 > 1e-9 ? (px * dx + pz * dz) / l2 : 0;
-                    var t = Clamp(along, 0, 1);
-                    var d = JsMath.Hypot(px - dx * t, pz - dz * t);
-                    if (d < reach) fn(gx, gz, d, along);
-                }
+                X0 = (int)Math.Floor(Math.Min(ax, bx) - reach); X1 = (int)Math.Ceiling(Math.Max(ax, bx) + reach);
+                Z0 = (int)Math.Floor(Math.Min(az, bz) - reach); Z1 = (int)Math.Ceiling(Math.Max(az, bz) + reach);
+                Ok = (double)(X1 - X0) * (Z1 - Z0) <= 400000; // a teleport, not a stroke
+                Ax = ax; Az = az; Dx = bx - ax; Dz = bz - az; L2 = Dx * Dx + Dz * Dz;
+            }
+            public double Distance(int gx, int gz, out double along)
+            {
+                double px = gx + 0.5 - Ax, pz = gz + 0.5 - Az;
+                along = L2 > 1e-9 ? (px * Dx + pz * Dz) / L2 : 0;
+                var t = Clamp(along, 0, 1);
+                return JsMath.Hypot(px - Dx * t, pz - Dz * t);
             }
         }
 
@@ -138,8 +145,14 @@ namespace Ski.Sim.Snow
             var wall = Math.Min(1.6, 0.5 + rad * 0.35);
             var floor = Zero - Clamp(depthM, 0, RangeM) / RangeM * 127;
             double gByte = compaction * 255, bByte = rough * 255;
-            Sweep(x0 / TexelU, z0 / TexelU, x1 / TexelU, z1 / TexelU, rad + wall, (gx, gz, d, _) =>
+            var reach = rad + wall;
+            var sp = new Span2(x0 / TexelU, z0 / TexelU, x1 / TexelU, z1 / TexelU, reach);
+            if (!sp.Ok) return;
+            for (var gz = sp.Z0; gz <= sp.Z1; gz++)
+            for (var gx = sp.X0; gx <= sp.X1; gx++)
             {
+                var d = sp.Distance(gx, gz, out _);
+                if (d >= reach) continue;
                 var w = Clamp((rad + wall - d) / (2 * wall), 0, 1);
                 w = w * w * (3 - 2 * w);
                 var t = TileAt(gx >> 7, gz >> 7, true);
@@ -153,7 +166,7 @@ namespace Ski.Sim.Snow
                 if (g > data[i + 1] + 0.5) { data[i + 1] = (byte)g; changed = true; }
                 if (b > data[i + 2] + 0.5) { data[i + 2] = (byte)b; changed = true; }
                 if (changed) Touch(t, ly);
-            });
+            }
         }
 
         /// <summary>Pile snow along the path: one pass adds heightM at the middle of the pile.</summary>
@@ -163,9 +176,13 @@ namespace Ski.Sim.Snow
             var add = heightM / RangeM * 127;
             var cap = Zero + Clamp(capM, 0, RangeM) / RangeM * 127;
             if (add < 0.5 || JsMath.Hypot(x1 - x0, z1 - z0) < 1e-7) return;
-            Sweep(x0 / TexelU, z0 / TexelU, x1 / TexelU, z1 / TexelU, rad, (gx, gz, d, along) =>
+            var sp = new Span2(x0 / TexelU, z0 / TexelU, x1 / TexelU, z1 / TexelU, rad);
+            if (!sp.Ok) return;
+            for (var gz = sp.Z0; gz <= sp.Z1; gz++)
+            for (var gx = sp.X0; gx <= sp.X1; gx++)
             {
-                if (along < 0 || along >= 1) return;
+                var d = sp.Distance(gx, gz, out var along);
+                if (d >= rad || along < 0 || along >= 1) continue;
                 var q = 1 - d / rad * (d / rad);
                 var t = TileAt(gx >> 7, gz >> 7, true);
                 int ly = gz & 127, i = (ly * Tile + (gx & 127)) * 4;
@@ -177,7 +194,7 @@ namespace Ski.Sim.Snow
                     if (data[i + 2] < 150 * q) data[i + 2] = (byte)(150 * q);
                     Touch(t, ly);
                 }
-            });
+            }
         }
 
         /// <summary>A trench with the snow from it thrown to one side (or both).</summary>
@@ -233,6 +250,8 @@ namespace Ski.Sim.Snow
 
         public void Clear()
         {
+            // Keep the buffers: a fresh run fills the same number of tiles again.
+            foreach (var t in tiles.Values) spare.Push(t);
             tiles.Clear();
             Dirty.Clear();
             lastTile = null;

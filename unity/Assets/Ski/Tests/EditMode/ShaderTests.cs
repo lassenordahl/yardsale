@@ -8,7 +8,7 @@ namespace Ski.Tests
     /// <summary>Every shader of ours compiles for this machine's graphics API with no errors.</summary>
     public class ShaderTests
     {
-        static readonly string[] Names = { "Ground", "Solid", "Painted", "Canopy", "TreePocket", "Ramp", "Banner", "Tarn", "Blob", "Prints" };
+        static readonly string[] Names = { "Ground", "Solid", "Painted", "Canopy", "TreePocket", "Ramp", "Banner", "Tarn", "Blob", "Prints", "Toon" };
 
         [TestCaseSource(nameof(Names))]
         public void Compiles(string name)

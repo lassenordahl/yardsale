@@ -92,8 +92,18 @@ namespace Ski.Game
             var start = Time.realtimeSinceStartup;
             while (!game.Ready && Time.realtimeSinceStartup - start < 60) yield return null;
             // Closer than the web's default chase (11 units) so the skier is more than a speck.
-            if (game.Ready) game.Chase.Cam.Distance = 2.5;
-            while (game.Ready && game.Frames < 480) yield return null;
+            // -ski-cam-dist (mountain units), -ski-cam-tilt, -ski-cam-orbit (degrees) and -ski-frames move it for close looks.
+            if (game.Ready)
+            {
+                // -ski-drop <landmark>: start there instead of the summit (view.js landmark drops).
+                var drop = LaunchArgs.Value("-ski-drop", null);
+                if (drop != null) game.Session.Drop(drop);
+                game.Chase.Cam.Distance = LaunchArgs.Float("-ski-cam-dist", 2.5f);
+                game.Chase.Cam.Tilt = LaunchArgs.Float("-ski-cam-tilt", (float)game.Chase.Cam.Tilt);
+                game.Chase.Cam.Orbit = LaunchArgs.Float("-ski-cam-orbit", (float)game.Chase.Cam.Orbit);
+            }
+            var frames = (int)LaunchArgs.Float("-ski-frames", 480);
+            while (game.Ready && game.Frames < frames) yield return null;
             game.FixedDt = 1e-9; // hold the skier still while the picture catches up
             game.Input = new ScriptedSkiInput();
             start = Time.realtimeSinceStartup;

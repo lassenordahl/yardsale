@@ -31,7 +31,7 @@ namespace Ski.Game
         public bool Ready { get; private set; }
         public int Frames { get; private set; }
 
-        BoxRig rig;
+        SkierView rig;
         Transform beaconMark;
         SkiHud hud;
 
@@ -65,12 +65,16 @@ namespace Ski.Game
                 yield break;
             }
             Session = new SkiSession(work.Result);
+            var data = System.IO.Path.Combine(Application.streamingAssetsPath, "ski");
+            var library = Ski.Sim.Pose.PoseLibrary.Parse(System.IO.File.ReadAllText(System.IO.Path.Combine(data, "pose-library.json")));
+            var skiMeshes = Ski.Sim.Pose.SkiMeshes.Parse(System.IO.File.ReadAllText(System.IO.Path.Combine(data, "ski-meshes.json")));
+            Session.Body = new SkierBody(Session, library, skiMeshes);
             SnowfieldView.Create(transform, Session.Snowfield);
             Session.RestoreBeacon(SkiPrefs.LoadBeacon(Seed));
             Session.OnBeaconChanged += b => SkiPrefs.SaveBeacon(Seed, b);
             Chase = new ChaseCam(SkiPrefs.LoadCamera());
             Session.OnDropped += () => Chase.Snap(Session.WorldPosition());
-            rig = BoxRig.Create();
+            rig = SkierView.Create(Session.Body, skiMeshes);
             beaconMark = BeaconMark();
             hud = gameObject.AddComponent<SkiHud>();
             hud.Game = this;
@@ -133,7 +137,7 @@ namespace Ski.Game
             if (Chase.PitchDown != 0) camera.transform.Rotate((float)(Chase.PitchDown * 180 / Math.PI), 0, 0, Space.Self);
             Mountain.Focus = SceneUnits.Point(wp.X, wp.Y, wp.Z);
             Mountain.Radius = Chase.StreamRadius;
-            rig.Pose(Session);
+            rig.SetSki(Session.Rider.Ski.Id);
             beaconMark.gameObject.SetActive(Session.Beacon != null);
             if (Session.Beacon is { } b)
                 beaconMark.position = SceneUnits.Point(b.X, Session.Ground.SurfaceY(b.X, b.Z), b.Z);

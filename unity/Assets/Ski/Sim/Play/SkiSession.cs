@@ -1,4 +1,5 @@
 using System;
+using System.Linq;
 using System.Collections.Generic;
 using Ski.Sim.Mountain;
 using Ski.Sim.Ride;
@@ -60,6 +61,8 @@ namespace Ski.Sim.Play
 
         /// <summary>The race gates (gates.mjs), or null on a mountain without courses.</summary>
         public readonly Gates Gates;
+        /// <summary>The body while riding, when there is a pose library to draw it from (none in the headless tests).</summary>
+        public SkierBody Body;
         /// <summary>skier.mjs gateCue: how far into the move that clears a pole (W), the hit itself (Punch), which side.</summary>
         public double GateW, GatePunch;
         public bool GateRight, GateOver;
@@ -165,6 +168,7 @@ namespace Ski.Sim.Play
             Crash = null;
             Trick = null;
             Duck = duckHold = 0;
+            Body?.Reset();
             airPivot = new V3(S.N.X * BodyHeight, S.N.Y * BodyHeight, S.N.Z * BodyHeight);
             hasLast = true;
             lastX = mx;
@@ -301,6 +305,12 @@ namespace Ski.Sim.Play
                         airPivot.Z + (n.Z * BodyHeight - airPivot.Z) * k);
                 }
             }
+            // poseRide and stampRide: the body stood on the rider's frame, the skis pressed into the snow.
+            if (Body != null && State == Mode.Ride)
+            {
+                Body.Pose(dt, Rider.Ski.Id);
+                Body.Stamp(dt, Rider.Ski);
+            }
             var wp = WorldPosition();
             if (hasLast)
             {
@@ -318,13 +328,81 @@ namespace Ski.Sim.Play
 
         // --- view.js ---
 
+        // rail.mjs presets: where each landmark is on seed 178, and how far back the camera stands to look at it.
+        static readonly (string name, double x, double z, double distance)[] Presets =
+        {
+            ("Course", 1.676, 8.624, 3.5), ("Moguls", 8.105, -2.554, 3), ("Ramp", 6.57667, -8.73662, 3), ("Catwalk", 4.12, 12.66, 5.5),
+            ("Chute", -7.62744587659, 2.79656447447, 6.1), ("Summit", 0, 0, 13), ("Lip", -6.99237, -3.58527, 5), ("Lifts", -7.465, 7.317, 6.5),
+            ("Powder", -13.17, -7.1, 7),
+        };
+
+        List<(string name, double x, double z, double distance)> views;
+
+        /// <summary>view.js views: the landmarks of this mountain, in the order the web lists its buttons.</summary>
+        public IReadOnlyList<(string name, double x, double z, double distance)> Views
+        {
+            get
+            {
+                if (views != null) return views;
+                views = new List<(string, double, double, double)>(Presets);
+                var w = Ground.World;
+                if (w == null) return views;
+                if (w.Seed != 178)
+                    for (var i = views.Count - 1; i >= 0; i--)
+                    {
+                        if (!w.Landmarks.TryGetValue(views[i].name, out var p)) continue;
+                        if (p is { } q) views[i] = (views[i].name, q.x, q.z, views[i].distance);
+                        else views.RemoveAt(i);
+                    }
+                // The park and the first tarn are found on every mountain, the authored one included.
+                foreach (var (name, d) in new[] { ("Slalom", 6.0), ("Park", 5.0), ("Pond", 4.5) })
+                {
+                    if (!w.Landmarks.TryGetValue(name, out var p) || p is not { } q) continue;
+                    var at = views.FindIndex(v => v.name == name);
+                    if (at >= 0) views[at] = (name, q.x, q.z, d);
+                    else views.Add((name, q.x, q.z, d));
+                }
+                return views;
+            }
+        }
+
         /// <summary>view.js skiDropFor: where a drop puts the skier.</summary>
         (double x, double z, double? heading, double speed) DropFor(string name)
         {
             if (name == "@beacon" && Beacon is { } b) return (b.X, b.Z, null, 1.5);
-            // Summit, and every landmark not yet placed on this mountain.
-            var a = 247 * Math.PI / 180;
-            return (.55 * Math.Sin(a), .55 * Math.Cos(a), a, 3.8);
+            var w = Ground.World;
+            // The giant slalom is on the first race piste, the slalom on the second.
+            var piste = w == null ? null : name == "Course" && w.Runs.Count > 0 ? w.Runs[0] : name == "Slalom" && w.Runs.Count > 1 ? w.Runs[1] : null;
+            if (piste != null)
+            {
+                var p = piste.At(Math.Min(.6, piste.Length * .1));
+                return (p.X, p.Z, Math.Atan2(p.Dx, p.Dz), 5.2);
+            }
+            if (name == "Ramp" && w != null && w.Landmarks.TryGetValue("Ramp", out var rp) && rp is { } r0)
+            {
+                var r = w.Ramps.Find(k => k.X == r0.x && k.Z == r0.z);
+                const double runIn = 2.1; // near the top of its packed in-run
+                if (r != null) return (r.X - r.Dx * runIn, r.Z - r.Dz * runIn, Math.Atan2(r.Dx, r.Dz), 6.0);
+            }
+            if (name == "Park" && w?.ParkEntry is { } e) return (e.x, e.z, e.heading, 4.5);
+            if (name == "Summit" || w == null)
+            {
+                var a = 247 * Math.PI / 180;
+                return (.55 * Math.Sin(a), .55 * Math.Cos(a), a, 3.8);
+            }
+            var all = Views;
+            var v = all.FirstOrDefault(q => q.name == name);
+            if (v.name == null) v = all.FirstOrDefault(q => q.name == "Course");
+            if (v.name == null) v = all[0];
+            double x = v.x, z = v.z;
+            if (name == "Chute")
+            {
+                var rr = JsMath.Hypot(x, z);
+                if (rr == 0) rr = 1;
+                x -= x / rr * .45;
+                z -= z / rr * .45;
+            }
+            return (x, z, null, 4.8);
         }
 
         /// <summary>view.js dropSkier.</summary>

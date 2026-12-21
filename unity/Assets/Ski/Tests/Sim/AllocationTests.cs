@@ -1,6 +1,7 @@
 using System;
 using NUnit.Framework;
 using Ski.Sim.Mountain;
+using Ski.Sim.Pose;
 using Ski.Sim.Play;
 using Ski.Sim.Ride;
 
@@ -40,6 +41,7 @@ namespace Ski.Tests.Sim
         public void ASessionFrameAllocatesNothing()
         {
             var session = new SkiSession(Ground);
+            session.Body = new SkierBody(session, PoseParityTests.Library(), SkiMeshes.Parse(System.IO.File.ReadAllText(Goldens.Path_("ski-meshes.json"))));
             var chase = new ChaseCam(new CameraSettings());
             session.Drop("Summit");
             var frame = 0;
@@ -55,6 +57,9 @@ namespace Ski.Tests.Sim
             for (var i = 0; i < 2400; i++) Step();
             Console.WriteLine($"reached r = {Ski.Sim.JsMath.Hypot(session.WorldPosition().X, session.WorldPosition().Z):0.0} units");
             session.Drop("Summit");
+            // The tracks are a cache of their own (snowfield tiles, 64 KB each, kept up to the web's 2500): cleared, the
+            // replay lays the same tiles again from the pool, and rides the same line it did with no tracks down.
+            session.Snowfield.Clear();
             chase.Snap(session.WorldPosition());
             frame = 0;
             var tricks = session.TricksNamed;
