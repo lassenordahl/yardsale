@@ -23,14 +23,56 @@ namespace Ski.Sim.Play
         /// <summary>Which way the skier turns (+1 their right) for a screen side (+1 right) (view.js steerFor).</summary>
         static double SteerFor(double screen, double orbitDeg) => Math.Abs(orbitDeg) > 90 ? screen : -screen;
 
+        /// <summary>Where a held side points the skis, radians from straight down: across, and a little up the hill.</summary>
+        const double AcrossScreen = 1.6;
+        /// <summary>How far past a traverse the screen's side may point before the snow's own traverse takes over.</summary>
+        const double UphillSlack = 0.12;
+        /// <summary>Off: every held side is read against the screen alone, as the web version does.</summary>
+        public bool HoldOnSnow = true;
+        double fallLine, snowSide;
+        bool hasFallLine;
+
+        static double Wrap(double a) => Math.Atan2(Math.Sin(a), Math.Cos(a));
+
+        /// <summary>
+        /// How much (0 to 1) the held side is to be read against the snow's fall line and not the screen, and which way
+        /// round from the fall line (<paramref name="side"/>) the traverse is. Zero wherever the screen's side is no
+        /// more than a traverse from the fall line, as on any slope that runs down the screen, and on the flat.
+        /// </summary>
+        double HeldOnTheSnow(double screen, double raw, double slope, double around, double dt, out double side)
+        {
+            side = snowSide;
+            if (!HoldOnSnow || slope <= 0) { snowSide = 0; hasFallLine = false; return 0; }
+            if (!hasFallLine) { fallLine = raw; hasFallLine = true; }
+            else fallLine += Wrap(raw - fallLine) * (1 - Math.Exp(-dt / 0.3));
+            var target = screen * AcrossScreen;
+            var phi = Wrap(fallLine - around);
+            var past = Math.Abs(Wrap(target - phi)) - AcrossScreen;
+            var steep = Math.Min(1, Math.Max(0, (slope - 0.08) / 0.12));
+            var w = Math.Min(1, Math.Max(0, past / UphillSlack)) * steep * steep * (3 - 2 * steep);
+            if (w <= 0) { snowSide = 0; return 0; }
+            if (snowSide == 0)
+            {
+                // Of the two ways along the hill, the one nearer the held side, leaning to the one down the screen.
+                double a = phi + AcrossScreen, b = phi - AcrossScreen;
+                snowSide = Math.Cos(a - target) + 0.5 * Math.Cos(a) >= Math.Cos(b - target) + 0.5 * Math.Cos(b) ? 1 : -1;
+            }
+            side = snowSide;
+            return w;
+        }
+
         public void Reset()
         {
-            hikeLatch = upWas = poleKeyWas = wasAir = jumpTuck = hasSteerLatch = false;
+            hikeLatch = upWas = poleKeyWas = wasAir = jumpTuck = hasSteerLatch = hasFallLine = false;
+            snowSide = 0;
         }
 
         /// <param name="camAngle">The chase camera's angle round the summit (skiCamAngle), radians.</param>
         /// <param name="orbitDeg">The camera's orbit slider, degrees.</param>
-        public RideInput Read(in HeldKeys k, RiderState st, bool wipedOut, double camAngle, double orbitDeg)
+        /// <param name="dt">Seconds since the last read, for easing the fall line.</param>
+        /// <param name="hillHeading">The yaw straight down the hill the skier is on, taken broadly (not bump by bump).</param>
+        /// <param name="hillSlope">That hill's steepness, rise over run; 0 keeps every side on the screen (the web's rule).</param>
+        public RideInput Read(in HeldKeys k, RiderState st, bool wipedOut, double camAngle, double orbitDeg, double dt = 1 / 60.0, double hillHeading = 0, double hillSlope = 0)
         {
             bool screenLeft = k.Left, screenRight = k.Right, up = k.Up, down = k.Down;
             var slideKey = down || k.Shift;
@@ -53,7 +95,17 @@ namespace Ski.Sim.Play
                 // Heading as the screen shows it: 0 is straight down the screen, +90 degrees is to its right.
                 var facing = st.Yaw - around;
                 facing = Math.Atan2(Math.Sin(facing), Math.Cos(facing));
-                var gap = screen * 1.6 - facing;
+                var gap = screen * AcrossScreen - facing;
+                // On ground that falls across the screen, "across the screen" can point up the snow the skier is on:
+                // held, the skis climbed, stalled, dropped and climbed again. The side is held on the snow instead:
+                // no further round from its fall line than a traverse (the same little way up the hill).
+                var local = HeldOnTheSnow(screen, hillHeading, hillSlope, around, dt, out var side);
+                if (local > 0)
+                {
+                    var off = st.Yaw - fallLine;
+                    off = Math.Atan2(Math.Sin(off), Math.Cos(off));
+                    gap += (side * AcrossScreen - off - gap) * local;
+                }
                 steer = -Math.Max(-1, Math.Min(1, gap / .3));
             }
             else if (screen != 0)
@@ -63,6 +115,7 @@ namespace Ski.Sim.Play
                 steer = latchSteer;
             }
             if (screen == 0 || st.Grounded) hasSteerLatch = false;
+            if (screen == 0 || !st.Grounded || wipedOut) { snowSide = 0; hasFallLine = false; }
 
             // Poling: the slide key tapped with no turn held, while slow.
             var slow = st.Grounded && st.Speed < 7;

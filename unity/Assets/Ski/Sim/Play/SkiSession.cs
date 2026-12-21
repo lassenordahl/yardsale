@@ -518,7 +518,8 @@ namespace Ski.Sim.Play
         public void Frame(double dtSec, in HeldKeys keys, double camAngle, double orbitDeg)
         {
             GateBursts.Clear();
-            var input = Controls.Read(keys, S, WipedOut, camAngle, orbitDeg);
+            HillUnder(out var hillHeading, out var hillSlope);
+            var input = Controls.Read(keys, S, WipedOut, camAngle, orbitDeg, dtSec, hillHeading, hillSlope);
             // At the bottom the skier throws the skis sideways and stops, whatever is held.
             if (Finished) input = new RideInput { Slide = 1 };
             StepSkier(dtSec, input);
@@ -528,6 +529,19 @@ namespace Ski.Sim.Play
             var r = JsMath.Hypot(wp.X, wp.Z);
             if (!Finished && r > BaseRadius && !WipedOut) FinishedAt = Clock;
             if (Finished && Clock - FinishedAt > LiftDelay) Summit();
+        }
+
+        /// <summary>How far each way the hill is read for which way it falls, metres: the lie of the slope, not its bumps.</summary>
+        const double HillSpan = 14;
+
+        /// <summary>The yaw straight down the hill the skier stands on and its steepness (rise over run), read broadly.</summary>
+        public void HillUnder(out double heading, out double slope)
+        {
+            double x = S.P.X, z = S.P.Z;
+            var gx = (Ground.Height(x - HillSpan, z) - Ground.Height(x + HillSpan, z)) / (2 * HillSpan);
+            var gz = (Ground.Height(x, z - HillSpan) - Ground.Height(x, z + HillSpan)) / (2 * HillSpan);
+            slope = JsMath.Hypot(gx, gz);
+            heading = Math.Atan2(gx, gz);
         }
 
         /// <summary>m:ss of the run so far, or of the finished run.</summary>
