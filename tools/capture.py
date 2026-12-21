@@ -18,7 +18,7 @@ import build
 import capture_size
 import evidence
 
-SHOTS = ("empty", "terrain")
+SHOTS = ("empty", "terrain", "midrun", "perf")
 
 
 def main(argv=None):

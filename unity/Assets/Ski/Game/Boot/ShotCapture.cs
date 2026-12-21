@@ -24,6 +24,8 @@ namespace Ski.Game
         {
             ["empty"] = _ => Empty(),
             ["terrain"] = _ => TerrainOverview(),
+            ["midrun"] = _ => MidRun(),
+            ["perf"] = c => PerfTrace.Run(c.Output),
         };
 
         public static bool Requested => LaunchArgs.Has(Flag);
@@ -72,6 +74,31 @@ namespace Ski.Game
         static IEnumerator Empty()
         {
             yield return null;
+        }
+
+        /// <summary>
+        /// The skier mid-run on seed 178: dropped at the summit, eight seconds of linked turns at a fixed 1/60 s step
+        /// (the same frames every time), then held there until the tiles round the camera are in.
+        /// </summary>
+        static IEnumerator MidRun()
+        {
+            var game = SkiGame.Create(LaunchArgs.Float("-ski-seed", 178));
+            game.FixedDt = 1.0 / 60;
+            game.Input = new ScriptedSkiInput
+            {
+                Script = f => (f / 90) % 2 == 0 ? new Ski.Sim.Play.HeldKeys { Left = true } : new Ski.Sim.Play.HeldKeys { Right = true },
+            };
+            var start = Time.realtimeSinceStartup;
+            while (!game.Ready && Time.realtimeSinceStartup - start < 60) yield return null;
+            // Closer than the web's default chase (11 units) so the skier is more than a speck.
+            if (game.Ready) game.Chase.Cam.Distance = 2.5;
+            while (game.Ready && game.Frames < 480) yield return null;
+            game.FixedDt = 1e-9; // hold the skier still while the picture catches up
+            game.Input = new ScriptedSkiInput();
+            start = Time.realtimeSinceStartup;
+            while (!game.Mountain.TilesReady && Time.realtimeSinceStartup - start < 60) yield return null;
+            var s = game.Session;
+            Debug.Log($"[Ski] Mid-run shot: {s.S.Speed:0.0} m/s, {s.SnowType()}, {s.DistanceM:0} m, wiped out {s.WipedOut}, {game.Mountain.Tiles.Live} tiles.");
         }
 
         /// <summary>Seed 178 from the south-east, high, the core and its tiles in view.</summary>

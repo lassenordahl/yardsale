@@ -116,6 +116,21 @@ namespace Ski.Sim.Mountain
             return list;
         }
 
+        // Scratch lists for nearby() inside the surface functions, one per nesting level (layers → raw layers →
+        // powder knots → raw layers ...), so a sample makes no garbage. A Winter is used by one thread at a time.
+        readonly List<Local>[] localPool = new List<Local>[16];
+        int localDepth;
+
+        List<Local> RentNearby(double x, double z)
+        {
+            var list = localPool[localDepth] ??= new List<Local>(8);
+            localDepth++;
+            NearbyInto(x, z, list);
+            return list;
+        }
+
+        void ReturnNearby() => localDepth--;
+
         public void NearbyInto(double x, double z, List<Local> list)
         {
             list.Clear();
@@ -328,7 +343,12 @@ namespace Ski.Sim.Mountain
         }
 
         /// <summary>extendSurface's surface(x, z, locals): the graded ground before snow (H.grade).</summary>
-        public double Grade(double x, double z, List<Local> locals = null) => FlankAt(x, z, locals ?? Nearby(x, z));
+        public double Grade(double x, double z, List<Local> locals = null)
+        {
+            if (locals != null) return FlankAt(x, z, locals);
+            try { return FlankAt(x, z, RentNearby(x, z)); }
+            finally { ReturnNearby(); }
+        }
 
         public static double Datum(double x, double z)
         {

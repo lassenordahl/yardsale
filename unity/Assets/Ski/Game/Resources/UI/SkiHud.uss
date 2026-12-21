@@ -1,0 +1,19 @@
+/* The HUD: dark ink on the snow, cards in the site's dark slate. */
+.hud { position: absolute; left: 0; right: 0; top: 0; bottom: 0; }
+.line { position: absolute; left: 0; right: 0; -unity-text-align: middle-center; color: rgb(26, 31, 41); font-size: 15px; }
+.top { top: 12px; }
+.trick { top: 20%; font-size: 24px; -unity-font-style: bold; }
+.note { bottom: 64px; }
+.hint { bottom: 36px; }
+.keys { position: absolute; left: 10px; bottom: 8px; font-size: 12px; color: rgba(26, 31, 41, 0.75); }
+.card { position: absolute; top: 34%; left: 50%; width: 340px; margin-left: -170px; padding: 12px 16px;
+        background-color: rgba(22, 27, 36, 0.88); border-top-left-radius: 6px; border-top-right-radius: 6px;
+        border-bottom-left-radius: 6px; border-bottom-right-radius: 6px; }
+.card Label { color: white; -unity-text-align: middle-center; font-size: 15px; }
+.card .title { font-size: 20px; -unity-font-style: bold; }
+.panel { position: absolute; left: 10px; top: 48px; width: 270px; padding: 8px 10px;
+         background-color: rgba(22, 27, 36, 0.82); border-top-left-radius: 6px; border-top-right-radius: 6px;
+         border-bottom-left-radius: 6px; border-bottom-right-radius: 6px; }
+.panel Label { color: white; }
+.panel Button { margin-top: 6px; }
+.hidden { display: none; }

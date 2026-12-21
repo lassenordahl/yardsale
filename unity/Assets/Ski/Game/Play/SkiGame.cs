@@ -1,0 +1,138 @@
+using System;
+using System.Collections;
+using System.Threading.Tasks;
+using Ski.Sim;
+using Ski.Sim.Mountain;
+using Ski.Sim.Play;
+using Ski.Sim.Ride;
+using Unity.Profiling;
+using UnityEngine;
+
+namespace Ski.Game
+{
+    /// <summary>
+    /// The game in ski mode (view.js draw): reads the input adapter, steps the <see cref="SkiSession"/>, follows the
+    /// skier with the chase camera, keeps the tiles streaming round it, poses the rig and draws the HUD. It holds no
+    /// rules: those are in the session.
+    /// </summary>
+    public sealed class SkiGame : MonoBehaviour
+    {
+        static readonly ProfilerMarker StepMarker = new("Ski.Step");
+        static readonly ProfilerMarker FollowMarker = new("Ski.Follow");
+
+        public double Seed = 178;
+        public ISkiInput Input = new KeyboardSkiInput();
+        /// <summary>Fixed step per frame (captures and play tests); 0 uses the real frame time.</summary>
+        public double FixedDt;
+
+        public Mountain Mountain { get; private set; }
+        public SkiSession Session { get; private set; }
+        public ChaseCam Chase { get; private set; }
+        public bool Ready { get; private set; }
+        public int Frames { get; private set; }
+
+        BoxRig rig;
+        Transform beaconMark;
+        SkiHud hud;
+
+        public static SkiGame Create(double seed)
+        {
+            var game = new GameObject("Ski Game").AddComponent<SkiGame>();
+            game.Seed = seed;
+            return game;
+        }
+
+        IEnumerator Start()
+        {
+            Stage.Build();
+            Mountain = Mountain.Build(Seed);
+            while (!Mountain.Core.Ready)
+            {
+                if (Mountain.Core.Failure != null) yield break;
+                yield return null;
+            }
+            var grid = Mountain.Core.Grid;
+            var seed = Seed;
+            var work = Task.Run(() => new SkierGround(grid, seed));
+            while (!work.IsCompleted) yield return null;
+            if (work.IsFaulted)
+            {
+                Debug.LogError("[Ski] Skier ground failed: " + work.Exception?.GetBaseException());
+                yield break;
+            }
+            Session = new SkiSession(work.Result);
+            Session.RestoreBeacon(SkiPrefs.LoadBeacon(Seed));
+            Session.OnBeaconChanged += b => SkiPrefs.SaveBeacon(Seed, b);
+            Chase = new ChaseCam(SkiPrefs.LoadCamera());
+            Session.OnDropped += () => Chase.Snap(Session.WorldPosition());
+            rig = BoxRig.Create();
+            beaconMark = BeaconMark();
+            hud = gameObject.AddComponent<SkiHud>();
+            hud.Game = this;
+            Session.OnNote += hud.Note;
+            Session.Drop("Summit");
+            Ready = true;
+        }
+
+        static Transform BeaconMark()
+        {
+            var root = new GameObject("Beacon").transform;
+            var pole = SolidMaterials.Primitive(PrimitiveType.Cylinder, new Color(0.2f, 0.2f, 0.22f), "Pole", root);
+            pole.transform.localScale = new Vector3(0.05f, 1.1f, 0.05f);
+            pole.transform.localPosition = new Vector3(0, 1.1f, 0);
+            var flag = SolidMaterials.Primitive(PrimitiveType.Cube, new Color(1f, 0.42f, 0.1f), "Flag", root);
+            flag.transform.localScale = new Vector3(0.6f, 0.4f, 0.02f);
+            flag.transform.localPosition = new Vector3(0.3f, 2.0f, 0);
+            root.gameObject.SetActive(false);
+            return root;
+        }
+
+        void Update()
+        {
+            if (!Ready) return;
+            var dt = FixedDt > 0 ? FixedDt : Math.Min(0.04, Math.Max(0.001, Time.unscaledDeltaTime));
+            using var _ = StepMarker.Auto();
+            Commands();
+            var held = Input.Held();
+            Session.Frame(dt, held, Chase.Angle, Chase.Cam.Orbit);
+            if (Input is ScriptedSkiInput scripted) scripted.Frame++;
+            Frames++;
+        }
+
+        void Commands()
+        {
+            if (Input.Pressed(SkiCommand.Restart)) Session.Restart();
+            if (Input.Pressed(SkiCommand.Beacon)) Session.PlantBeacon();
+            if (Input.Pressed(SkiCommand.ClearBeacon)) Session.ClearBeacon();
+            if (Input.Pressed(SkiCommand.Summit)) Session.Summit();
+            if (Input.Pressed(SkiCommand.StandUp) && Session.WipedOut) Session.StandUp();
+            if (Input.Pressed(SkiCommand.Ski1)) Session.Rider.Ski = Skis.Race;
+            if (Input.Pressed(SkiCommand.Ski2)) Session.Rider.Ski = Skis.AllMountain;
+            if (Input.Pressed(SkiCommand.Ski3)) Session.Rider.Ski = Skis.Powder;
+            if (Input.Pressed(SkiCommand.CameraPanel)) hud.CameraPanel = !hud.CameraPanel;
+        }
+
+        void LateUpdate()
+        {
+            if (!Ready) return;
+            using var _ = FollowMarker.Auto();
+            var camera = Stage.Camera;
+            var dtMs = (FixedDt > 0 ? FixedDt : Time.unscaledDeltaTime) * 1000;
+            var wp = Session.WorldPosition();
+            Chase.Update(wp, Math.Min(40, Math.Max(1, dtMs)), camera.aspect);
+            camera.fieldOfView = (float)Chase.Cam.Lens;
+            camera.nearClipPlane = 0.5f;
+            camera.transform.position = SceneUnits.Point(Chase.Eye.X, Chase.Eye.Y, Chase.Eye.Z);
+            camera.transform.LookAt(SceneUnits.Point(Chase.Target.X, Chase.Target.Y, Chase.Target.Z));
+            if (Chase.PitchDown != 0) camera.transform.Rotate((float)(Chase.PitchDown * 180 / Math.PI), 0, 0, Space.Self);
+            Mountain.Focus = SceneUnits.Point(wp.X, wp.Y, wp.Z);
+            Mountain.Radius = Chase.StreamRadius;
+            rig.Pose(Session);
+            beaconMark.gameObject.SetActive(Session.Beacon != null);
+            if (Session.Beacon is { } b)
+                beaconMark.position = SceneUnits.Point(b.X, Session.Ground.SurfaceY(b.X, b.Z), b.Z);
+        }
+
+        public void SaveCamera() => SkiPrefs.SaveCamera(Chase.Cam);
+    }
+}

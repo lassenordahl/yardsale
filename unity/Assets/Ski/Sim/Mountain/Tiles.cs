@@ -34,41 +34,74 @@ namespace Ski.Sim.Mountain
             public int I, J;
             public double Distance;
             public string Key => I + ":" + J;
+            /// <summary>The tile as one number, for lookups that should not build strings.</summary>
+            public long Id => ((long)I << 32) | (uint)J;
         }
 
-        static List<(int, double)> StripsNear(float[] axis, double value, double radius)
+        /// <summary>The first and last values of <see cref="AxisStrip"/>(axis, k), without building it.</summary>
+        static void StripEnds(float[] axis, int k, out float first, out float last)
         {
-            var result = new List<(int, double)>();
+            if (k >= 0 && k < Strips)
+            {
+                first = axis[(int)JsMath.Round((axis.Length - 1) * (double)k / Strips)];
+                last = axis[(int)JsMath.Round((axis.Length - 1) * (double)(k + 1) / Strips)];
+                return;
+            }
+            var low = k < 0;
+            double edge = low ? axis[0] : axis[axis.Length - 1];
+            var kk = low ? k : k - Strips;
+            first = (float)(edge + Width * (kk + 0.0 / Subdivisions));
+            last = (float)(edge + Width * (kk + (double)Subdivisions / Subdivisions));
+        }
+
+        static void StripsNear(float[] axis, double value, double radius, List<(int, double)> result)
+        {
+            result.Clear();
             double first = axis[0], last = axis[axis.Length - 1];
             var lo = (int)Math.Min(0, Math.Floor((value - radius - first) / Width));
             var hi = (int)Math.Max(Strips - 1, Strips + Math.Floor((value + radius - last) / Width));
-            void Test(int i)
-            {
-                var a = AxisStrip(axis, i);
-                var d = JsMath.Max(JsMath.Max(0, a[0] - value), value - a[a.Length - 1]);
-                if (d < radius) result.Add((i, d));
-            }
             if (value - radius < first)
-                for (var i = lo; i <= Math.Min(-1, Math.Floor((value + radius - first) / Width)); i++) Test(i);
-            for (var i = 0; i < Strips; i++) Test(i);
+                for (var i = lo; i <= Math.Min(-1, Math.Floor((value + radius - first) / Width)); i++) Test(axis, value, radius, i, result);
+            for (var i = 0; i < Strips; i++) Test(axis, value, radius, i, result);
             if (value + radius > last)
-                for (var i = (int)Math.Max(Strips, Strips + Math.Floor((value - radius - last) / Width)); i <= hi; i++) Test(i);
-            return result;
+                for (var i = (int)Math.Max(Strips, Strips + Math.Floor((value - radius - last) / Width)); i <= hi; i++) Test(axis, value, radius, i, result);
         }
 
-        /// <summary>The outer tiles within radius of (x, z), nearest first.</summary>
-        public static List<Near> TilesNear(float[] axis, double x, double z, double radius)
+        static void Test(float[] axis, double value, double radius, int i, List<(int, double)> result)
         {
-            var result = new List<Near>();
-            var zs = StripsNear(axis, z, radius);
-            foreach (var (i, dx) in StripsNear(axis, x, radius))
+            StripEnds(axis, i, out var a0, out var a1);
+            var d = JsMath.Max(JsMath.Max(0, a0 - value), value - a1);
+            if (d < radius) result.Add((i, d));
+        }
+
+        sealed class ByDistance : IComparer<Near>
+        {
+            public static readonly ByDistance Instance = new();
+            public int Compare(Near a, Near b) => a.Distance.CompareTo(b.Distance);
+        }
+
+        [ThreadStatic] static List<(int, double)> xsNear, zsNear;
+
+        /// <summary>The outer tiles within radius of (x, z), nearest first.</summary>
+        public static List<Near> TilesNear(float[] axis, double x, double z, double radius) =>
+            TilesNear(axis, x, z, radius, new List<Near>());
+
+        /// <summary><see cref="TilesNear(float[], double, double, double)"/> into a list the caller keeps.</summary>
+        public static List<Near> TilesNear(float[] axis, double x, double z, double radius, List<Near> result)
+        {
+            result.Clear();
+            var xs = xsNear ??= new List<(int, double)>();
+            var zs = zsNear ??= new List<(int, double)>();
+            StripsNear(axis, z, radius, zs);
+            StripsNear(axis, x, radius, xs);
+            foreach (var (i, dx) in xs)
                 foreach (var (j, dz) in zs)
                 {
                     if (i >= 0 && i < Strips && j >= 0 && j < Strips) continue;
                     var distance = JsMath.Hypot(dx, dz);
                     if (distance < radius) result.Add(new Near { I = i, J = j, Distance = distance });
                 }
-            result.Sort((a, b) => a.Distance.CompareTo(b.Distance));
+            result.Sort(ByDistance.Instance);
             return result;
         }
 
@@ -80,10 +113,15 @@ namespace Ski.Sim.Mountain
         }
 
         /// <summary>generate(H, xs, zs) plus the worker's wild lift: heights from H.layers raised by the wild field.</summary>
-        public static Tile Generate(Winter H, Wild wild, float[] xs, float[] zs)
+        /// <param name="into">A tile to reuse when it has the same size (workers keep one), or null.</param>
+        public static Tile Generate(Winter H, Wild wild, float[] xs, float[] zs, Tile into = null)
         {
             int n = xs.Length, m = zs.Length, size = n * m;
-            var tile = new Tile { Positions = new float[size * 3], Snow = new float[size], Indices = new int[6 * (n - 1) * (m - 1)], Nx = n, Nz = m };
+            var tile = into != null && into.Positions.Length == size * 3 && into.Indices.Length == 6 * (n - 1) * (m - 1)
+                ? into
+                : new Tile { Positions = new float[size * 3], Snow = new float[size], Indices = new int[6 * (n - 1) * (m - 1)] };
+            tile.Nx = n;
+            tile.Nz = m;
             var k = 0;
             for (var j = 0; j < m; j++)
                 for (var i = 0; i < n; i++)

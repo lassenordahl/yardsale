@@ -28,7 +28,7 @@ namespace Ski.Sim.Ride
 
         readonly IRideTerrain terrain;
         Feel F;
-        Ski K;
+        SkiDef K;
         double acc;
         List<RideEvent> events = new();
         bool brushed;
@@ -36,7 +36,7 @@ namespace Ski.Sim.Ride
         public readonly RiderState State = new();
         RiderState s => State;
 
-        public Rider(IRideTerrain terrain, Feel feel = null, Ski ski = null)
+        public Rider(IRideTerrain terrain, Feel feel = null, SkiDef ski = null)
         {
             this.terrain = terrain;
             F = feel ?? Feel.Defaults();
@@ -44,7 +44,7 @@ namespace Ski.Sim.Ride
         }
 
         public Feel Feel { get => F; set => F = value; }
-        public Ski Ski { get => K; set => K = value; }
+        public SkiDef Ski { get => K; set => K = value; }
 
         double Footprint(double x, double z, double yaw)
         {

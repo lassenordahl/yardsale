@@ -11,7 +11,7 @@ namespace Ski.Sim.Ride
     }
 
     /// <summary>skis.mjs: a pair as the rider sees it. Shape numbers come from the geometry preset (ski/presets.mjs).</summary>
-    public sealed class Ski
+    public sealed class SkiDef
     {
         public string Id, Preset, Name, Model;
         public double Length, Waist, Widest, Radius, MountOffset;
@@ -27,7 +27,7 @@ namespace Ski.Sim.Ride
     {
         public const string DefaultSki = "allMountain";
 
-        public static readonly Ski Race = new()
+        public static readonly SkiDef Race = new()
         {
             Id = "race", Preset = "slalom", Name = "Race", Model = "HEAD WCR e-SL Rebel FIS, 165 cm",
             Length = 1.65, Waist = 0.0665, Widest = 0.119, Radius = 12.4, MountOffset = -0.09, Twin = 0.008 > 0.03,
@@ -39,7 +39,7 @@ namespace Ski.Sim.Ride
             },
         };
 
-        public static readonly Ski AllMountain = new()
+        public static readonly SkiDef AllMountain = new()
         {
             Id = "allMountain", Preset = "enforcer94", Name = "All-mountain", Model = "Nordica Enforcer 94, 179 cm",
             Length = 1.79, Waist = 0.094, Widest = 0.1275, Radius = 17.5, MountOffset = -0.069, Twin = 0.022 > 0.03,
@@ -47,7 +47,7 @@ namespace Ski.Sim.Ride
             Ride = new SkiRide { Grip = 1.0, EdgeQuick = 1.0, Stability = 1.0, Pivot = 1.0, Swing = 1.0, Float = 0.58, Pop = 1.0, Spin = 1.0, SwitchOk = false },
         };
 
-        public static readonly Ski Powder = new()
+        public static readonly SkiDef Powder = new()
         {
             Id = "powder", Preset = "bent110", Name = "Powder", Model = "Atomic Bent 110, 180 cm",
             Length = 1.8, Waist = 0.11, Widest = 0.133, Radius = 18, MountOffset = -0.03, Twin = 0.064 > 0.03,
@@ -55,10 +55,10 @@ namespace Ski.Sim.Ride
             Ride = new SkiRide { Grip = 0.76, EdgeQuick = 0.85, Stability = 0.84, Pivot = 1.4, Swing = 1.15, Float = 1.0, Pop = 1.15, Spin = 1.2, SwitchOk = true },
         };
 
-        public static readonly Ski[] All = { Race, AllMountain, Powder };
+        public static readonly SkiDef[] All = { Race, AllMountain, Powder };
         public static readonly string[] Ids = { "race", "allMountain", "powder" };
 
-        public static Ski Get(string id)
+        public static SkiDef Get(string id)
         {
             foreach (var ski in All)
                 if (ski.Id == id) return ski;

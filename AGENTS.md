@@ -23,7 +23,7 @@ Progress, captures and what needs the owner: `docs/port-status.md`.
 | `test <filter>` / `test rerun --from M` | Cold EditMode run with evidence in `artifacts/tests/` |
 | `build` | macOS player in a cache clone; skipped when nothing changed |
 | `verify startup` | Launch the build, require `[Ski] Booted:` and a clean log |
-| `capture <shot>` | Player screenshot-and-quit into `artifacts/runs/Ski-captures/` |
+| `capture <shot>` | Player screenshot-and-quit into `artifacts/runs/Ski-captures/` (`perf --size 2560x1440`: trace.json) |
 | `relief` | Hillshade of the engine-free terrain (`--compare <rev>`) |
 | `golden <name>` | Regenerate a golden from the JS reference (node) |
 | `look compare A B` | Side-by-side sheets of two capture runs |
@@ -43,5 +43,6 @@ Progress, captures and what needs the owner: `docs/port-status.md`.
 - **Tests own time** (GameClock / SimClock), randomness is seeded, a flake is deleted, not quarantined.
 - **Three failed attempts at one problem:** write it under "Needs you" in the status doc and move on.
 - Licensing failure in batch mode: "open Unity Hub and sign in" goes under Needs you.
+- The game loop makes no garbage: `AllocationTests` (fast lane) and `capture perf --args=-ski-perf-phases` check it.
 - Feel or look departures from the web version are the owner's call: record them with a capture.
 - Public repo: no secrets, tokens or personal data, ever.

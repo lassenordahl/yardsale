@@ -36,6 +36,22 @@ namespace Ski.Sim.Mountain
 
         public Site PowderSite => powderSite;
 
+        /// <summary>
+        /// The memo caches (foundation, knots, powder knots) only ever grow; worker.mjs bounds them by making a fresh
+        /// generator per tile. A Winter kept for many tiles calls this between them instead: past
+        /// <paramref name="max"/> entries the caches are emptied, keeping their capacity. They are memoization only, so
+        /// nothing sampled changes.
+        /// </summary>
+        public void TrimCaches(int max = 250_000)
+        {
+            var count = knots.Count + powderKnots.Count;
+            foreach (var grid in foundationCache.Values) count += grid.Count;
+            if (count <= max) return;
+            knots.Clear();
+            powderKnots.Clear();
+            foreach (var grid in foundationCache.Values) grid.Clear();
+        }
+
         void SnowSurfaceInit()
         {
             foreach (var site in Sites)
@@ -130,7 +146,11 @@ namespace Ski.Sim.Mountain
         /// <summary>winter.mjs rock(x, z, locals, base): the bed with shelves and ribs.</summary>
         public double Rock(double x, double z, List<Local> locals = null, double? baseHeight = null)
         {
-            locals ??= Nearby(x, z);
+            if (locals == null)
+            {
+                try { return Rock(x, z, RentNearby(x, z), baseHeight); }
+                finally { ReturnNearby(); }
+            }
             var @base = baseHeight ?? Grade(x, z, locals);
             var amount = Ease((JsMath.Hypot(x, z) - 3.5) / 3);
             if (amount == 0) return @base;
@@ -274,7 +294,12 @@ namespace Ski.Sim.Mountain
         /// <summary>H.layers(x, z): the raw layers with the powder face smoothed in.</summary>
         public Layers LayersAt(double x, double z)
         {
-            var locals = Nearby(x, z);
+            try { return LayersAt(x, z, RentNearby(x, z)); }
+            finally { ReturnNearby(); }
+        }
+
+        Layers LayersAt(double x, double z, List<Local> locals)
+        {
             var sample = RawLayers(x, z, locals);
             if (sample.Depth < .025) return sample;
             foreach (var local in locals)
@@ -299,7 +324,11 @@ namespace Ski.Sim.Mountain
         /// <summary>H.rawLayers(x, z, locals).</summary>
         public Layers RawLayers(double x, double z, List<Local> locals = null)
         {
-            locals ??= Nearby(x, z);
+            if (locals == null)
+            {
+                try { return RawLayers(x, z, RentNearby(x, z)); }
+                finally { ReturnNearby(); }
+            }
             var @base = Grade(x, z, locals);
             var bed = Rock(x, z, locals, @base);
             var amount = Ease((JsMath.Hypot(x, z) - core) / 1.6);

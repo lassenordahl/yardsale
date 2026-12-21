@@ -46,6 +46,12 @@ namespace Ski.Sim.Mountain
 
         public Wild(Winter winter) : this(winter.Surface, winter.LayersAt) { }
 
+        /// <summary>Empty the feature memo past <paramref name="max"/> cells (see <see cref="Winter.TrimCaches"/>).</summary>
+        public void TrimCaches(int max = 20_000)
+        {
+            if (cells.Count > max) cells.Clear();
+        }
+
         // The lift of one feature at s down the fall line from its centre and q across it.
         static double Shape(Feature f, double s, double q)
         {

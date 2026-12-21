@@ -1,0 +1,69 @@
+using System.Collections.Generic;
+using System.IO;
+using Ski.Sim;
+using Ski.Sim.Play;
+using Ski.Sim.Ride;
+using UnityEngine;
+
+namespace Ski.Game
+{
+    /// <summary>What the web game keeps in localStorage, as JSON in persistentDataPath: the camera sliders, the beacon
+    /// per seed and the Mountain size.</summary>
+    public static class SkiPrefs
+    {
+        static string PathFor(string name) => System.IO.Path.Combine(Application.persistentDataPath, name + ".json");
+
+        static Dictionary<string, object> Read(string name)
+        {
+            try
+            {
+                var path = PathFor(name);
+                return File.Exists(path) ? Json.Parse(File.ReadAllText(path)) as Dictionary<string, object> : null;
+            }
+            catch (System.Exception e)
+            {
+                Debug.LogWarning($"[Ski] Ignoring unreadable {name}.json: {e.Message}");
+                return null;
+            }
+        }
+
+        static void Write(string name, object value)
+        {
+            try { File.WriteAllText(PathFor(name), Json.Write(value)); }
+            catch (System.Exception e) { Debug.LogWarning($"[Ski] Could not save {name}.json: {e.Message}"); }
+        }
+
+        public static CameraSettings LoadCamera()
+        {
+            var cam = new CameraSettings();
+            var kept = Read("ski-camera");
+            if (kept == null) return cam;
+            cam.Tilt = Json.Num(kept, "tilt", cam.Tilt);
+            cam.Orbit = Json.Num(kept, "orbit", cam.Orbit);
+            cam.Lens = Json.Num(kept, "lens", cam.Lens);
+            cam.High = Json.Num(kept, "high", cam.High);
+            cam.Distance = Json.Num(kept, "distance", cam.Distance);
+            cam.Clamp();
+            return cam;
+        }
+
+        public static void SaveCamera(CameraSettings cam) => Write("ski-camera", new Dictionary<string, object>
+        {
+            ["tilt"] = cam.Tilt, ["orbit"] = cam.Orbit, ["lens"] = cam.Lens, ["high"] = cam.High, ["distance"] = cam.Distance,
+        });
+
+        public static V3? LoadBeacon(double seed)
+        {
+            var b = Read($"ski-beacon-{seed}");
+            if (b == null) return null;
+            var v = new V3(Json.Num(b, "x"), Json.Num(b, "y"), Json.Num(b, "z"));
+            return double.IsNaN(v.X) || double.IsNaN(v.Y) || double.IsNaN(v.Z) ? null : v;
+        }
+
+        public static void SaveBeacon(double seed, V3? beacon)
+        {
+            if (beacon is { } b) Write($"ski-beacon-{seed}", new Dictionary<string, object> { ["x"] = b.X, ["y"] = b.Y, ["z"] = b.Z });
+            else File.Delete(PathFor($"ski-beacon-{seed}"));
+        }
+    }
+}

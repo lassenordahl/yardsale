@@ -21,7 +21,9 @@ namespace Ski.Game
             }
             Debug.Log($"{Marker} entering the game.");
             Stage.Build();
-            Mountain.Build(LaunchArgs.Float("-ski-seed", 178));
+            // Play at the display's rate; captures and play tests run unpaced.
+            QualitySettings.vSyncCount = 1;
+            SkiGame.Create(LaunchArgs.Float("-ski-seed", 178));
         }
     }
 }

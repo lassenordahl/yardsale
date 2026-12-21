@@ -45,7 +45,7 @@ namespace Ski.Game
             var (grid, parts) = work.Result;
             Grid = grid;
             Axis = grid.AxisCopy();
-            foreach (var part in parts) GroundMeshes.Spawn(transform, GroundMeshes.Upload(part));
+            foreach (var part in parts) GroundMeshes.Spawn(transform, GroundMeshes.Upload(part, keepReadable: false));
             Ready = true;
         }
 
@@ -97,7 +97,7 @@ namespace Ski.Game
                     tris[k + 6] = b + 1; tris[k + 7] = a + 1; tris[k + 8] = m;
                     tris[k + 9] = a + 1; tris[k + 10] = a; tris[k + 11] = m;
                 }
-            return GroundMeshes.Convert($"Core {cx / Chunk},{cz / Chunk}", p, normals, snow, map, tris);
+            return GroundMeshes.Convert($"Core {cx / Chunk},{cz / Chunk}", p, normals, snow, map, map.Length, tris, tris.Length);
         }
 
         /// <summary>The core's corner height at grid index (i, j), for tiles that copy the frozen border.</summary>
