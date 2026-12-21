@@ -22,274 +22,7 @@ Shader "Ski/Ground"
             #pragma fragment frag
             #pragma multi_compile _ _MAIN_LIGHT_SHADOWS _MAIN_LIGHT_SHADOWS_CASCADE
             #pragma multi_compile_fragment _ _SHADOWS_SOFT
-            #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Core.hlsl"
-            #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Lighting.hlsl"
-            #include "Packages/com.unity.render-pipelines.core/ShaderLibrary/Color.hlsl"
-
-            #define METRE 0.075
-            #define COVER_SCALE 0.08
-            #define BAKE_SIZE 2048.
-
-            // snowfield.mjs window (SnowfieldView)
-            TEXTURE2D(_TrackMap); SAMPLER(sampler_TrackMap);
-            float4 _TrackFrame; // window centre x, z (mountain units), half-width, units per texel
-            float4 _TrackInfo;  // texels across, metres per unit
-
-            // world.mjs bake(): structures (occ, `light`) and ramps and outcrops (relief, `sun`), sun-camera depth maps
-            TEXTURE2D(_GroundOcc); SAMPLER(sampler_GroundOcc);
-            TEXTURE2D(_GroundRelief); SAMPLER(sampler_GroundRelief);
-            float4x4 _GroundLight, _GroundSun;
-            // horizonShadow over the core, horizonFrame = (axis[0], axis[n-1])
-            TEXTURE2D(_GroundHorizon); SAMPLER(sampler_GroundHorizon);
-            float4 _GroundHorizonFrame;
-            // trees.mjs contacts (roots, rootFrame = centre x, z, size)
-            TEXTURE2D(_GroundRoots); SAMPLER(sampler_GroundRoots);
-            float4 _GroundRootFrame;
-            // stream.mjs refreshContacts: the tiles' trees, here one window round the skier instead of one map a tile
-            TEXTURE2D(_GroundTileRoots); SAMPLER(sampler_GroundTileRoots);
-            float4 _GroundTileRootFrame;
-            // race.mjs gateShadows (gateFrame = x0, z0, w, h)
-            TEXTURE2D(_GroundGateShade); SAMPLER(sampler_GroundGateShade);
-            float4 _GroundGateFrame;
-            // berms.mjs bermTexture
-            TEXTURE2D(_GroundBermMap); SAMPLER(sampler_GroundBermMap);
-            float4 _GroundBermFrame, _GroundBermInfo;
-            // powder.mjs bakePowder (powderFrame = min, min, 1 / span, one texel)
-            TEXTURE2D(_GroundPowderMap); SAMPLER(sampler_GroundPowderMap);
-            float4 _GroundPowderFrame;
-            // core.mjs coverTexture over apronCover; coverSize; coverX/coverZ as axisMapping
-            TEXTURE2D(_GroundCoverMap); SAMPLER(sampler_GroundCoverMap);
-            float4 _GroundCoverSize, _GroundCoverX, _GroundCoverZ;
-            float _GroundCoverOn;
-            // core.mjs axisIndex: (vertex index, x, spacing) of each uniform stretch
-            float4 _GroundAxis[8];
-            float _GroundAxisCount;
-            // catwalks.mjs turnArcs: (cx, cz, radius, turn), (ax, az, sweep)
-            float4 _GroundArcA[16], _GroundArcB[16];
-            float _GroundArcCount;
-            // race.mjs racePaint: (end, first roll, second roll, run id), (swing, ladder, rhythm)
-            float4 _GroundCourseA[2], _GroundCourseB[2];
-            float _GroundCourseCount;
-            // view.js: the skier (x, z, travel direction) for the uphill chevrons; riderTime (the names M8-lights also sets)
-            float4 _SkiRider;
-            float _SkiRiderTime;
-
-            struct Attributes { float4 positionOS : POSITION; float3 normalOS : NORMAL; float4 uv0 : TEXCOORD0; float4 uv1 : TEXCOORD1; };
-            struct Varyings
-            {
-                float4 positionCS : SV_POSITION;
-                float3 p : TEXCOORD0;
-                float3 n : TEXCOORD1;
-                float4 piste : TEXCOORD2;
-                float4 attr : TEXCOORD3; // cover, frost, hollow, own cover
-                float3 positionWS : TEXCOORD4;
-                // gl_FragCoord for the fleck: SV_Position itself cannot be read alongside conservative depth on D3D.
-                float4 screen : TEXCOORD5;
-            };
-
-            Varyings vert(Attributes v)
-            {
-                Varyings o;
-                o.positionWS = TransformObjectToWorld(v.positionOS.xyz);
-                o.positionCS = TransformWorldToHClip(o.positionWS);
-                o.screen = ComputeScreenPos(o.positionCS);
-                float3 nW = TransformObjectToWorldNormal(v.normalOS, false);
-                o.p = float3(o.positionWS.x, o.positionWS.y, -o.positionWS.z) * METRE;
-                o.n = float3(nW.x, nW.y, -nW.z);
-                o.piste = v.uv1;
-                o.attr = float4(v.uv0.x, v.uv0.y, v.uv0.z, v.uv0.w);
-                return o;
-            }
-
-            // A trench only ever moves the surface away from the camera, so the depth written is conservative: the
-            // early depth test still runs (reversed Z: farther is smaller).
-            #if UNITY_REVERSED_Z
-            #define TRENCH_DEPTH SV_DepthLessEqual
-            #else
-            #define TRENCH_DEPTH SV_DepthGreaterEqual
-            #endif
-
-            // GLSL's mod (always toward -infinity), not HLSL's fmod.
-            float glslMod(float x, float y) { return x - y * floor(x / y); }
-            float hash(float2 a) { return frac(sin(dot(a, float2(37.51, 71.17))) * 4567.89); }
-            float noise2(float2 v)
-            {
-                float2 i = floor(v), u = smoothstep(0., 1., frac(v));
-                return lerp(lerp(hash(i), hash(i + float2(1, 0)), u.x), lerp(hash(i + float2(0, 1)), hash(i + float2(1, 1)), u.x), u.y);
-            }
-
-            // ---- race.mjs racePaint ----
-            // One person with a hand sprayer: a stroke is a few tens of centimetres wide next to a .05 gate panel,
-            // misted at its edges and speckled inside.
-            float spray(float d, float width, float pixel, float2 grain)
-            {
-                float core = 1. - smoothstep(width * .35, width + pixel, d);
-                float halo = .35 * (1. - smoothstep(width, width * 3. + pixel, d));
-                float speck = .55 + .45 * noise2(grain * 900.) * noise2(grain * 260. + 3.);
-                return max(core, halo) * speck;
-            }
-            float sprayLadder(float across, float along, float pixel, float seed, float W)
-            {
-                // Rungs are occasional: a few lazy sweeps between long rails.
-                float P = 1.6 * W;
-                float lod = smoothstep(.004, .012, pixel);
-                float k0 = floor(along / P);
-                float rungs = 0.;
-                [unroll] for (int n = -1; n <= 1; n++)
-                {
-                    float k = k0 + float(n);
-                    float a = hash(float2(k, seed)), b = hash(float2(seed, k + 3.1)), c = hash(float2(k + 7.7, seed * 1.3));
-                    if (c < .35) continue;
-                    float tilt = .35 * (a - .5);
-                    float bow = .06 * W * (b - .5) * (across * across) / (W * W);
-                    float centre = (k + .5 + .5 * (b - .5)) * P + tilt * across + bow;
-                    // Each sweep starts and stops on the rails, often a touch past them.
-                    float wobble = .006 * (noise2(float2(along * 5., (across < 0. ? -1. : 1.) + seed)) - .5);
-                    float reach = W - wobble + .004 + .008 * a;
-                    float ends = 1. - smoothstep(reach - .002, reach + .003, abs(across));
-                    rungs = max(rungs, spray(abs(along - centre), .0045, pixel, float2(along, across + k)) * ends * (.5 + .4 * b));
-                }
-                float side = across < 0. ? -1. : 1.;
-                float wobble = .006 * (noise2(float2(along * 5., side + seed)) - .5) + .002 * (noise2(float2(along * 31., side * 3.)) - .5);
-                float rail = spray(abs(abs(across) - W + wobble), .0055, pixel, float2(along, across))
-                    * (.55 + .45 * noise2(float2(along * 9., side * 5. + seed)));
-                float near = max(rungs, rail);
-                float far = (1. - smoothstep(.0, .02 + pixel, abs(abs(across) - W))) * .35;
-                return lerp(near, far, lod);
-            }
-            float3 raceDye(float3 snowColor, float4 track)
-            {
-                float u = track.x, s = track.y;
-                float pixel = max(fwidth(u), fwidth(s));
-                float3 course = -1.;
-                float swing = 0., ladder = 0., rhythm = 0.;
-                for (int c = 0; c < (int)_GroundCourseCount; c++)
-                    if (abs(track.w - _GroundCourseA[c].w) < .01)
-                    {
-                        course = _GroundCourseA[c].xyz; swing = _GroundCourseB[c].x; ladder = _GroundCourseB[c].y; rhythm = _GroundCourseB[c].z;
-                    }
-                if (course.x < 0. || track.z < .3 || abs(u) > swing + ladder + .08) return snowColor;
-                float phase = (s - 1.24) * rhythm;
-                float grain = noise2(track.xy * 480.);
-                float drift = .003 * (noise2(track.xy * 36.) - .5) + .002 * (grain - .5);
-                float du = u + swing * cos(phase) + drift;
-                float slope = swing * rhythm * sin(phase);
-                float norm = sqrt(1. + slope * slope);
-                float line_ = sprayLadder(du / norm, s + slope * du / norm, pixel, track.w * 13. + 1., ladder);
-                float edge = 1. - smoothstep(swing + ladder - .05, swing + ladder + .03, abs(u));
-                float crest = 0.;
-                [unroll] for (int i = 0; i < 2; i++)
-                {
-                    float cr = i == 0 ? course.y : course.z;
-                    if (cr < 0.) continue;
-                    crest = max(crest, sprayLadder(s - cr + .12 * u * u + drift, u, pixel, float(i) * 5. + track.w * 3. + 2., .3 * ladder) * edge);
-                }
-                float fade = smoothstep(.75, 1.12, s) * (1. - smoothstep(course.x + .08, course.x + .61, s));
-                float dye = max(line_, crest) * fade * smoothstep(.3, .85, track.z) * (.72 + .28 * grain);
-                return lerp(snowColor, snowColor * float3(.3, .64, .98), dye * .55);
-            }
-
-            // ---- catwalks.mjs turnArcs ----
-            float4 catTurn(float2 q)
-            {
-                float4 best = 0.;
-                for (int k = 0; k < (int)_GroundArcCount; k++)
-                {
-                    float4 A = _GroundArcA[k], B = _GroundArcB[k];
-                    float2 d = q - A.xy;
-                    float ang = atan2(A.w * (B.x * d.y - B.y * d.x), B.x * d.x + B.y * d.y);
-                    float u = length(d) - A.z;
-                    float w = (1. - smoothstep(.11, .15, abs(u))) * smoothstep(-.02, .3 * B.z, ang) * (1. - smoothstep(.7 * B.z, B.z + .02, ang));
-                    if (w > best.z) best = float4(u, ang * A.z, w, 0.);
-                }
-                return best;
-            }
-
-            // ---- core.mjs axisIndex ----
-            float coreIndex(float x)
-            {
-                int count = (int)_GroundAxisCount;
-                for (int k = 1; k < count; k++)
-                    if (x < _GroundAxis[k].y) return _GroundAxis[k - 1].x + (x - _GroundAxis[k - 1].y) / _GroundAxis[k - 1].z;
-                float4 last = _GroundAxis[max(count - 1, 0)];
-                return last.x + (x - last.y) / last.z;
-            }
-
-            float4 bspline(float t) { float u = 1. - t; return float4(u * u * u, 4. - 6. * t * t + 3. * t * t * t, 1. + 3. * t + 3. * t * t - 3. * t * t * t, t * t * t) / 6.; }
-            // Snow cover resampled as a smooth B-spline surface over the grid vertices, its lookup warped by noise, so
-            // the rock edge curves naturally instead of following triangles or grid rows.
-            float coverAt(float2 q)
-            {
-                q += .07 * float2(noise2(q * 7.3) - .5, noise2(q * 7.3 + 17.) - .5) + .025 * float2(noise2(q * 23.) - .5, noise2(q * 23. + 5.) - .5);
-                float ix = _GroundCoverX.x > .5 ? coreIndex(q.x) - _GroundCoverX.y : (q.x - _GroundCoverX.z) / _GroundCoverX.w;
-                float iz = _GroundCoverZ.x > .5 ? coreIndex(q.y) - _GroundCoverZ.y : (q.y - _GroundCoverZ.z) / _GroundCoverZ.w;
-                float2 i = floor(float2(ix, iz)), t = float2(ix, iz) - i;
-                float4 wx = bspline(t.x), wz = bspline(t.y);
-                float v = 0.;
-                [unroll] for (int a = 0; a < 4; a++)
-                    [unroll] for (int b = 0; b < 4; b++)
-                    {
-                        float2 c = clamp(i + float2(float(a) - 1., float(b) - 1.), 0., _GroundCoverSize.xy - 1.);
-                        v += wx[a] * wz[b] * SAMPLE_TEXTURE2D_LOD(_GroundCoverMap, sampler_GroundCoverMap, (c + .5) / _GroundCoverSize.xy, 0).r;
-                    }
-                return max(v, 0.) * COVER_SCALE;
-            }
-
-            // Gradient of a varying across the ground plane, from screen derivatives.
-            float2 groundGradient(float f, float3 p)
-            {
-                float2 a = ddx(p.xz), b = ddy(p.xz);
-                float fx = ddx(f), fy = ddy(f), det = a.x * b.y - a.y * b.x;
-                if (abs(det) < 1e-14) return 0.;
-                return float2(b.y * fx - a.y * fy, a.x * fy - b.x * fx) / det;
-            }
-
-            // Bedding, joints and veins in world space, shared by every bare face.
-            float3 rockFace(float3 q, float3 face, float recess, float3 L)
-            {
-                float along = q.x + .64 * q.z;
-                float layer = q.y + .24 * q.x - .22 * q.z + .024 * sin(8. * along) + .009 * sin(21. * along);
-                float joint = along + .27 * layer + .025 * sin(17. * layer + along);
-                float grain = noise2(float2(along * 159., layer * 84.));
-                float plates = noise2(float2(joint * 5., layer * 10. + .24 * grain));
-                float sheets = noise2(float2(along * 9., layer * 61. + 1.3 * grain));
-                float split = noise2(float2(joint * 12. + .19 * sheets, layer * 2.));
-                float fault = smoothstep(.67, .88, split + .09 * (plates - .5));
-                float vein = smoothstep(.74, .92, noise2(float2(4. * along, layer * 24. + .25 * grain)));
-                float sunlit = clamp(.12 + .72 * dot(face, L) - .63 * recess + .34 * (plates - .5), 0., 1.);
-                float3 cliff = lerp(float3(.17, .235, .335), float3(.62, .579, .528), sunlit);
-                cliff += .12 * (plates - .5) + .09 * (sheets - .5) + .05 * (grain - .5) - .11 * fault - .075 * vein;
-                // Strata smear across flatter slabs; there, read blocks and cracks in plan.
-                float cell = noise2(q.xz * 26.), chip = noise2(q.xz * 64. + 3.), pits = noise2(q.xz * 230.);
-                float crack = 1. - smoothstep(0., .07, abs(noise2(q.xz * 38. + 1.4 * cell) - .5));
-                float hair = 1. - smoothstep(0., .05, abs(noise2(q.xz * 96. - chip) - .5));
-                float lit = clamp(.15 + .72 * dot(face, L) - .63 * recess + .3 * (cell - .5), 0., 1.);
-                float3 slab = lerp(float3(.19, .25, .35), float3(.61, .585, .55), lit)
-                    + .1 * (cell - .5) + .07 * (chip - .5) + .06 * (pits - .5) - .13 * crack - .07 * hair;
-                return lerp(slab, cliff, 1. - smoothstep(.5, .85, face.y));
-            }
-
-            // Tiller corduroy: lane tone and overlap seams carry at map scale, the ribs themselves resolve up close
-            // with a lit and a shaded face.
-            float corduroy(float u, float s, float laneW, float id, float footprint, float lat, float wobble)
-            {
-                float pass_ = u / laneW + .023 * wobble * sin(4. * s);
-                float seam = 1. - smoothstep(.012, .048 + footprint * 4., abs(frac(pass_ + .5) - .5));
-                float lane = (hash(float2(floor(pass_), floor(id + .5))) - .5) * .03;
-                float far = 1. - smoothstep(.015, .078, footprint);
-                float P = .016, r = frac(u / P);
-                float resolve = 1. - smoothstep(P * .18, P * .5, footprint);
-                float side = (lat < 0. ? -1. : 1.) * max(abs(lat), .45);
-                float rib = -.052 * cos(6.2831853 * r) * side + .014 * sin(6.2831853 * r);
-                return (lane - .045 * seam) * far + rib * resolve;
-            }
-
-            float2 sunUv(float4x4 m, float3 p, out float z)
-            {
-                float3 c = mul(m, float4(p, 1.)).xyz * .5 + .5;
-                z = c.z;
-                return c.xy;
-            }
+            #include "GroundCommon.hlsl"
 
             half4 frag(Varyings i, out float depth : TRENCH_DEPTH) : SV_Target
             {
@@ -299,24 +32,14 @@ Shader "Ski/Ground"
                 float coverOn = _GroundCoverOn * (1. - step(.5, i.attr.w));
 
                 float3 Ld = normalize(float3(.90, .81, -.44));
-                float az, bz;
-                float2 a = sunUv(_GroundLight, p, az);
-                float2 b = sunUv(_GroundSun, p, bz);
-                float contact = 0., terrainShade = 0.;
-                // A wider, overlapping kernel keeps terrain shadows from tracing the triangle edges of the mesh that cast them.
-                [unroll] for (int ii = 0; ii < 4; ii++)
-                    [unroll] for (int jj = 0; jj < 4; jj++)
-                    {
-                        float2 d = (float2(ii, jj) - 1.5) / BAKE_SIZE;
-                        float dy = 150. * (az - SAMPLE_TEXTURE2D_LOD(_GroundOcc, sampler_GroundOcc, a + .7 * d, 0).r);
-                        contact += smoothstep(.001, .012, dy) * (1. - smoothstep(.49, .68, dy)) / 16.;
-                        terrainShade += smoothstep(.02, .1, 150. * (bz - SAMPLE_TEXTURE2D_LOD(_GroundRelief, sampler_GroundRelief, b + 1.6 * d, 0).r)) / 16.;
-                    }
-                if (max(abs(a.x - .5), abs(a.y - .5)) > .5) contact = 0.;
-                terrainShade *= 1. - smoothstep(22., 29., max(abs(p.x), abs(p.z)));
-                float2 hq = (p.xz - _GroundHorizonFrame.x) / (_GroundHorizonFrame.y - _GroundHorizonFrame.x);
-                float edgeFade = 1. - smoothstep(.45, .5, max(abs(hq.x - .5), abs(hq.y - .5)));
-                terrainShade = max(terrainShade, SAMPLE_TEXTURE2D(_GroundHorizon, sampler_GroundHorizon, hq).r * edgeFade);
+                float contact, terrainShade, coverBaked = -1.;
+                float2 sq = (p.xz - _GroundShadeFrame.xy) * _GroundShadeFrame.z;
+                [branch] if (_GroundShadeFrame.w > 0. && coverOn > .5 && all(sq > 0.) && all(sq < 1.))
+                {
+                    float4 baked = SAMPLE_TEXTURE2D_LOD(_GroundShadeBake, sampler_GroundShadeBake, sq, 0);
+                    contact = baked.r; terrainShade = baked.g; coverBaked = baked.b * COVER_SCALE;
+                }
+                else staticShade(p, contact, terrainShade);
                 // The core's trees on the core; past its edge, the streamed tiles' (stream.mjs gives each tile its own).
                 bool onCore = all(p.xz >= _GroundHorizonFrame.x) && all(p.xz <= _GroundHorizonFrame.y);
                 float2 rq = (p.xz - _GroundRootFrame.xy) / _GroundRootFrame.z + .5;
@@ -332,9 +55,8 @@ Shader "Ski/Ground"
                 float3 shade = lerp(float3(.24, .36, .56), float3(.61, .73, .88), .31 + .69 * N.y);
                 float3 base = lerp(shade, float3(1.022, .993, .931), bright);
                 float3 rockN = N;
-                float3 rock = rockFace(p, rockN, hollow, Ld) * (1. - .3 * terrainShade);
                 float amount = smoothstep(1.0819, 2.6819, length(p.xz));
-                float snowCover = coverOn > .5 ? coverAt(p.xz) : cover;
+                float snowCover = coverOn > .5 ? (coverBaked >= 0. ? coverBaked : coverAt(p.xz)) : cover;
                 float rim = .012 * (noise2(p.xz * 23.) - .5) + .003 * (noise2(p.xz * 61.) - .5);
                 // Snow clings to benches and slides off faces: steep ground sheds it first.
                 float steep = 1. - smoothstep(.55, .9, N.y);
@@ -342,8 +64,6 @@ Shader "Ski/Ground"
                 // faces, cliffs and outcrops and is not a flat patch to trip over.
                 float c = snowCover + rim - .01 * steep + .03 * smoothstep(.6, .78, N.y);
                 float bare = amount * (1. - smoothstep(.004, .014, c));
-                // Powder caught on the flatter tops of the rock itself.
-                float dusting = smoothstep(.8, .95, rockN.y + .15 * (noise2(p.xz * 21.) - .5)) * (1. - steep);
                 // Snow has thickness. Its rounded lip, just outside the rock, is lit or shaded by the way it faces;
                 // where the sun is behind it, it shades the band of rock just under it.
                 float2 toSnow = groundGradient(c, p);
@@ -352,9 +72,15 @@ Shader "Ski/Ground"
                 float under = bare * smoothstep(.002, .011, c);
                 float3 lipColor = lerp(min(base * 1.05, 1.03), base * float3(.78, .85, .97), .5 + .5 * facing);
                 base = lerp(base, lipColor, lip * .85);
-                float3 rocky = rock * (1. - .4 * under * clamp(facing + .25, 0., 1.));
-                rocky = lerp(rocky, base, dusting * .8);
-                base = lerp(base, rocky, bare * .96);
+                [branch] if (bare > 0.)
+                {
+                    // Powder caught on the flatter tops of the rock itself.
+                    float dusting = smoothstep(.8, .95, rockN.y + .15 * (noise2(p.xz * 21.) - .5)) * (1. - steep);
+                    float3 rock = rockFace(p, rockN, hollow, Ld) * (1. - .3 * terrainShade);
+                    float3 rocky = rock * (1. - .4 * under * clamp(facing + .25, 0., 1.));
+                    rocky = lerp(rocky, base, dusting * .8);
+                    base = lerp(base, rocky, bare * .96);
+                }
                 if (p.z < -30.56 && frost == 0.)
                 {
                     float patchWeight = smoothstep(30.58, 31.23, -p.z) * smoothstep(-37.8, -36.85, p.z) * (1. - smoothstep(2.50, 3.35, abs(p.x - 4.5)));
@@ -501,6 +227,33 @@ Shader "Ski/Ground"
                 depth = cs.z / cs.w;
                 // The web writes these straight to an sRGB canvas: decode them to the linear colour here.
                 return half4(SRGBToLinear(max(col, 0.)), 1);
+            }
+            ENDHLSL
+        }
+        // GroundShading.BakeShade: what only depends on where the ground is, drawn once from above into _GroundShadeBake.
+        Pass
+        {
+            Name "ShadeBake"
+            Tags { "LightMode" = "SkiShadeBake" }
+            Cull Off
+            ZTest Always
+            ZWrite Off
+            HLSLPROGRAM
+            #pragma target 4.5
+            #pragma vertex bakeVert
+            #pragma fragment bakeFrag
+            #include "GroundCommon.hlsl"
+            Varyings bakeVert(Attributes v)
+            {
+                Varyings o = vert(v);
+                o.positionCS = mul(_GroundShadeClip, float4(o.positionWS, 1.));
+                return o;
+            }
+            half4 bakeFrag(Varyings i) : SV_Target
+            {
+                float contact, terrainShade;
+                staticShade(i.p, contact, terrainShade);
+                return half4(contact, terrainShade, coverAt(i.p.xz) / COVER_SCALE, 1.);
             }
             ENDHLSL
         }

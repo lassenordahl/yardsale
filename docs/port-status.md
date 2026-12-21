@@ -537,3 +537,45 @@ core, 0.4 ms) is the next win. The job caches take about 0.6 MB a job thread (2 
 down for phones.
 
 **Needs you.** Nothing.
+
+## All tracks merged — the frame rate back (2026-12-20)
+
+**Latest.** `main` now has every slice: M7 (crashes), the trees, lights/night/spray/shadow, the shell, the ground
+shader and the Burst terrain. Each merge passed the fast lane, the EditMode tests, lint, a build and the startup check,
+and a capture was looked at.
+
+Once the ground shader and the rest were together, a 2560×1440 frame cost 16 ms (GPU p50 44 ms, as Unity reports it on
+Metal), against 2 ms just before the ground shader went in. That was the ground's fragment program, not the merge
+(the ground branch alone measured the same). A flat-coloured ground costs 1.5 ms, so nearly all of it was per-pixel
+work in the port of `world.mjs`. The three costs, measured one at a time, and what was done about each:
+
+- **The rock texture** (`rockFace`: about a dozen noise lookups) ran on every pixel and was then mixed in at weight 0
+  on snow. It now runs only where rock shows (`bare > 0`), along with its dusting: the picture is the same pixel for
+  pixel. 44 → 32 ms.
+- **The shading that never moves.** The 16+16-tap structure and terrain shadow kernels, the horizon and the
+  16-tap cover spline only depend on where the ground is, and the sun is fixed. `GroundShading.BakeShade` draws the
+  core once from above with the ground shader's own code (new `ShadeBake` pass, shared code moved to
+  `GroundCommon.hlsl`) into a 4096² RGBA8 texture, about 0.2 m a texel. The core reads one texel, and the outcrops and
+  tiles still work it out per pixel. Off the core the kernels are now skipped where they are exactly zero (past the
+  29-unit fade and outside the structure map). The rim noise stays per pixel.
+- **The catwalk arcs**: the angle (`atan2`) is skipped outside the 0.15-unit band where an arc can weigh in. Exact.
+
+Result: frame p50 7.6–9.2 ms, p99 13.5 ms ([trace](captures/m8-final-perf-trace.json)), about 110–130 fps at
+1440p full scale. The Course and Moguls shots against the build without the bake differ by 0.4 and 2 levels on
+average; the ground itself matches ([before | after](captures/final-ground-bake-compare.png)). Unity's Metal GPU time
+(19–22 ms) counts queue time, so the frame time is the number to watch.
+
+Departure: the baked shading is filtered at 0.2 m, so where shading changes over less than that (structure contact
+edges) it is a touch softer than the per-pixel version. The rock edge itself is not, because the thresholds are still
+applied per pixel.
+
+**Next.**
+- The perf run turns on wall-clock time, so its route changes with the frame rate and runs differ by ±1.5 ms. Make it
+  turn on sim time for comparable traces.
+- 64 MB for the shade bake is fine on a Mac. On a phone, bake it at 2048² or in 16-bit channels.
+- Still not ported, as noted per slice: tree sway and contact texture, the roaming outer lamps, real touch input,
+  and the "Loading mountain…" box.
+
+**Needs you.** These are still open from earlier slices:
+- The kicker art says "Red Bull", and the skis carry their makers' names, in a public repo.
+- The 1500-pixel cap on desktop.

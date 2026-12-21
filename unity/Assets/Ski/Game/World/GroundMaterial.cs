@@ -13,6 +13,7 @@ namespace Ski.Game
         public static readonly int
             Occ = Shader.PropertyToID("_GroundOcc"), Relief = Shader.PropertyToID("_GroundRelief"),
             Light = Shader.PropertyToID("_GroundLight"), Sun = Shader.PropertyToID("_GroundSun"),
+            ShadeBake = Shader.PropertyToID("_GroundShadeBake"), ShadeFrame = Shader.PropertyToID("_GroundShadeFrame"), ShadeClip = Shader.PropertyToID("_GroundShadeClip"),
             Horizon = Shader.PropertyToID("_GroundHorizon"), HorizonFrame = Shader.PropertyToID("_GroundHorizonFrame"),
             Roots = Shader.PropertyToID("_GroundRoots"), RootFrame = Shader.PropertyToID("_GroundRootFrame"),
             TileRoots = Shader.PropertyToID("_GroundTileRoots"), TileRootFrame = Shader.PropertyToID("_GroundTileRootFrame"),
@@ -76,6 +77,8 @@ namespace Ski.Game
             Shader.SetGlobalTexture(Relief, Far);
             Shader.SetGlobalMatrix(Light, Matrix4x4.zero);
             Shader.SetGlobalMatrix(Sun, Matrix4x4.zero);
+            Shader.SetGlobalTexture(ShadeBake, Texture2D.blackTexture);
+            Shader.SetGlobalVector(ShadeFrame, Vector4.zero);
             Shader.SetGlobalTexture(Horizon, zero);
             Shader.SetGlobalVector(HorizonFrame, new Vector4(0, 1, 0, 0));
             Shader.SetGlobalTexture(Roots, zero);

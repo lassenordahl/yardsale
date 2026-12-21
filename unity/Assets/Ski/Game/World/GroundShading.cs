@@ -25,7 +25,8 @@ namespace Ski.Game
         public Mountain Mountain;
         Task<Baked> work;
         bool uploaded, sunBaked;
-        RenderTexture horizon, occ, relief;
+        RenderTexture horizon, occ, relief, shade;
+        Vector2 coreFrame;
         static SkiSession session;
 
         /// <summary>The hook Mountain.Build calls.</summary>
@@ -110,6 +111,7 @@ namespace Ski.Game
             {
                 sunBaked = true;
                 BakeSun();
+                BakeShade();
             }
             if (uploaded) TileContacts();
             if (session != null)
@@ -188,6 +190,7 @@ namespace Ski.Game
             var axis = b.Axis;
             var frame = new Vector4(axis[0], axis[axis.Length - 1], 0, 0);
             Shader.SetGlobalVector(GroundMaterial.HorizonFrame, frame);
+            coreFrame = new Vector2(frame.x, frame.y);
 
             // core.mjs coverTexture over apronCover; axisMapping for the core: an index offset of -1.
             Shader.SetGlobalTexture(GroundMaterial.CoverMap, Bytes(b.CoverBytes, b.Cover.w, b.Cover.h, "Ground cover", FilterMode.Point, false));
@@ -388,6 +391,66 @@ namespace Ski.Game
             return target;
         }
 
+        /// <summary>Texels across the shade bake: about 0.2 m each over the core.</summary>
+        const int ShadeSize = 4096;
+
+        /// <summary>
+        /// The ground's shading that never moves (structure contact, terrain shadows and the horizon, the cover spline)
+        /// drawn once from above over the core by the ground shader's ShadeBake pass, so each pixel of the core
+        /// reads one texel instead of 33 taps and a 16-tap spline. Outcrops and the tiles still work it out per pixel.
+        /// </summary>
+        void BakeShade()
+        {
+            float x0 = coreFrame.x, size = coreFrame.y - coreFrame.x;
+            if (!(size > 0)) return;
+            shade = new RenderTexture(ShadeSize, ShadeSize, GraphicsFormat.R8G8B8A8_UNorm, GraphicsFormat.None)
+            {
+                name = "Ground shade", filterMode = FilterMode.Bilinear, wrapMode = TextureWrapMode.Clamp,
+            };
+            shade.Create();
+            var material = new Material(GroundMaterial.Shared.shader) { name = "Ground shade bake" };
+            var pass = material.FindPass("ShadeBake");
+            if (pass < 0)
+            {
+                Debug.LogWarning("[Ski] Ground shade bake: Ski/Ground has no ShadeBake pass; the ground works it out per pixel.");
+                Dispose(material);
+                return;
+            }
+            // Mountain (x, y, z) to the bake's clip square: x across, z up, depth fixed.
+            var toClip = new Matrix4x4(
+                new Vector4(2 / size, 0, 0, 0), new Vector4(0, 0, 0, 0), new Vector4(0, 2 / size, 0, 0),
+                new Vector4(-2 * x0 / size - 1, -2 * x0 / size - 1, .5f, 1));
+            var cmd = new CommandBuffer { name = "Ground shade" };
+            cmd.SetRenderTarget(shade);
+            cmd.ClearRenderTarget(false, true, new Color(0, 0, 1, 1));
+            cmd.SetGlobalMatrix(GroundMaterial.ShadeClip, GL.GetGPUProjectionMatrix(toClip * SceneToMountain, true));
+            var drawn = 0;
+            foreach (var r in Mountain.Core.GetComponentsInChildren<MeshRenderer>())
+            {
+                var mesh = r.GetComponent<MeshFilter>()?.sharedMesh;
+                if (mesh == null || r.sharedMaterial == null || r.sharedMaterial.shader != material.shader || r.name == GroundMeshes.Outcrops) continue;
+                for (var s = 0; s < mesh.subMeshCount; s++) cmd.DrawMesh(mesh, r.localToWorldMatrix, material, s, pass);
+                drawn++;
+            }
+            Graphics.ExecuteCommandBuffer(cmd);
+            cmd.Release();
+            Dispose(material);
+            Shader.SetGlobalTexture(GroundMaterial.ShadeBake, shade);
+            Shader.SetGlobalVector(GroundMaterial.ShadeFrame, new Vector4(x0, x0, 1 / size, drawn > 0 ? 1 : 0));
+            if (LaunchArgs.Has("-ski-shade-dump"))
+            {
+                var was = RenderTexture.active;
+                RenderTexture.active = shade;
+                var read = new Texture2D(ShadeSize, ShadeSize, TextureFormat.RGBA32, false);
+                read.ReadPixels(new Rect(0, 0, ShadeSize, ShadeSize), 0, 0);
+                RenderTexture.active = was;
+                var path = System.IO.Path.Combine(Application.temporaryCachePath, "ground-shade.png");
+                System.IO.File.WriteAllBytes(path, read.EncodeToPNG());
+                Debug.Log("[Ski] Ground shade dump: " + path);
+            }
+            Debug.Log($"[Ski] Ground shade bake: {drawn} chunks, {ShadeSize}² over {size:0.#} units.");
+        }
+
         static void Dispose(UnityEngine.Object o)
         {
             if (Application.isPlaying) Destroy(o);
@@ -399,6 +462,7 @@ namespace Ski.Game
             if (horizon != null) horizon.Release();
             if (occ != null) occ.Release();
             if (relief != null) relief.Release();
+            if (shade != null) shade.Release();
         }
     }
 }
