@@ -13,6 +13,14 @@ namespace Ski.Sim.Trees
         public List<int> Cluster;
         public int Count => Pos.Count / 3;
 
+        /// <summary>The JS builds in plain (double) arrays and stores them once as Float32BufferAttributes, then computeVertexNormals.</summary>
+        internal void Finish(List<double> positions, List<double> paint)
+        {
+            foreach (var v in positions) Pos.Add((float)v);
+            foreach (var v in paint) Paint.Add((float)v);
+            ComputeNormals();
+        }
+
         public void ComputeNormals()
         {
             var p = Pos;
@@ -21,22 +29,22 @@ namespace Ski.Sim.Trees
             {
                 int a = Idx[t], b = Idx[t + 1], c = Idx[t + 2];
                 double ax = p[3 * a], ay = p[3 * a + 1], az = p[3 * a + 2];
-                double e1x = p[3 * b] - ax, e1y = p[3 * b + 1] - ay, e1z = p[3 * b + 2] - az;
-                double e2x = p[3 * c] - ax, e2y = p[3 * c + 1] - ay, e2z = p[3 * c + 2] - az;
                 // three: (c - b) × (a - b)
                 double cbx = p[3 * c] - p[3 * b], cby = p[3 * c + 1] - p[3 * b + 1], cbz = p[3 * c + 2] - p[3 * b + 2];
                 double abx = ax - p[3 * b], aby = ay - p[3 * b + 1], abz = az - p[3 * b + 2];
                 double nx = cby * abz - cbz * aby, ny = cbz * abx - cbx * abz, nz = cbx * aby - cby * abx;
+                // three adds each face's normal into the Float32 attribute: one rounding per add.
                 foreach (var v in new[] { a, b, c })
                 {
-                    n[3 * v] += (float)nx; n[3 * v + 1] += (float)ny; n[3 * v + 2] += (float)nz;
+                    n[3 * v] = (float)(n[3 * v] + nx); n[3 * v + 1] = (float)(n[3 * v + 1] + ny); n[3 * v + 2] = (float)(n[3 * v + 2] + nz);
                 }
-                _ = e1x + e1y + e1z + e2x + e2y + e2z;
             }
             for (var i = 0; i < n.Length; i += 3)
             {
                 var l = Math.Sqrt(n[i] * n[i] + n[i + 1] * n[i + 1] + n[i + 2] * n[i + 2]);
-                if (l > 0) { n[i] = (float)(n[i] / l); n[i + 1] = (float)(n[i + 1] / l); n[i + 2] = (float)(n[i + 2] / l); }
+                // Vector3.divideScalar(length || 1) multiplies by the reciprocal.
+                var k = 1 / (l == 0 ? 1 : l);
+                n[i] = (float)(n[i] * k); n[i + 1] = (float)(n[i + 1] * k); n[i + 2] = (float)(n[i + 2] * k);
             }
             Normal = n;
         }
@@ -60,7 +68,7 @@ namespace Ski.Sim.Trees
     {
         static Func<double> Lcg(uint seed) => () => (seed = (uint)JsMath.Imul((int)seed, 1664525) + 1013904223u) / 4294967296.0;
 
-        static void Push(List<float> list, double a, double b, double c)
+        static void Push(List<double> list, double a, double b, double c)
         {
             list.Add((float)a); list.Add((float)b); list.Add((float)c);
         }
@@ -71,9 +79,9 @@ namespace Ski.Sim.Trees
             snow = Math.Min(1, Math.Max(0, snow));
             var random = Lcg(seed);
             var shape = new TreeShape();
-            var positions = shape.Pos;
+            var positions = new List<double>();
             var indices = shape.Idx;
-            var paint = shape.Paint;
+            var paint = new List<double>();
             var lean = (random() - .5) * .045;
             double Spine(double y) => lean * y * y + .004 * Math.Sin(9 * y);
             double[][] profile = { new[] { 0, 0.0 }, new[] { .24, .85 }, new[] { .54, 1.0 }, new[] { .81, .62 }, new[] { 1, 0.0 } };
@@ -169,10 +177,10 @@ namespace Ski.Sim.Trees
                 for (var i = 0; i < positions.Count; i += 3)
                 {
                     var y = Math.Max(0, positions[i + 1]);
-                    positions[i] = (float)(positions[i] + .21 * y * y + .044 * Math.Sin(y * 6) * y);
-                    positions[i + 1] = (float)(positions[i + 1] - .05 * y * y);
+                    positions[i] += .21 * y * y + .044 * Math.Sin(y * 6) * y;
+                    positions[i + 1] -= .05 * y * y;
                 }
-            shape.ComputeNormals();
+            shape.Finish(positions, paint);
             return shape;
         }
 
@@ -184,10 +192,10 @@ namespace Ski.Sim.Trees
             static readonly int[] Stride = { 1, W, W * H };
             static readonly int[] Center = { 20, 24, 20 };
             readonly float[] field = new float[W * H * W];
-            readonly List<float> positions, paint;
+            readonly List<double> positions, paint;
             readonly List<int> indices;
 
-            public SnowField(List<float> positions, List<int> indices, List<float> paint)
+            public SnowField(List<double> positions, List<int> indices, List<double> paint)
             {
                 this.positions = positions; this.indices = indices; this.paint = paint;
                 Array.Fill(field, 1f);
@@ -258,8 +266,8 @@ namespace Ski.Sim.Trees
             var random = Lcg(seed);
             double Jitter(double n) => n * (2 * random() - 1);
             var shape = new TreeShape { Cluster = new List<int>() };
-            var positions = shape.Pos;
-            var paint = shape.Paint;
+            var positions = new List<double>();
+            var paint = new List<double>();
             var indices = shape.Idx;
             var cluster = shape.Cluster;
             var twig = false;
@@ -285,7 +293,7 @@ namespace Ski.Sim.Trees
                         var q = p + right * (r * Math.Cos(a)) + up * (r * Math.Sin(a) * (white ? .76 : 1));
                         cluster.Add(twig ? @base : positions.Count / 3);
                         Push(positions, q.X, q.Y, q.Z);
-                        Push(paint, white ? 1 : 0, value * (.95 + .07 * Math.Sin(i * 23 + k * 9)), Math.Pow(Math.Max(0, (float)q.Y), 2));
+                        Push(paint, white ? 1 : 0, value * (.95 + .07 * Math.Sin(i * 23 + k * 9)), Math.Pow(Math.Max(0, q.Y), 2));
                     }
                     if (k > 0)
                         for (var i = 0; i < sides; i++)
@@ -347,7 +355,7 @@ namespace Ski.Sim.Trees
                 }
                 twig = false;
             }
-            shape.ComputeNormals();
+            shape.Finish(positions, paint);
             return shape;
         }
 
@@ -356,8 +364,8 @@ namespace Ski.Sim.Trees
         {
             var rand = Lcg(seed);
             var shape = new TreeShape();
-            var positions = shape.Pos;
-            var paint = shape.Paint;
+            var positions = new List<double>();
+            var paint = new List<double>();
             var indices = shape.Idx;
             snow = Math.Min(1, Math.Max(0, snow));
             D3 Out(double a, double r, double h) => new(Math.Cos(a) * r, h, Math.Sin(a) * r);
@@ -388,7 +396,7 @@ namespace Ski.Sim.Trees
                         var r = radius * widths[k] * (1 + .13 * grain);
                         var q = p + side * (Math.Cos(a) * r) + up * (Math.Sin(a) * r * (cap ? .78 : 1));
                         Push(positions, q.X, q.Y, q.Z);
-                        Push(paint, cap ? 1 : 0, value * (cap ? .95 + .06 * t : .55 + .43 * t) + .036 * grain, Math.Pow(Math.Max((float)q.Y, 0), 2));
+                        Push(paint, cap ? 1 : 0, value * (cap ? .95 + .06 * t : .55 + .43 * t) + .036 * grain, Math.Pow(Math.Max(q.Y, 0), 2));
                     }
                     if (k > 0)
                         for (var i = 0; i < sides; i++)
@@ -442,7 +450,7 @@ namespace Ski.Sim.Trees
                 if (i % 3 != 1) Fan(elbow, ang - 1, .74 + .22 * rand(), load * .88);
             }
             for (var i = 0; i < 4; i++) Fan(Stem(.826 + .022 * i), ang + i * 2.4, .91, snow);
-            shape.ComputeNormals();
+            shape.Finish(positions, paint);
             return shape;
         }
 
@@ -478,13 +486,15 @@ namespace Ski.Sim.Trees
             for (var k = 0; k < sums.Count; k++)
             {
                 var b = sums[k];
-                Push(far.Pos, b[0] / b[9], b[1] / b[9], b[2] / b[9]);
-                Push(far.Paint, b[3] / b[9], b[4] / b[9], b[5] / b[9]);
+                var inv = 1 / b[9]; // Vector3.divideScalar
+                far.Pos.Add((float)(b[0] * inv)); far.Pos.Add((float)(b[1] * inv)); far.Pos.Add((float)(b[2] * inv));
+                far.Paint.Add((float)(b[3] * inv)); far.Paint.Add((float)(b[4] * inv)); far.Paint.Add((float)(b[5] * inv));
                 double nx = b[6], ny = b[7], nz = b[8];
                 var l2 = nx * nx + ny * ny + nz * nz;
                 if (l2 < 1e-10) { nx = 0; ny = 1; nz = 0; l2 = 1; }
                 var l = Math.Sqrt(l2);
-                far.Normal[3 * k] = (float)(nx / l); far.Normal[3 * k + 1] = (float)(ny / l); far.Normal[3 * k + 2] = (float)(nz / l);
+                var r = 1 / l;
+                far.Normal[3 * k] = (float)(nx * r); far.Normal[3 * k + 1] = (float)(ny * r); far.Normal[3 * k + 2] = (float)(nz * r);
             }
             for (var t = 0; t + 2 < full.Idx.Count; t += 3)
             {

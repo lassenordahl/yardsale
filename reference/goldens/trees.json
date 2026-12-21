@@ -1,0 +1,79 @@
+{
+ "forms": [
+  {
+   "form": "mature",
+   "levels": [
+    {
+     "level": "near",
+     "vertices": 6373,
+     "indices": 36984
+    },
+    {
+     "level": "far",
+     "vertices": 950,
+     "indices": 8460
+    }
+   ]
+  },
+  {
+   "form": "young",
+   "levels": [
+    {
+     "level": "near",
+     "vertices": 3605,
+     "indices": 20832
+    },
+    {
+     "level": "far",
+     "vertices": 542,
+     "indices": 4080
+    }
+   ]
+  },
+  {
+   "form": "wind",
+   "levels": [
+    {
+     "level": "near",
+     "vertices": 5728,
+     "indices": 33528
+    },
+    {
+     "level": "far",
+     "vertices": 849,
+     "indices": 7386
+    }
+   ]
+  },
+  {
+   "form": "pine",
+   "levels": [
+    {
+     "level": "near",
+     "vertices": 13014,
+     "indices": 71604
+    },
+    {
+     "level": "far",
+     "vertices": 982,
+     "indices": 14040
+    }
+   ]
+  },
+  {
+   "form": "larch",
+   "levels": [
+    {
+     "level": "near",
+     "vertices": 6529,
+     "indices": 33270
+    },
+    {
+     "level": "far",
+     "vertices": 2797,
+     "indices": 12792
+    }
+   ]
+  }
+ ]
+}
