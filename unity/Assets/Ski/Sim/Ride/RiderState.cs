@@ -1,0 +1,31 @@
+namespace Ski.Sim.Ride
+{
+    /// <summary>rider.mjs <c>s</c>: where the skier is, how fast, which way the skis point, whether they are standing.
+    /// Frame: metres, +y up; yaw about +y, 0 along +z, growing toward the skier's left.</summary>
+    public sealed class RiderState
+    {
+        public double T;
+        /// <summary>Between the feet, on the snow surface (not sunk).</summary>
+        public V3 P, V;
+        public double Yaw, YawRate;
+        public bool Grounded = true, Crashed;
+        public string CrashReason;
+        // inputs, smoothed
+        public double Steer, Slide, Tuck, TurnSign = 1;
+        // ground
+        /// <summary>-1..1, + is a right turn.</summary>
+        public double Edge;
+        public double Skid, Beta, Speed, Load = 1, Sink, SinkV, SinkSide, Pushing, Hiking, SkatePhase, Wobble, Stumble, LockT;
+        /// <summary>s.nEase: null until the first eased read.</summary>
+        public bool HasNEase;
+        public double NEase;
+        public double Backseat, CrouchTime, RockT, PoleT, Poling, SpinMomentum, SpinGoal;
+        public double LandT = 9, RevertT, SpinOutT, StallT;
+        public bool Rest, WasHiking, ArmSpin, ArmFlip, Tricked, Floaty;
+        // air
+        public double AirTime, Pitch, SpinRate, PitchRate, SpinTotal, FlipTotal;
+        // surface under the skier, for whoever draws it
+        public V3 N = V3.Up;
+        public SnowAt Snow = new(0, 1);
+    }
+}

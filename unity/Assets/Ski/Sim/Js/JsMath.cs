@@ -1,4 +1,6 @@
 using System;
+using System.Globalization;
+using System.Numerics;
 
 namespace Ski.Sim
 {
@@ -193,6 +195,42 @@ namespace Ski.Sim
         {
             var low = BitConverter.DoubleToInt64Bits(x) & 0xffffffffL;
             return BitConverter.Int64BitsToDouble(((long)high << 32) | low);
+        }
+
+        /// <summary>
+        /// <c>Number(x.toFixed(digits))</c>: rounds the exact binary value of x to <paramref name="digits"/> decimals,
+        /// halves away from zero (ECMA-262 Number.prototype.toFixed), then reads the decimal back as a double.
+        /// </summary>
+        public static double ToFixed(double x, int digits)
+        {
+            if (double.IsNaN(x) || double.IsInfinity(x) || Math.Abs(x) >= 1e21) return x;
+            var negative = x < 0;
+            var bits = BitConverter.DoubleToInt64Bits(Math.Abs(x));
+            var exponent = (int)((bits >> 52) & 0x7ff);
+            var mantissa = bits & 0xfffffffffffffL;
+            if (exponent == 0) exponent = 1; else mantissa |= 1L << 52;
+            exponent -= 1075; // |x| = mantissa * 2^exponent exactly
+            // n = round(|x| * 10^digits), with the halves going up.
+            var scaled = new BigInteger(mantissa) * BigInteger.Pow(10, digits);
+            BigInteger n;
+            if (exponent >= 0) n = scaled << exponent;
+            else
+            {
+                var divisor = BigInteger.One << -exponent;
+                n = BigInteger.DivRem(scaled, divisor, out var rest);
+                if (rest * 2 >= divisor) n += 1;
+            }
+            var text = n.ToString(CultureInfo.InvariantCulture).PadLeft(digits + 1, '0');
+            if (digits > 0) text = text.Substring(0, text.Length - digits) + "." + text.Substring(text.Length - digits);
+            var value = double.Parse(text, NumberStyles.Float, CultureInfo.InvariantCulture);
+            return negative ? -value : value;
+        }
+
+        /// <summary>JS <c>String(number)</c> for the plain range: the shortest decimal that reads back the same.</summary>
+        public static string NumberToString(double x)
+        {
+            if (x == 0) return "0";
+            return x.ToString("R", CultureInfo.InvariantCulture);
         }
     }
 }

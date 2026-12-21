@@ -65,3 +65,30 @@ trajectory goldens.
 **Next.** Milestone 3, first playable.
 
 **Needs you.** Nothing.
+
+## Milestone 2 — the rider, headless (2026-12-20)
+
+**Latest.** `ride/rider.mjs`, `feel.mjs`, `skis.mjs` and `strips.mjs` are in `Ski.Sim.Ride` (`Rider`, `Feel`, `Skis`,
+`Strips`), allocation-free per step (a `V3` value type; events only on events). `Feel.cs` is generated from `feel.mjs`
+by `reference/scripts/gen-feel-cs.mjs`, so the 71 numbers, ranges, groups and tooltips cannot drift.
+
+Parity, against `tools/dev golden rider` (`reference/scripts/golden-rider.mjs`):
+
+- The strips table (`ski-feel.mjs` / `strips.report()`) matches **exactly** for all three skis: every speed, airtime,
+  radius, landing grade and trick.
+- 14 scripted 20 s runs, sampled every 0.1 s (position, yaw, speed, edge, sink, pitch, wobble, grounded, crashed) with
+  every event and its frame: carve S-turns on two skis, a slide stop, a tuck, a kicker pop with a spin, a backflip,
+  powder turns on two skis, a tree crash, a one-legged flick, skating with poling, a hike up and back, a wavy run with
+  sine steering, and a landing saved from the back seat. The same events on the same frames; worst difference about
+  1e-12 (the test allows 1e-6), on CoreCLR and under Unity's Mono.
+- All of `ski-ride.test.mjs` is ported as `RideTests` and passes.
+
+Not here yet, on purpose: pond skimming. `rider.mjs` has no water; the mountain host (`mountain/skier.mjs`) decides it
+with `skimSpeed`, so its trace comes with the host in milestone 3 and the ponds in milestone 4.
+
+**Now.** Milestone 3, first playable: the keyboard adapter, the chase camera and its sliders, the mountain host for the
+rider, a box-rig skier, the finish card, the auto-lift, R, B and T.
+
+**Next.** Milestone 4, the world.
+
+**Needs you.** Nothing.
