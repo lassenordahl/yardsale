@@ -231,3 +231,43 @@ Atomic Bent 110), though `paint.mjs`'s header says it carries none. Like the kic
 public repo until you say otherwise.
 
 **Now.** Milestone 7: crashes (the ragdoll on PhysX, tumbles, the yardsale, standing up).
+
+## Milestone 8 — trees (2026-12-20)
+
+**Latest.** The forest was drawn from milestone 4 on (`Sim/Trees/TreeShapes.cs`, `Game/World/Forest.cs`, `Ski/Canopy`,
+`Ski/TreePocket`); this slice proves its geometry against the web and culls it by cell.
+
+- `reference/scripts/golden-trees.mjs` writes `goldens/trees.json` and `trees.bin`: every form (mature, young and wind
+  spruce from `glade/sculpted.mjs`, `stone-pine.mjs`, `larch.mjs`) through `trees.mjs detailLevels`, near and far
+  levels (positions, normals, paint, indices) and the near-to-far vertex map. The script checks its copy of
+  `detailLevels` against the meshes `plantBatches` itself builds.
+- `TreeShapeTests` (fast lane): vertex and index counts, every index and the far map are **exact** for all five forms
+  and both levels (mature 6373 → 950 vertices, young 3605 → 542, wind 5728 → 849, pine 13014 → 982, larch 6529 → 2797).
+  Positions and paint match to one float32 ulp (one wind vertex is an ulp of `Math.sin` off); normals to 5e-5, the
+  worst a sliver face of the wind form's snow net makes of that ulp.
+- To get there, the shapes are now built in doubles as the JS builds its plain arrays, rounded once to float32 as
+  `Float32BufferAttribute` does, with normals summed face by face in float32 like `computeVertexNormals` and three's
+  `divideScalar` (a multiply by the reciprocal) in the far level. Before, larch normals and wind positions drifted.
+- `Forest` sorts every grove's trees into 1.5-unit cells of the mountain when a grove comes or goes (`Groves.Version`),
+  and tests each cell's box against the frustum before the web's per-tree crown sphere and distance blend. The draw
+  stays one `RenderMeshPrimitives` per form and level from a structured buffer, and allocates nothing per frame (perf
+  phase 3, the forest still drawing: 0 B/frame).
+- Look: crowns, colours and snow loading checked against the live web game at the Course and the Chute.
+
+![trees on the Course](captures/m8-trees-course.png)
+![a spruce close by at the Chute](captures/m8-trees-close.png)
+
+`capture perf --size 2560x1440` ([trace](captures/m8-trees-perf-trace.json)): frame p50 2.4 ms, p99 6.2 ms (about 160
+fps at p99); main thread p50 0.8 ms; GPU p50 3.7 ms, p99 8.1 ms.
+
+Departures and loose ends:
+
+- The web has no wind sway (`paint.z` is "a future wind bend weight"), so neither does the port.
+- The trees cast Unity sun shadows (`Canopy`'s ShadowCaster pass); the web casts none and draws `trees.mjs contacts`
+  into the ground instead. That texture belongs to the ground shader's slice; until it lands the shadows stay.
+- Perf phase 2 (HUD paused, game loop running) still grows the heap by about 830 B/frame; it is not the forest (phase
+  3 keeps the forest and is at 0) but something in the game loop since milestone 3's 0.
+- A cold first EditMode run in a fresh worktree failed `ShaderTests.Compiles("Solid")` once with "did not find shader
+  kernel" while the Library imported; the rerun passed.
+
+**Needs you.** Nothing.

@@ -9,13 +9,16 @@ using Unity.Mathematics;
 using Unity.Profiling;
 using UnityEngine;
 using UnityEngine.Rendering;
+using Tree = Ski.Sim.World.Tree;
 
 namespace Ski.Game
 {
     /// <summary>
     /// The forest (trees.mjs plantBatches): five forms, each with a near and a far level, plus the snow pocket round
     /// every trunk. Every frame the trees in view are written into one GPU buffer per batch (no allocation) and each
-    /// batch is one instanced draw that reads its trees from that buffer.
+    /// batch is one instanced draw that reads its trees from that buffer. The web tests every tree's crown sphere
+    /// against the frustum; here the groves are first sorted into square cells of the mountain (rebuilt only when a
+    /// grove comes or goes), and only the trees of cells whose box is in view are tested one by one.
     /// </summary>
     public sealed class Forest : MonoBehaviour
     {
@@ -24,6 +27,15 @@ namespace Ski.Game
         const int Capacity = 24000;
 
         struct Instance { public float4 A, B; }
+
+        /// <summary>A cell of the mountain: its trees are flat[Start..Start+Count), Box bounds their crowns in the scene.</summary>
+        struct Cell { public int Start, Count; public Bounds Box; }
+        const double CellSize = 1.5; // mountain units, about 110 m
+
+        Tree[] flat = Array.Empty<Tree>();
+        long[] keys = Array.Empty<long>();
+        Cell[] cells = Array.Empty<Cell>();
+        int cellCount, groveVersion = -1;
 
         sealed class Batch
         {
@@ -167,9 +179,14 @@ namespace Ski.Game
             var ez = -eye.z * Units.Metre;
             foreach (var b in batches) b.Count = 0;
             pocket.Count = 0;
-            foreach (var group in Groves.Map.Values)
-                foreach (var t in group)
+            if (groveVersion != Groves.Version) Sort();
+            for (var c = 0; c < cellCount; c++)
+            {
+                ref var cell = ref cells[c];
+                if (!GeometryUtility.TestPlanesAABB(planes, cell.Box)) continue;
+                for (var k = cell.Start; k < cell.Start + cell.Count; k++)
                 {
+                    ref var t = ref flat[k];
                     // trees.mjs: a sphere round the crown, in view, then which level by distance over height.
                     double cx = t.X, cy = t.Y + .45 * t.H, cz = t.Z, r = .7 * t.H;
                     var centre = new Vector3(Units.SceneX(cx), Units.SceneY(cy), Units.SceneZ(cz));
@@ -191,8 +208,49 @@ namespace Ski.Game
                         A = new float4((float)t.X, (float)(t.Y - t.H * t.Sink), (float)t.Z, (float)t.H), B = new float4((float)t.Yaw, (float)t.Width, (float)t.Light, (float)blend),
                     };
                 }
+            }
             foreach (var b in batches) Draw(b);
             Draw(pocket);
+        }
+
+        /// <summary>Every grove's trees into one array ordered by cell, and each cell's box round its crown spheres.</summary>
+        void Sort()
+        {
+            groveVersion = Groves.Version;
+            var n = 0;
+            foreach (var group in Groves.Map.Values) n += group.Length;
+            if (flat.Length < n)
+            {
+                flat = new Tree[n + n / 4 + 256];
+                keys = new long[flat.Length];
+            }
+            var k = 0;
+            foreach (var group in Groves.Map.Values)
+                foreach (var t in group)
+                {
+                    flat[k] = t;
+                    keys[k++] = ((long)Math.Floor(t.X / CellSize) << 32) | (uint)(int)Math.Floor(t.Z / CellSize);
+                }
+            Array.Sort(keys, flat, 0, n);
+            cellCount = 0;
+            for (var i = 0; i < n;)
+            {
+                var start = i;
+                Vector3 min = Vector3.positiveInfinity, max = Vector3.negativeInfinity;
+                for (; i < n && keys[i] == keys[start]; i++)
+                {
+                    ref var t = ref flat[i];
+                    // The crown sphere the trees are culled by (below), as a box in the scene.
+                    var centre = new Vector3(Units.SceneX(t.X), Units.SceneY(t.Y + .45 * t.H), Units.SceneZ(t.Z));
+                    var r = Vector3.one * (float)(.7 * t.H / Units.Metre);
+                    min = Vector3.Min(min, centre - r);
+                    max = Vector3.Max(max, centre + r);
+                }
+                if (cellCount == cells.Length) Array.Resize(ref cells, Math.Max(64, 2 * cells.Length));
+                var box = new Bounds();
+                box.SetMinMax(min, max);
+                cells[cellCount++] = new Cell { Start = start, Count = i - start, Box = box };
+            }
         }
 
         static void Draw(Batch b)
