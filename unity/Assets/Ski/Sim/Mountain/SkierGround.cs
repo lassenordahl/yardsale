@@ -143,6 +143,9 @@ namespace Ski.Sim.Mountain
         public Func<double, double, double> Berm;
 
         /// <summary>visualSurfaceAt(mx, mz).y: the snow as drawn, in mountain units.</summary>
+        /// <summary>The outer mountain's knolls, drops and kickers (skier.mjs wild), for the signposts. M9 shell.</summary>
+        public Wild Wild => wild;
+
         public double SurfaceY(double mx, double mz) => VisualSurface(mx, mz, out _, out _);
 
         /// <summary>height(x, z): the drawn surface in metres.</summary>

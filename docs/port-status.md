@@ -231,3 +231,75 @@ Atomic Bent 110), though `paint.mjs`'s header says it carries none. Like the kic
 public repo until you say otherwise.
 
 **Now.** Milestone 7: crashes (the ragdoll on PhysX, tumbles, the yardsale, standing up).
+
+## Milestone 9 — the shell (2026-12-20)
+
+**Latest.** The page the web game is drawn in, and everything over its picture, in UI Toolkit: `index.html`'s header
+and footer, `view.js`'s HUD, cards and signposts and `feel-panel.js`, in ld.css's language (black chrome, white type,
+one monospace face, 11 px, square 1 px chips).
+
+- **Chrome.** Header: the title, the Mountain dial (25–300 %, kept as `ski-size.json`) and Feel. Footer: a drop chip
+  per landmark (`Session.Views`, `Drop(name)`), Distance with Reset (drop again), Tilt/Orbit/Lens/Height with Reset
+  camera, and the help line. The picture is drawn between them (the camera's rect), as the web's canvas sits in its
+  `main`. **C** hides the chrome for a full-screen picture; captures start without it. The wheel sets the distance.
+- **On the picture.** The HUD line (`km/h · snow · tuck · air · hiking · back seat|sketchy|chatter · m · ↓ m to the
+  bottom`), the ski picker (chips, model, stat bars, blurb; **1 2 3**; kept with the feel), the trick name (2.2 s), the
+  hike hint after 0.7 s stopped, notes (2.6 s), the wipeout card (Wipeout/Yardsale, the REASONS line, *Stand up here ·
+  Space*, *Summit · T*), the finish card (*Bottom of the mountain*, run time and metres, *Lift to the summit · T*; the
+  session lifts after 5 s), the signposts (nearest reachable kind each side, 250 ms, the web's place list from the
+  world, the outer mountain's surveyed runs and wild features), the touch hints and, on a phone, the how-to card.
+- **Feel panel (F).** All 71 numbers of `Feel.cs` in feel.mjs's groups (Speed and Turn open), name, value in the
+  panel's format, ↺ to the default, slider snapped to its step, about line, changed rows yellow; Reset all and Copy
+  (JSON to the clipboard). Applied live to the rider; saved half a second after the last change as `ski-feel-v2.json`
+  in `persistentDataPath`, the web's shape (`{v: 2, feel: {only what differs}, ski, savedAt}`), restored on start.
+- **Adaptive resolution.** view.js `pace`: late frames (over 1.45× the display's interval in more than 14 % of 90)
+  step URP's render scale down by 15 % to half; calm ones step it back up 12 % at a time, with the web's hold-off. The
+  web's cap of 1500 pixels on the long side is ported too. Captures draw every pixel (`-ski-adaptive` to pace one,
+  `-ski-full-res` to turn it off in play).
+- **Touch.** `TouchSkiInput` behind `ISkiInput` (`DeviceSkiInput` merges it with the keyboard), compiled everywhere,
+  read only where there is a touch screen: a held side turns, drag down slides (and flips forward in the air), push up
+  tucks or hikes, both thumbs crouch and let go to pop, both swept down poles, a flick up is a quick crouch-and-pop, a
+  tap stands up from a wipeout. Fingers on the shell's buttons are left to them.
+- **Engine-free** in `Sim/Play/Shell*` (`ShellHud`, `ShellGuides`, `ShellFeel`, `ShellPace`, `ShellTouch`,
+  `ShellText`), 12 tests in `ShellTests` (the HUD's words and its cards on a real run to the base ring, the feel store's
+  round trip and rules, pacing windows, touch gestures, signpost picking, no garbage once warm), plus
+  `ShellEditTests` (shots, style sheets, touch without a screen).
+- Hooks outside the shell's files, all marked "M9 shell": `SkiGame.cs` (the device input, `Hud`, **F** and **1 2 3**
+  through the HUD), `SkierGround.Wild`, and list-filling overloads of `Wild.Near` and `Groom.SurveyedRuns`.
+
+`tools/dev capture hud | feel | finish | wipeout` (1280×720):
+
+![HUD mid-run](captures/m9-hud.png)
+![feel panel](captures/m9-feel.png)
+![finish card](captures/m9-finish.png)
+![wipeout card](captures/m9-wipeout.png)
+
+The finish shot drops on the Course and draws the base ring three units below it; the wipeout shot lowers the
+stable speed until the skis chatter (Too fast to hold). Neither is saved.
+
+**Garbage.** The shell's helpers make none once warm (fast lane). `capture perf --args=-ski-perf-phases`
+([trace](captures/m9-perf-trace.json)): with the HUD on 254 KB/s, with it off 347 KB/s, so the shell adds nothing
+measurable; the game loop's own garbage (phase 2, tiles off) is not the shell's and is left for the perf pass.
+
+**Departures** (look and feel, the owner's call):
+
+- The face is Berkeley Mono where the machine has it installed (it is licensed, so not in this public repo), else Menlo;
+  arrows and ↺ fall back to Apple Symbols.
+- UI Toolkit blends in linear space, so the overlays' alphas are raised to give the web's darkness over snow (see the
+  style sheet's header). Dark type on a white chip still reads a little thinner than on the web.
+- No backdrop blur: what the feel panel covers (the ski picker, the right signpost) is put away while it is open.
+- Not in the header: ← Tools, Explore mode and Copy link (no page, no URL); the Time dial belongs to the lights
+  session (N).
+- The feel panel keeps no tool-state sync or moves log (the web's remote save for agents).
+- Touch is a stub on the keyboard's keys: no flick power or one-legged spin side (`RideInput.Jump` is not reachable
+  through `HeldKeys`), the slide is on/off rather than by drag depth, a flick pops 0.22 s late, and the web's 600 ms
+  guard before a tap stands up is not there. The phone layout (Menu, chrome hidden, closer camera, the skier riding
+  high) is not done.
+- No "Loading mountain…" / "Dropping in…" box: the shell comes up with the game.
+
+**Needs you.**
+
+- The 1500-pixel cap makes a 2560-wide window draw at 0.59 scale, as the web does. Keep it on desktop, or only on
+  phones?
+- `tools/dev build` shares one player cache between all worktrees, so a capture can run another session's player.
+  Set `SKI_BUILD_ROOT` per worktree (this slice used `~/Library/Caches/ski-m9-shell`); worth making the default.

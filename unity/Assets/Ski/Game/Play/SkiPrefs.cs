@@ -8,7 +8,7 @@ using UnityEngine;
 namespace Ski.Game
 {
     /// <summary>What the web game keeps in localStorage, as JSON in persistentDataPath: the camera sliders, the beacon
-    /// per seed and the Mountain size.</summary>
+    /// per seed, the Mountain size and the feel panel (ski-feel-v2).</summary>
     public static class SkiPrefs
     {
         static string PathFor(string name) => System.IO.Path.Combine(Application.persistentDataPath, name + ".json");
@@ -47,10 +47,39 @@ namespace Ski.Game
             return cam;
         }
 
-        public static void SaveCamera(CameraSettings cam) => Write("ski-camera", new Dictionary<string, object>
+        public static void SaveCamera(CameraSettings cam)
+        {
+            if (Keep) SaveCameraNow(cam);
+        }
+
+        static void SaveCameraNow(CameraSettings cam) => Write("ski-camera", new Dictionary<string, object>
         {
             ["tilt"] = cam.Tilt, ["orbit"] = cam.Orbit, ["lens"] = cam.Lens, ["high"] = cam.High, ["distance"] = cam.Distance,
         });
+
+        /// <summary>Off for captures and play tests: what they change is not kept.</summary>
+        public static bool Keep = true;
+
+        /// <summary>The feel numbers and the ski (feel-panel.js ski-feel-v2), laid over the defaults. Returns the ski.</summary>
+        public static string LoadFeel(Feel into) => ShellFeel.Load(Read(ShellFeel.Store), into);
+
+        public static void SaveFeel(Feel feel, string ski)
+        {
+            if (Keep) Write(ShellFeel.Store, ShellFeel.Save(feel, ski, System.DateTimeOffset.UtcNow.ToUnixTimeMilliseconds()));
+        }
+
+        /// <summary>view.js ski-size: the Mountain slider, 25 to 300 percent.</summary>
+        public static double LoadSize()
+        {
+            var kept = Read("ski-size");
+            var v = kept == null ? double.NaN : Json.Num(kept, "pct");
+            return v >= 25 && v <= 300 ? v : 100;
+        }
+
+        public static void SaveSize(double pct)
+        {
+            if (Keep) Write("ski-size", new Dictionary<string, object> { ["pct"] = pct });
+        }
 
         public static V3? LoadBeacon(double seed)
         {
