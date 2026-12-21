@@ -1,0 +1,6 @@
+<test-run result="Failed" failed="1">
+  <test-suite name="Playground" result="Failed" label="Error" site="TearDown" failed="1">
+    <failure><message>OneTimeTearDown failed after the input case passed</message></failure>
+    <test-case fullname="Playground.InputSmoke" result="Passed" />
+  </test-suite>
+</test-run>

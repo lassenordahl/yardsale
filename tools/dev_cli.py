@@ -1,0 +1,179 @@
+"""Command catalog and argument routing for tools/dev. Standard library only.
+
+Ported from derailed's tools/dev_cli.py: the registry, the --brief runner (full log to artifacts/logs/, one RESULT:
+line), help --json and --dry-run.
+"""
+import json
+import os
+import re
+import subprocess
+import sys
+import time
+from dataclasses import asdict, dataclass
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[1]
+
+
+@dataclass(frozen=True)
+class Command:
+    name: str
+    summary: str
+    path: str
+    args: tuple = ()
+    runner: str = "python"
+    guide: str = "AGENTS.md"
+    notes: str = ""
+
+
+COMMANDS = [
+    Command("doctor", "Check the Unity Editor, CLI, licence and that no Editor holds the project", "tools/verify-unity.py", ("doctor",)),
+    Command("check fast", "Compile Ski.Sim and its tests with Unity's bundled .NET and run them, no Editor (seconds)",
+            "tools/fast-tests.py", notes="Optional argument: a substring of the test names to run."),
+    Command("test", "Run EditMode tests in a cold batch Editor, with evidence under artifacts/tests/", "tools/verify-unity.py", ("test",),
+            notes="tools/dev test <filter> [--label L]; tools/dev test rerun --from <manifest.json>"),
+    Command("warm", "Run EditMode tests in a warm batch Editor kept open between runs (2-6 s a rerun)", "tools/verify-unity.py", ("warm",),
+            notes="tools/dev warm <filter>; tools/dev warm --stop closes it."),
+    Command("build", "Build the macOS player in a cache clone (skipped when Assets/Packages/ProjectSettings are unchanged)", "tools/build.py"),
+    Command("verify startup", "Launch the built player windowed; require the [Ski] Booted: marker and a clean log", "tools/verify-player-startup.py"),
+    Command("capture", "Run the built player with a capture flag and collect its screenshots", "tools/capture.py",
+            notes="tools/dev capture <shot> [--size 720p] [--output DIR]; tools/dev capture --list"),
+    Command("relief", "Hillshade map of the engine-free terrain, compiled with bundled Mono (--compare <rev>)", "tools/world-relief.py"),
+    Command("golden", "Regenerate a parity golden from the frozen web reference with node", "tools/golden.py",
+            notes="tools/dev golden <name>|all|--list"),
+    Command("look compare", "Stitch two capture folders into before|after sheets", "tools/look-compare.py"),
+    Command("lint", "Repo rules: tests on game time, seeded randomness, an engine-free Sim, .meta parity", "tools/lint.py"),
+]
+
+LONG = frozenset({"test", "warm", "build", "verify startup", "capture", "check fast", "relief", "golden"})
+NOTABLE = re.compile(r"error|fail|exception|traceback|refus|timed out|evidence:|passed", re.IGNORECASE)
+TAIL_LINES = 15
+PASS_LINES = 6
+NOTABLE_LINES = 12
+
+
+def command_argv(command, arguments):
+    return [sys.executable, str(ROOT / command.path), *command.args, *arguments]
+
+
+def clock(seconds):
+    minutes, seconds = divmod(int(seconds), 60)
+    return f"{minutes}m{seconds:02d}s" if minutes else f"{seconds}s"
+
+
+def result_line(name, code, seconds, log=None):
+    verdict = "passed" if code == 0 else f"failed (exit {code})"
+    return f"RESULT: {name} {verdict} in {clock(seconds)}" + (f" · full log {log}" if log else "")
+
+
+def _clip(line):
+    return line if len(line) <= 300 else line[:297] + "..."
+
+
+def summarize(lines, failed=True):
+    if not failed:
+        return lines[-PASS_LINES:]
+    head, tail = lines[:-TAIL_LINES], lines[-TAIL_LINES:]
+    notable = list(dict.fromkeys(line for line in head if NOTABLE.search(line)))[-NOTABLE_LINES:]
+    shown = [_clip(line) for line in notable]
+    if notable:
+        shown.append(f"... ({len(head)} earlier lines in the log)")
+    return shown + [_clip(line) for line in tail]
+
+
+def _exit_code(code):
+    return code if code >= 0 else 128 - code
+
+
+def _missing(argv):
+    print(f"Required executable unavailable: {argv[0]}.", file=sys.stderr)
+    return 2
+
+
+def run_brief(argv, name):
+    logs = ROOT / "artifacts/logs"
+    logs.mkdir(parents=True, exist_ok=True)
+    stamp = time.strftime("%Y%m%d-%H%M%S")
+    log = logs / f"{name.replace(' ', '-')}-{stamp}-{os.getpid()}.log"
+    shown = log.relative_to(ROOT).as_posix()
+    print(f"Brief run: full output goes to {shown}; notable lines and the result print at the end.", flush=True)
+    try:
+        with log.open("wb") as output:
+            code = _exit_code(subprocess.run(argv, cwd=ROOT, stdout=output, stderr=subprocess.STDOUT).returncode)
+    except FileNotFoundError:
+        return _missing(argv), shown
+    for line in summarize(log.read_text(errors="replace").splitlines(), failed=code != 0):
+        print(line)
+    return code, shown
+
+
+def run_long(argv, name, brief):
+    started = time.monotonic()
+    code, log = run_brief(argv, name) if brief else (run_child(argv), None)
+    print(result_line(name, code, time.monotonic() - started, log), flush=True)
+    return code
+
+
+def run_child(argv):
+    try:
+        return _exit_code(subprocess.run(argv, cwd=ROOT).returncode)
+    except FileNotFoundError:
+        return _missing(argv)
+
+
+def show_help(words=()):
+    topic = " ".join(words)
+    selected = [c for c in COMMANDS if not topic or c.name == topic or c.name.startswith(topic + " ")]
+    if not selected:
+        print(f"Unknown command: {topic}. Run tools/dev help.", file=sys.stderr)
+        return 2
+    if len(selected) == 1 and selected[0].name == topic:
+        command = selected[0]
+        print(f"tools/dev {command.name}\n{command.summary}")
+        if command.notes:
+            print(command.notes)
+        return run_child(command_argv(command, ["--help"]))
+    print(f"Usage: tools/dev [--brief|--dry-run] {topic + ' ' if topic else ''}<command> [arguments]")
+    for command in selected:
+        print(f"  {command.name:16} {command.summary}")
+    print("\ntools/dev help <command> for flags; help --json emits the catalog; --dry-run prints argv without running;")
+    print("--brief writes the full log to artifacts/logs/ and prints notable lines and one RESULT: line.")
+    return 0
+
+
+def main(argv=None):
+    words = list(sys.argv[1:] if argv is None else argv)
+    if not words or words[0] in ("help", "--help", "-h"):
+        topic = words[1:]
+        if "--json" in topic:
+            print(json.dumps({"schemaVersion": 1, "commands": [asdict(c) for c in COMMANDS]}, indent=2))
+            return 0
+        return show_help(topic)
+    dry_run = brief = False
+    while words and words[0] in ("--dry-run", "--brief", "--full"):
+        flag = words.pop(0)
+        dry_run, brief = dry_run or flag == "--dry-run", (brief or flag == "--brief") and flag != "--full"
+    brief = brief or os.environ.get("SKI_BRIEF") == "1"
+    if not words:
+        return show_help()
+    matches = [c for c in COMMANDS if words[:len(c.name.split())] == c.name.split()]
+    if not matches:
+        return show_help([w for w in words if w not in ("--help", "-h")])
+    command = max(matches, key=lambda c: len(c.name.split()))
+    arguments = words[len(command.name.split()):]
+    if "--brief" in arguments:
+        brief = True
+        arguments = [a for a in arguments if a != "--brief"]
+    if not dry_run and arguments in (["--help"], ["-h"]):
+        return show_help(command.name.split())
+    child = command_argv(command, arguments)
+    if dry_run:
+        print(json.dumps({"command": command.name, "argv": child, "cwd": str(ROOT)}))
+        return 0
+    if command.name in LONG:
+        return run_long(child, command.name, brief)
+    return run_child(child)
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

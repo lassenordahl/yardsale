@@ -1,0 +1,26 @@
+using UnityEngine;
+using UnityEngine.SceneManagement;
+
+namespace Ski.Game
+{
+    /// <summary>Boot.unity stays empty. This reads the command line and builds what it asks for:
+    /// a capture (<c>-ski-capture &lt;shot&gt;</c>), a scripted run, or the game.</summary>
+    public static class BootFlow
+    {
+        public const string Marker = "[Ski] Booted:";
+
+        [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.AfterSceneLoad)]
+        static void Enter()
+        {
+            if (SceneManager.GetActiveScene().name != "Boot") return;
+            if (ShotCapture.Requested)
+            {
+                Debug.Log($"{Marker} capture {ShotCapture.ShotName}.");
+                ShotCapture.Run();
+                return;
+            }
+            Debug.Log($"{Marker} entering the game.");
+            Stage.Build();
+        }
+    }
+}

@@ -1,0 +1,6 @@
+#!/usr/bin/env python3
+"""Ski development entry point. Run tools/dev help."""
+from dev_cli import main
+
+if __name__ == "__main__":
+    raise SystemExit(main())

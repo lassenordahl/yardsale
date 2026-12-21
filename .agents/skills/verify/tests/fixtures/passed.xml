@@ -1,0 +1,5 @@
+<test-run result="Passed" failed="0">
+  <test-suite name="Playground" result="Passed" failed="0">
+    <test-case fullname="Playground.InputSmoke" result="Passed" />
+  </test-suite>
+</test-run>

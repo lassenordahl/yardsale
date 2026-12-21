@@ -1,0 +1,39 @@
+using System;
+using UnityEditor;
+using UnityEditor.Build.Reporting;
+using UnityEngine;
+
+// Copied into a cache clone by tools/build.py. It does not live in unity/, so an open Editor never compiles it.
+public static class SidePlayBuild
+{
+    public static void Build()
+    {
+        var output = Environment.GetEnvironmentVariable("SKI_PLAYER");
+        if (string.IsNullOrEmpty(output))
+        {
+            Debug.LogError("SKI_PLAYER is not set.");
+            EditorApplication.Exit(1);
+            return;
+        }
+
+        PlayerSettings.productName = "Ski";
+        PlayerSettings.SetScriptingBackend(UnityEditor.Build.NamedBuildTarget.Standalone, ScriptingImplementation.Mono2x);
+        PlayerSettings.fullScreenMode = FullScreenMode.Windowed;
+        PlayerSettings.defaultScreenWidth = 1280;
+        PlayerSettings.defaultScreenHeight = 720;
+        PlayerSettings.resizableWindow = true;
+        PlayerSettings.macRetinaSupport = true;
+
+        var report = BuildPipeline.BuildPlayer(new BuildPlayerOptions
+        {
+            scenes = new[] { "Assets/Ski/Scenes/Boot.unity" },
+            locationPathName = output,
+            target = BuildTarget.StandaloneOSX,
+            options = Environment.GetEnvironmentVariable("SKI_PLAYER_DEVELOPMENT") == "1" ? BuildOptions.Development : BuildOptions.None,
+        });
+
+        var summary = report.summary;
+        Debug.Log($"Side play build {summary.result} at {output} ({summary.totalErrors} errors)");
+        EditorApplication.Exit(summary.result == BuildResult.Succeeded ? 0 : 1);
+    }
+}

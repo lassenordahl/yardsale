@@ -1,0 +1,7 @@
+<test-run result="Passed" failed="0" skipped="2">
+  <test-suite name="Playground" result="Passed" failed="0" skipped="2">
+    <test-case fullname="Playground.InputSmoke" result="Passed" />
+    <test-case fullname="Playground.Sweep" runstate="Explicit" result="Skipped" label="Explicit" />
+    <test-case fullname="Playground.Ignored" runstate="Ignored" result="Skipped" label="Ignored" />
+  </test-suite>
+</test-run>

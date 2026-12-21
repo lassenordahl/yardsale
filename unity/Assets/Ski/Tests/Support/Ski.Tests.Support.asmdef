@@ -1,0 +1,9 @@
+{
+  "name": "Ski.Tests.Support",
+  "references": ["Unity.InputSystem", "UnityEngine.TestRunner", "UnityEditor.TestRunner", "Ski.Sim", "Ski.Game"],
+  "includePlatforms": ["Editor"],
+  "overrideReferences": true,
+  "precompiledReferences": ["nunit.framework.dll"],
+  "autoReferenced": false,
+  "defineConstraints": ["UNITY_INCLUDE_TESTS"]
+}
