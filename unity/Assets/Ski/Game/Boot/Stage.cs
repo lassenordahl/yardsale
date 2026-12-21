@@ -1,3 +1,4 @@
+using Ski.Sim.Look;
 using UnityEngine;
 using UnityEngine.Rendering;
 
@@ -19,6 +20,55 @@ namespace Ski.Game
         public static Camera Camera { get; private set; }
         public static Light Sun { get; private set; }
 
+        static readonly int SkiWash = Shader.PropertyToID("_SkiWash"), SkiLamps = Shader.PropertyToID("_SkiLamps");
+
+        /// <summary>
+        /// The hour the mountain is shown at (lights.mjs, view.js). The sun does not move, as on the web: an hour is the
+        /// wash over the finished frame and how far up the lamps are. Starts at sunrise, or at the hour last chosen,
+        /// or at <c>-ski-time &lt;hour&gt;</c>.
+        /// </summary>
+        public static TimeOfDay Time { get; private set; } = new();
+
+        /// <summary>The Time slider: show the mountain at an hour (0 to 24); kept across launches.</summary>
+        public static void SetHour(double hour)
+        {
+            Time.Choose(hour);
+            ApplyTime();
+            SkiPrefs.SaveTime(Time.Hour);
+        }
+
+        /// <summary>N: night, and back to the daytime hour last chosen.</summary>
+        public static void ToggleNight()
+        {
+            Time.ToggleNight();
+            ApplyTime();
+            SkiPrefs.SaveTime(Time.Hour);
+        }
+
+        /// <summary>Hand the hour to the shaders: the wash (decoded to linear, see Wash.shader) and the lamps.</summary>
+        static void ApplyTime()
+        {
+            Shader.SetGlobalVector(SkiWash, new Vector4(Mathf.GammaToLinearSpace((float)Time.R), Mathf.GammaToLinearSpace((float)Time.G), Mathf.GammaToLinearSpace((float)Time.B), 1));
+            Shader.SetGlobalFloat(SkiLamps, (float)Time.Lamps);
+        }
+
+        /// <summary>Draws the wash over the whole frame whenever there is one.</summary>
+        sealed class WashPass : MonoBehaviour
+        {
+            RenderParams rp;
+
+            void Awake() => rp = new RenderParams(new Material(Resources.Load<Shader>("Shaders/Wash")) { name = "Wash" })
+            {
+                worldBounds = new Bounds(Vector3.zero, Vector3.one * 1000000), camera = GetComponent<Camera>(),
+                shadowCastingMode = ShadowCastingMode.Off, receiveShadows = false,
+            };
+
+            void Update()
+            {
+                if (Time.NightShows) Graphics.RenderPrimitives(rp, MeshTopology.Triangles, 3);
+            }
+        }
+
         public static void Build()
         {
             if (Camera != null) return;
@@ -29,6 +79,10 @@ namespace Ski.Game
             camera.farClipPlane = 8000;
             camera.transform.SetPositionAndRotation(new Vector3(0, 40, -80), Quaternion.Euler(20, 0, 0));
             Camera = camera;
+            var hour = LaunchArgs.Float("-ski-time", LaunchArgs.Float("-ski-hour", ShotCapture.Requested ? (float)TimeOfDay.Sunrise : (float)SkiPrefs.LoadTime(TimeOfDay.Sunrise)));
+            Time = new TimeOfDay(hour >= 0 && hour <= 24 ? hour : TimeOfDay.Sunrise);
+            ApplyTime();
+            camera.gameObject.AddComponent<WashPass>();
             var sun = new GameObject("Sun").AddComponent<Light>();
             sun.type = LightType.Directional;
             sun.shadows = LightShadows.Soft;
