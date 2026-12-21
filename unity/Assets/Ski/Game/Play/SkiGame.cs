@@ -82,6 +82,7 @@ namespace Ski.Game
             hud.Game = this;
             Session.OnNote += hud.Note;
             Session.Drop("Summit");
+            EffectsView.Attach(this, rig.transform); // M8-lights hook: spray, the skier's shadow, chevrons, N for night
             Ready = true;
         }
 

@@ -58,6 +58,7 @@ namespace Ski.Sim.Play
 
         /// <summary>The snow the skier has moved (snowfield.mjs): the rider reads it, the ground shader draws it.</summary>
         public readonly Ski.Sim.Snow.Snowfield Snowfield = new(Units.Metre);
+        public Ski.Sim.Look.SkierSpray Spray; // M8-lights hook: snow in the air (skier.mjs emitSpray); set and stepped by Game's SprayView, null headless
 
         /// <summary>The race gates (gates.mjs), or null on a mountain without courses.</summary>
         public readonly Gates Gates;

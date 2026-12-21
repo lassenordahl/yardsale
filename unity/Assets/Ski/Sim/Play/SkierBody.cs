@@ -194,6 +194,7 @@ namespace Ski.Sim.Play
                 }
             }
             prevMidX = midX; prevMidZ = midZ; havePrevMid = true;
+            session.Spray?.Ride(dt, s, slip, o, new(prevL.TailX, prevL.TailZ, prevL.TipX, prevL.TipZ), new(prevR.TailX, prevR.TailZ, prevR.TipX, prevR.TipZ), session.WorldPosition()); // M8-lights hook: stampRide's snow in the air
         }
     }
 }

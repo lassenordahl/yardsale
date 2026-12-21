@@ -304,4 +304,58 @@ Departures and loose ends:
 - A cold first EditMode run in a fresh worktree failed `ShaderTests.Compiles("Solid")` once with "did not find shader
   kernel" while the Library imported; the rerun passed.
 
+## Milestone 8 — lights, spray and the skier's shadow (2026-12-20, branch `claude/m8-lights-spray-5322a3`)
+
+**Latest.** The time of day, the night, snow in the air, the skier's own shadow and the uphill chevrons.
+
+- `Ski.Sim.Look`: `TimeOfDay` (view.js: the hour is chosen, not read off the clock, and starts at sunrise, 06:45; N
+  flips to 22:00 and back to the daytime hour last chosen; the slider's label), over `Lights.LightAt`/`HourName`;
+  `Spray` (spray.mjs: the float32 pool, emit, step, clear), `SprayLook` (skier.mjs's kinds: EDGE, PLUME, CLOUD,
+  BURST, CHIPS and GRAIN, SHARD, SPRITZ, DUST, VEIL, WAKE, BILLOW, CREST, CLUMP, HANG), `SkierSpray` (skier.mjs
+  emitSpray, the shade pool under a cloud, and stampRide's "snow in the air": carve, skid, ice, powder, rock),
+  `SprayRandom` (a seeded LCG in Math.random's place), `SkierShadow` (where the shadow lands down the sun, the patch,
+  how soft), `Chevrons` (the rider uniform), `NightLights` (the pools draped under every lamp, the glows).
+- Parity: `tools/dev golden spray` runs spray.mjs and skier.mjs's own snow-in-the-air block (cut out of skier.mjs
+  at run time) with the same seeded random numbers. Every puff of five kinds and six ride scenarios matches **bit for
+  bit** (positions, sizes, life, seed, opacity, tint; the same random draws on the same frames); lightAt and hourName
+  every 1/8 hour exactly. `LookTests`: also no garbage from the ride, emit and step, a summit run throwing snow
+  through the hook, the day and N, the shadow landing on the snow, the chevrons, the pools.
+- Drawn (`Game/Look`): the wash (one full-screen multiply after the world and its spray, before the lamps), the
+  pools (one mesh, 152 lamps on seed 178), glows at lamp heads, haze and cabin windows (instanced from buffers, sized
+  as three's points), spray and its shade (one instanced draw each from three float buffers uploaded only when they
+  changed), the skier's silhouette drawn from the sun into 256² (4x MSAA) and laid on a 16-cell patch of snow, and
+  the chevrons in the ground shader (`Chevrons.hlsl`, two marked lines in `Ground.shader`).
+- `Stage.Time`, `Stage.SetHour(h)` (the Time slider, for the HUD) and `Stage.ToggleNight()` (N); the hour is kept in
+  `ski-time.json`. `-ski-time <hour>` on any shot (captures default to sunrise, as the web does; `-ski-time 12` is the
+  plain day).
+- Hooks the main session owns: `SkiSession.Spray` (one line), the ride emission at the end of `SkierBody.Stamp` (one
+  line), `EffectsView.Attach` in `SkiGame.Start` (one line). The rest of skier.mjs's emitters (landing BURST and CLOUD,
+  crash BURST and CHIPS, gate hits, pond skims, ragdoll dents) call `session.Spray.Emit(x, y, z, vx, vy, vz, count,
+  spread, grey, SprayLook.Burst)`: emitSpray's signature, mountain units.
+- `Solid.shader`'s ShadowCaster pass named `vert`/`frag` without defining them, so `ShaderTests.Compiles("Solid")`
+  failed on main too: it now uses URP's ShadowPassVertex/Fragment, as Ground does.
+
+Day (12:00), dusk (18:30), night (22:00), and the Course from above at night:
+
+![day](captures/m8-day.png)
+![dusk](captures/m8-dusk.png)
+![night](captures/m8-night.png)
+![night over the Course](captures/m8-night-course.png)
+
+Perf (`capture perf --size 2560x1440 --args="-ski-time 22"`, [trace](captures/m8-lights-perf-trace.json)): frame p50
+3.3 ms, p99 8.9 ms; main thread p50 2.0 ms; GPU p50 5.7 ms (12:00: 6.0 ms, so the night costs nothing measurable).
+With `-ski-perf-phases`, the last phase (everything of this slice still running, `SkiGame` off) grows the heap by
+0 B/frame; the ride hook is allocation-free in `LookTests`.
+
+Departures, on purpose:
+
+- The sun does not move with the hour, as on the web (its shadows are baked there): an hour is the wash and the
+  lamps. There is no fog on the web, so none here.
+- The web adds the pools and glows to an sRGB frame and multiplies it by the wash. Here the wash's tint is decoded
+  (a multiply carries through the curve), and the pool colour is added undecoded: decoded, pools on washed snow came
+  out a dull yellow where the web's are near white.
+- The lamps that follow the skier over the streamed outer mountain (view.js roamLights) are not ported yet: the
+  core's 152 lamps are.
+- No Time slider yet (the HUD's): `Stage.SetHour` is ready for it.
+
 **Needs you.** Nothing.

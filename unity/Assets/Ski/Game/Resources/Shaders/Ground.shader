@@ -26,6 +26,7 @@ Shader "Ski/Ground"
             #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Core.hlsl"
             #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Lighting.hlsl"
             #include "Packages/com.unity.render-pipelines.core/ShaderLibrary/Color.hlsl"
+            #include "Chevrons.hlsl" // M8-lights: the uphill chevrons
 
             #define METRE 0.075
             TEXTURE2D(_TrackMap); SAMPLER(sampler_TrackMap);
@@ -100,6 +101,7 @@ Shader "Ski/Ground"
                     // The web writes these straight to an sRGB target: decode them to the linear colour here.
                     color = lerp(color, SRGBToLinear(saturate(snowT)), touched);
                 }
+                color = lerp(color, SKI_CHEVRON_COLOR, SkiChevrons(p, N, bare)); // M8-lights: the uphill chevrons
                 // A trench lowers the surface, so what sits in it is seen in it. A pile is only shaded.
                 float4 cs = TransformWorldToHClip(i.positionWS + float3(0, min(th, 0) * (th < -.003), 0));
                 depth = cs.z / cs.w;

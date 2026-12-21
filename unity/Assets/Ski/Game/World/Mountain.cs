@@ -39,6 +39,7 @@ namespace Ski.Game
                 if (Core.Tips != null) Groves.Set("tips", Core.Tips);
                 if (Core.Litter != null) DebrisField.Create(transform, Core.Litter);
                 Forest = Forest.Create(transform, Groves);
+                NightView.Create(transform, Core.World); // M8-lights: the lamps at night
             }
             var camera = Stage.Camera;
             if (camera == null && Focus == null) return;

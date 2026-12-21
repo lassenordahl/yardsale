@@ -52,6 +52,16 @@ namespace Ski.Game
             ["tilt"] = cam.Tilt, ["orbit"] = cam.Orbit, ["lens"] = cam.Lens, ["high"] = cam.High, ["distance"] = cam.Distance,
         });
 
+        /// <summary>view.js 'ski-time': the hour last chosen, or the fallback.</summary>
+        public static double LoadTime(double fallback)
+        {
+            var kept = Read("ski-time");
+            var h = kept == null ? fallback : Json.Num(kept, "hour", fallback);
+            return h >= 0 && h <= 24 ? h : fallback;
+        }
+
+        public static void SaveTime(double hour) => Write("ski-time", new Dictionary<string, object> { ["hour"] = hour });
+
         public static V3? LoadBeacon(double seed)
         {
             var b = Read($"ski-beacon-{seed}");
