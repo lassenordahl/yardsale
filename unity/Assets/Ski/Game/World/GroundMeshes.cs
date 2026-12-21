@@ -9,16 +9,18 @@ using UnityEngine.Rendering;
 namespace Ski.Game
 {
     /// <summary>
-    /// One ground vertex as the GPU gets it: 36 bytes. Position, a 16-bit normal, then halves: snow depth, glacier,
-    /// shelter, and the groom attribute (world.mjs: across, along, compaction, run id).
+    /// One ground vertex as the GPU gets it: 44 bytes. Position, a 16-bit normal, then halves: snow depth, glacier,
+    /// shelter and own cover (1: the ground shader reads this vertex's cover, not the core's cover map: world.mjs
+    /// coverOn = 0, the outcrops), and the groom attribute as floats (world.mjs: across, along, compaction, run id; the
+    /// race dye and the corduroy resolve millimetres along runs tens of units long, past what a half holds).
     /// </summary>
     [StructLayout(LayoutKind.Sequential)]
     public struct GroundVertex
     {
         public float3 Position;
         public short Nx, Ny, Nz, Nw;
-        public half Snow, Glacier, Shelter, Spare;
-        public half GroomX, GroomY, GroomZ, GroomW;
+        public half Snow, Glacier, Shelter, OwnCover;
+        public float4 Groom;
     }
 
     /// <summary>
@@ -35,8 +37,11 @@ namespace Ski.Game
             new(VertexAttribute.Position, VertexAttributeFormat.Float32, 3),
             new(VertexAttribute.Normal, VertexAttributeFormat.SNorm16, 4),
             new(VertexAttribute.TexCoord0, VertexAttributeFormat.Float16, 4),
-            new(VertexAttribute.TexCoord1, VertexAttributeFormat.Float16, 4),
+            new(VertexAttribute.TexCoord1, VertexAttributeFormat.Float32, 4),
         };
+
+        /// <summary>The name CoreTerrain gives the lift-station outcrops' part.</summary>
+        public const string Outcrops = "Outcrops";
 
         const MeshUpdateFlags Quiet = MeshUpdateFlags.DontRecalculateBounds | MeshUpdateFlags.DontValidateIndices |
                                       MeshUpdateFlags.DontNotifyMeshUsers | MeshUpdateFlags.DontResetBoneBounds;
@@ -71,6 +76,8 @@ namespace Ski.Game
             float[] groom = null, float[] glacier = null, float[] shelter = null)
         {
             var part = new Part { Name = name, VertexCount = count, IndexCount = triangleCount, Vertices = ArrayPool<GroundVertex>.Shared.Rent(count) };
+            // world.mjs: the outcrops (benches.mjs) are drawn with coverOn = 0.
+            var ownCover = name == Outcrops;
             var v = part.Vertices;
             float3 min = float.MaxValue, max = float.MinValue;
             for (var i = 0; i < count; i++)
@@ -84,12 +91,9 @@ namespace Ski.Game
                     Snow = (half)snow[s],
                     Glacier = (half)(glacier != null ? glacier[s] : 0),
                     Shelter = (half)(shelter != null ? shelter[s] : 0),
+                    OwnCover = (half)(ownCover ? 1 : 0),
                 };
-                if (groom != null)
-                {
-                    v[i].GroomX = (half)groom[4 * s]; v[i].GroomY = (half)groom[4 * s + 1];
-                    v[i].GroomZ = (half)groom[4 * s + 2]; v[i].GroomW = (half)groom[4 * s + 3];
-                }
+                if (groom != null) v[i].Groom = new float4(groom[4 * s], groom[4 * s + 1], groom[4 * s + 2], groom[4 * s + 3]);
                 min = math.min(min, position);
                 max = math.max(max, position);
             }
