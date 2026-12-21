@@ -1,0 +1,16 @@
+{
+    "name": "Ski.Terrain.Burst",
+    "rootNamespace": "Ski.BurstTerrain",
+    "references": [
+        "Ski.Sim"
+    ],
+    "includePlatforms": [],
+    "excludePlatforms": [],
+    "allowUnsafeCode": true,
+    "overrideReferences": false,
+    "precompiledReferences": [],
+    "autoReferenced": true,
+    "defineConstraints": [],
+    "versionDefines": [],
+    "noEngineReferences": true
+}

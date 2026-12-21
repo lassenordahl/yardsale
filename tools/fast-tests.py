@@ -128,7 +128,7 @@ def build(dotnet, csc, framework, library, files, out, extra=()):
         % (".".join(framework.name.split(".")[:2]), framework.name))
     while True:
         # A response file keeps the hundreds of source paths off the command line (Windows caps it at 32K chars).
-        arguments = ["-nologo", "-optimize+", "-langversion:9", "-nostdlib", "-noconfig",
+        arguments = ["-nologo", "-optimize+", "-unsafe", "-langversion:9", "-nostdlib", "-noconfig",
                      "-nowarn:CS0162,CS0168,CS0219,CS0414,CS0649,CS1701,CS1702", *references,
                      f"-reference:{library}", f"-out:{out}", str(RUNNER), *map(str, files)]
         response = out.parent / "csc.rsp"

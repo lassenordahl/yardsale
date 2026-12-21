@@ -3,6 +3,7 @@
     "rootNamespace": "Ski.Game",
     "references": [
         "Ski.Sim",
+        "Ski.Terrain.Burst",
         "Unity.InputSystem",
         "Unity.RenderPipelines.Core.Runtime",
         "Unity.RenderPipelines.Universal.Runtime",
