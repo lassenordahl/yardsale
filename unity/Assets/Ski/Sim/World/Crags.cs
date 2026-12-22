@@ -172,35 +172,54 @@ namespace Ski.Sim.World
             {
                 case CragKind.Tower:
                 {
-                    // A spire of 5 to 11 m (Thimble Peak, Glove Rock): a blocky column with a narrower block stood on
-                    // its shoulder, and a shoulder or two at its foot. Square-shouldered, never a cone.
-                    var r = .17 + .12 * rand();
-                    var h = .3 + .3 * rand();
-                    crag.Pieces.Add(Piece(x, z, cx, cz, r, r * (.75 + .25 * rand()), h, .3 + .2 * rand(), .03 * rand(), 9, false, .05));
-                    double ta = 2 * Math.PI * rand(), off = r * .25;
-                    var upper = Piece(x + off * Math.Sin(ta), z + off * Math.Cos(ta), Math.Cos(ta), -Math.Sin(ta), r * (.5 + .15 * rand()), r * (.42 + .12 * rand()),
-                        h + .1 + .2 * rand(), .35, .02, 8, rand() < .35, .05);
-                    crag.Pieces.Add(upper);
-                    var shoulders = (int)Math.Floor(rand() * 3);
-                    for (var k = 0; k < shoulders; k++)
+                    // A cluster of spires, 5 to 11 m (The Wall's towers, Thimble Peak, Glove Rock): a broad main block,
+                    // two to four narrower pinnacles leaning off its shoulders at their own heights (one the summit), and a low buttress
+                    // or two at the foot. Read together they make a lobed, broken skyline rather than one column.
+                    // Broad at the foot (8 to 12 m across), so it is a mass coming out of the hill, not a post.
+                    var r = .3 + .12 * rand();
+                    var h = .38 + .3 * rand();
+                    crag.Pieces.Add(Piece(x, z, cx, cz, r, r * (.72 + .22 * rand()), h * (.62 + .2 * rand()), .35 + .25 * rand(), .03 * rand(), 9, false, .05));
+                    var spires = 2 + (int)Math.Floor(rand() * 3);
+                    var a0 = 2 * Math.PI * rand();
+                    for (var k = 0; k < spires; k++)
                     {
-                        var a = 2 * Math.PI * rand();
-                        double d = r * (.8 + .4 * rand()), sr = r * (.45 + .25 * rand());
-                        crag.Pieces.Add(Piece(x + d * Math.Sin(a), z + d * Math.Cos(a), Math.Cos(a), -Math.Sin(a), sr, sr * .8, .12 + .14 * rand(), .4, 0, 7, false, .04));
+                        var a = a0 + 2 * Math.PI * (k + .3 * rand()) / spires;
+                        double d = r * (.62 + .38 * rand()), sr = r * (.32 + .22 * rand());
+                        crag.Pieces.Add(Piece(x + d * Math.Sin(a), z + d * Math.Cos(a), Math.Cos(a), -Math.Sin(a), sr, sr * (.7 + .25 * rand()),
+                            h * (k == 0 ? 1 + .2 * rand() : .5 + .5 * rand()), .3 + .25 * rand(), .02 + .03 * rand(), 7, rand() < .4, .05));
+                    }
+                    var buttresses = 1 + (int)Math.Floor(rand() * 2);
+                    for (var k = 0; k < buttresses; k++)
+                    {
+                        // Downhill of the tower, where the slope falls away from its foot.
+                        var a = Math.Atan2(dx, dz) + (rand() - .5) * 1.6;
+                        double d = r * (.9 + .4 * rand()), sr = r * (.45 + .25 * rand());
+                        crag.Pieces.Add(Piece(x + d * Math.Sin(a), z + d * Math.Cos(a), Math.Cos(a), -Math.Sin(a), sr, sr * .75, .1 + .12 * rand(), .45, 0, 7, false, .04));
                     }
                     break;
                 }
                 case CragKind.Band:
                 {
-                    // A cliff band along the contour (The Wall, the Palisades): blocks side by side, their faces downhill.
-                    var count = 3 + (int)Math.Floor(rand() * 3);
-                    var spacing = .26 + .06 * rand();
+                    // A cliff band along the contour (The Wall, the Palisades): blocks side by side and overlapping, their
+                    // faces downhill, at uneven heights with a taller buttress or two, and low aprons of rock below.
+                    var count = 4 + (int)Math.Floor(rand() * 3);
+                    var spacing = .2 + .06 * rand();
+                    var tall = (int)Math.Floor(rand() * count);
                     for (var k = 0; k < count; k++)
                     {
                         var t = (k - (count - 1) / 2.0) * spacing + (rand() - .5) * .06;
-                        var back = (rand() - .5) * .1;
-                        crag.Pieces.Add(Piece(x + t * cx + back * dx, z + t * cz + back * dz, cx, cz, .19 + .09 * rand(), .13 + .07 * rand(),
-                            .14 + .2 * rand(), .2 + .25 * rand(), .03 * rand(), 8, false, .05));
+                        var back = (rand() - .5) * .12;
+                        var height = k == tall ? .32 + .14 * rand() : .14 + .2 * rand();
+                        crag.Pieces.Add(Piece(x + t * cx + back * dx, z + t * cz + back * dz, cx, cz, .16 + .09 * rand(), .12 + .07 * rand(),
+                            height, .2 + .25 * rand(), .03 * rand(), 8, false, .05));
+                    }
+                    var aprons = 1 + (int)Math.Floor(rand() * 2);
+                    for (var k = 0; k < aprons; k++)
+                    {
+                        var t = (rand() - .5) * spacing * (count - 1);
+                        var down = .2 + .08 * rand();
+                        crag.Pieces.Add(Piece(x + t * cx + down * dx, z + t * cz + down * dz, cx, cz, .11 + .06 * rand(), .07 + .04 * rand(),
+                            .06 + .07 * rand(), .45, 0, 7, false, .04));
                     }
                     break;
                 }
@@ -277,8 +296,6 @@ namespace Ski.Sim.World
             public double Top;
         }
 
-        // Level heights (share of the way from the sunk foot to the top) and how wide each ring is.
-        static readonly double[] Levels = { 0, .08, .24, .4, .56, .72, .87, 1 };
 
         /// <summary>Builds every piece of the crags into <paramref name="mesh"/> and lists their columns for the solids.</summary>
         public static void Build(List<Crag> crags, Func<double, double, double> surface, Mesh mesh, List<Column> columns = null)
@@ -288,18 +305,64 @@ namespace Ski.Sim.World
                     BuildPiece(crag, piece, surface, mesh, columns);
         }
 
+        /// <summary>
+        /// A piece's rings, foot to top: the share of the way up and how wide. Beds of rock between them, each a little
+        /// bulged or undercut, and here and there a ledge (a ring stepped in at nearly the same height), so snow has
+        /// somewhere to lie in uneven amounts and the outline steps. Boulders are rounded instead.
+        /// </summary>
+        static (List<double> t, List<double> w) Rings(CragPiece p, bool rounded, Func<double> rand)
+        {
+            var t = new List<double> { 0 };
+            var w = new List<double> { 1.12 };
+            if (rounded)
+            {
+                foreach (var s in new[] { .18, .42, .66, .86, 1.0 })
+                {
+                    t.Add(s);
+                    w.Add((.5 + .58 * Math.Cos(s * 1.25)) * (1 + .08 * (rand() - .5)));
+                }
+                return (t, w);
+            }
+            var beds = 3 + (int)Math.Floor(rand() * 3);
+            var at = 0.0;
+            var width = 1.0;
+            for (var b = 0; b < beds; b++)
+            {
+                // Uneven beds: a thick one, then thin ones.
+                var step = (1 - at) / (beds - b) * (.65 + .7 * rand());
+                if (b == beds - 1) step = 1 - at;
+                at = Math.Min(1, at + step);
+                var narrow = 1 - .62 * p.Taper * Math.Pow(at, 1.3);
+                width = narrow * (.9 + .2 * rand());
+                if (b < beds - 1 && rand() < .5)
+                {
+                    // A ledge: the bed's top, then the next bed set back from it, a hair higher.
+                    t.Add(at);
+                    w.Add(width);
+                    at = Math.Min(1, at + .015 + .02 * rand());
+                    width *= .74 + .12 * rand();
+                }
+                t.Add(at);
+                w.Add(width);
+            }
+            return (t, w);
+        }
+
         static void BuildPiece(Crag crag, CragPiece p, Func<double, double, double> surface, Mesh mesh, List<Column> columns)
         {
             var s = (uint)(p.Seed * 4294967295.0);
             double Rand() => (s = 1664525u * s + 1013904223u) / 4294967296.0;
-            int k = p.Sides, L = Levels.Length;
+            var rounded = crag.Kind == CragKind.Boulders;
+            var (levels, widths) = Rings(p, rounded, Rand);
+            int k = p.Sides, L = levels.Count;
             var ring = new (double x, double y, double z)[L, k];
             var angle = new double[k];
             var reach = new double[k];
             for (var i = 0; i < k; i++)
             {
-                angle[i] = 2 * Math.PI * (i + .35 * (Rand() - .5)) / k;
-                reach[i] = .76 + .42 * Rand();
+                angle[i] = 2 * Math.PI * (i + .4 * (Rand() - .5)) / k;
+                // Jointed: some corners stand well out and some cut back, the same all the way up (vertical arêtes).
+                reach[i] = rounded ? .85 + .25 * Rand() : .7 + .5 * Rand();
             }
             // The foot follows the snow; the top stands over the highest of it, so the downhill face is the tall one.
             double high = surface(p.X, p.Z);
@@ -312,37 +375,41 @@ namespace Ski.Sim.World
                 foot[i] = surface(x, z);
                 high = Math.Max(high, foot[i]);
             }
+            // A broken top: each corner its own height, so the top tilts and steps.
             var tops = new double[k];
-            for (var i = 0; i < k; i++) tops[i] = high + p.Height * (p.Peaked ? .7 + .25 * Rand() : .72 + .42 * Rand());
-            // Narrowing to the top, in lumps: each bed of rock bulges or is undercut a little (the knobbly towers at the
-            // top of The Wall), so the outline steps rather than running smooth.
-            var widths = new double[L];
-            for (var j = 0; j < L; j++)
-                widths[j] = j == 0 ? 1.12 : (1 - .62 * p.Taper * Math.Pow(Levels[j], 1.3)) * (1 + .13 * Math.Sin(j * 2.3 + p.Seed * 40) + .06 * (Rand() - .5));
+            for (var i = 0; i < k; i++) tops[i] = high + p.Height * (p.Peaked ? .7 + .25 * Rand() : rounded ? .9 + .15 * Rand() : .74 + .36 * Rand());
+            // Each bed's tilt: its rings rise a little to one side.
+            var tilts = new double[L];
+            var tiltA = new double[L];
+            for (var j = 0; j < L; j++) { tilts[j] = j == 0 || j == L - 1 ? 0 : .05 * Rand(); tiltA[j] = 2 * Math.PI * Rand(); }
             for (var j = 0; j < L; j++)
             {
-                var t = Levels[j];
+                var t = levels[j];
                 double lx = p.Lean * t * t * crag.Dx, lz = p.Lean * t * t * crag.Dz;
                 for (var i = 0; i < k; i++)
                 {
-                    // Each ring a little wider or narrower here and there, and turned a little: broken facets, not ribbons.
-                    var w = widths[j] * reach[i] * (j == 0 ? 1 : .86 + .26 * Rand());
-                    var turn = j == 0 ? 0 : .12 * (Rand() - .5);
+                    var w = widths[j] * reach[i] * (j == 0 ? 1 : .9 + .18 * Rand());
+                    var turn = j == 0 ? 0 : .1 * (Rand() - .5);
                     double ca = Math.Cos(angle[i] + turn), sa = Math.Sin(angle[i] + turn);
                     double u = p.A * w * ca, v = p.B * w * sa;
                     double x = p.X + u * p.Ux + v * p.Uz + lx, z = p.Z + u * p.Uz - v * p.Ux + lz;
                     var bottom = Math.Min(foot[i], surface(x, z)) - p.Sink;
-                    var y = j == 0 ? bottom : bottom + (tops[i] - bottom) * (t + (j < L - 1 ? .05 * (Rand() - .5) : 0));
+                    var tilt = tilts[j] * Math.Cos(angle[i] - tiltA[j]);
+                    var y = j == 0 ? bottom : bottom + (tops[i] - bottom) * Math.Min(1, t + tilt);
                     ring[j, i] = (x, y, z);
                 }
+                // Keep every ring above the one below it, corner by corner, so no facet folds back.
+                if (j > 0)
+                    for (var i = 0; i < k; i++)
+                        if (ring[j, i].y < ring[j - 1, i].y + 1e-4) ring[j, i].y = ring[j - 1, i].y + 1e-4;
             }
             double capY = 0;
-            for (var i = 0; i < k; i++) capY += tops[i];
-            capY = capY / k + p.Height * (p.Peaked ? .18 : .03 * Rand());
+            for (var i = 0; i < k; i++) capY += ring[L - 1, i].y / k;
+            capY += p.Height * (p.Peaked ? .18 : rounded ? .06 : .02 * Rand());
             var axis = (p.X + p.Lean * crag.Dx, capY, p.Z + p.Lean * crag.Dz);
             var type = (float)(int)crag.Type;
             var pieceSeed = (float)p.Seed;
-            void Tri((double x, double y, double z) a, (double x, double y, double z) b, (double x, double y, double z) c, double ax, double ay, double az)
+            void Tri((double x, double y, double z) a, (double x, double y, double z) b, (double x, double y, double z) c, double ax, double ay, double az, float facet)
             {
                 double ux = b.x - a.x, uy = b.y - a.y, uz = b.z - a.z, vx = c.x - a.x, vy = c.y - a.y, vz = c.z - a.z;
                 double nx = uy * vz - uz * vy, ny = uz * vx - ux * vz, nz = ux * vy - uy * vx;
@@ -352,7 +419,6 @@ namespace Ski.Sim.World
                 // Outward: away from the piece's axis at the facet's height.
                 double mx = (a.x + b.x + c.x) / 3 - ax, my = (a.y + b.y + c.y) / 3 - ay, mz = (a.z + b.z + c.z) / 3 - az;
                 if (nx * mx + ny * my + nz * mz < 0) { (b, c) = (c, b); nx = -nx; ny = -ny; nz = -nz; }
-                var facet = (float)Rand();
                 foreach (var q in new[] { a, b, c })
                 {
                     mesh.Pos.Add((float)q.x); mesh.Pos.Add((float)q.y); mesh.Pos.Add((float)q.z);
@@ -365,25 +431,27 @@ namespace Ski.Sim.World
                 var my = 0.0;
                 for (var i = 0; i < k; i++) my += ring[j, i].y + ring[j + 1, i].y;
                 my /= 2 * k;
-                double ax = p.X + p.Lean * crag.Dx * Levels[j], az = p.Z + p.Lean * crag.Dz * Levels[j];
+                double ax = p.X + p.Lean * crag.Dx * levels[j], az = p.Z + p.Lean * crag.Dz * levels[j];
                 for (var i = 0; i < k; i++)
                 {
                     var i2 = (i + 1) % k;
+                    // One painted plane a side of a bed: both its triangles take the same tone.
+                    var facet = (float)Rand();
                     // Split each side along one diagonal or the other, so the facets do not read as a regular prism.
                     if (((i + j) & 1) == 0)
                     {
-                        Tri(ring[j, i], ring[j, i2], ring[j + 1, i2], ax, my, az);
-                        Tri(ring[j, i], ring[j + 1, i2], ring[j + 1, i], ax, my, az);
+                        Tri(ring[j, i], ring[j, i2], ring[j + 1, i2], ax, my, az, facet);
+                        Tri(ring[j, i], ring[j + 1, i2], ring[j + 1, i], ax, my, az, facet);
                     }
                     else
                     {
-                        Tri(ring[j, i], ring[j, i2], ring[j + 1, i], ax, my, az);
-                        Tri(ring[j, i2], ring[j + 1, i2], ring[j + 1, i], ax, my, az);
+                        Tri(ring[j, i], ring[j, i2], ring[j + 1, i], ax, my, az, facet);
+                        Tri(ring[j, i2], ring[j + 1, i2], ring[j + 1, i], ax, my, az, facet);
                     }
                 }
             }
             for (var i = 0; i < k; i++)
-                Tri(ring[L - 1, i], ring[L - 1, (i + 1) % k], axis, axis.Item1, axis.Item2 - p.Height, axis.Item3);
+                Tri(ring[L - 1, i], ring[L - 1, (i + 1) % k], axis, axis.Item1, axis.Item2 - p.Height, axis.Item3, (float)Rand());
             if (columns != null)
             {
                 var foot1 = new (double x, double z)[k];

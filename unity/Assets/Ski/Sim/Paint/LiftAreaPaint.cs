@@ -7,12 +7,13 @@ namespace Ski.Sim.Paint
     /// <summary>
     /// The lift areas drawn in the painted look (<see cref="LiftAreas"/>): packed-snow strokes, the rope maze, the load
     /// line, the operator's shack, the unload ramp, galvanised railings with dark caps and a yellow sign, and slatted snow fences.
-    /// Solid (the shack, the railings, the snow fences), soft (the maze ropes) and flat (the pad, the line, the ramp's
-    /// snow), as three painters.
+    /// Solid (the shack, the railings), soft (the maze ropes), the snow fences (skied through: lath gives, and a solid
+    /// one out in the powder caught skiers coming down past a station) and flat (the pad, the line, the ramp's snow),
+    /// as four painters.
     /// </summary>
     public sealed class LiftAreaPaint
     {
-        public readonly Painter Solid = new(611), Soft = new(612), Flat = new(613);
+        public readonly Painter Solid = new(611), Soft = new(612), Flat = new(613), Fence = new(614);
 
         // Galvanised steel, lit and shaded; dark caps (Kirkwood's terminals are dark green steel); weathered snow-fence lath.
         static readonly uint[] Steel = { 0xa9b3bd, 0x98a3ae, 0xb8c0c8 };
@@ -44,35 +45,64 @@ namespace Ski.Sim.Paint
 
         static double[] P(double x, double y, double z) => new[] { x, y, z };
 
-        /// <summary>Corduroy laid by a snowcat over the pad: long flat strokes along the line, lit and shaded in turn.</summary>
+        /// <summary>
+        /// Across a stroke from (ax, az) to (bx, bz), level. A brush's width runs perpendicular to its across direction
+        /// in the stroke's plane, so a stroke laid flat takes the level perpendicular, never straight up (with up, the
+        /// pad's corduroy stood on edge as white slabs).
+        /// </summary>
+        static double[] Level(double ax, double az, double bx, double bz)
+        {
+            var l = JsMath.Hypot(bx - ax, bz - az);
+            return l < 1e-12 ? P(1, 0, 0) : P(-(bz - az) / l, 0, (bx - ax) / l);
+        }
+
+        /// <summary>
+        /// A band laid on the snow from (x0, z0) to (x1, z1), half wide, lift over it: quads whose every corner is on the
+        /// ground, so it follows the graded pad and its banks and never stands up out of them.
+        /// </summary>
+        void Band(Func<double, double, double> surface, double x0, double z0, double x1, double z1, double half, double lift, int steps, uint[] colors)
+        {
+            var across = Level(x0, z0, x1, z1);
+            double nx = across[0] * half, nz = across[2] * half;
+            double[] At(double x, double z) => P(x, surface(x, z) + lift, z);
+            var color = Flat.Pick(colors); // one tone a band, so lanes read as lanes, not a checkerboard
+            for (var k = 0; k < steps; k++)
+            {
+                double u0 = (double)k / steps, u1 = (k + 1.0) / steps;
+                double px = x0 + (x1 - x0) * u0, pz = z0 + (z1 - z0) * u0, qx = x0 + (x1 - x0) * u1, qz = z0 + (z1 - z0) * u1;
+                Flat.Quad(At(px - nx, pz - nz), At(px + nx, pz + nz), At(qx + nx, qz + nz), At(qx - nx, qz - nz), color);
+            }
+        }
+
+        /// <summary>Corduroy laid by a snowcat over the pad: lanes along the line, lit and shaded in turn, wall to wall.</summary>
         void Pad(LiftAreas.Area area, List<(double x, double z)> outline, Func<double, double, double> surface)
         {
             var (ax, az) = outline[0];
             var (bx, bz) = outline[1];
             var (dx, dz) = outline[3];
             double cxl = dx - ax, czl = dz - az;
-            const int lanes = 7;
+            const int lanes = 9;
+            var half = .5 * JsMath.Hypot(cxl, czl) / lanes;
             for (var i = 0; i < lanes; i++)
             {
                 var t = (i + .5) / lanes;
                 double x0 = ax + cxl * t, z0 = az + czl * t, x1 = bx + cxl * t, z1 = bz + czl * t;
-                const int steps = 6;
-                for (var k = 0; k < steps; k++)
-                {
-                    double u0 = (double)k / steps, u1 = (k + 1.0) / steps;
-                    double px = x0 + (x1 - x0) * u0, pz = z0 + (z1 - z0) * u0, qx = x0 + (x1 - x0) * u1, qz = z0 + (z1 - z0) * u1;
-                    Flat.Mark(P(px, surface(px, pz) + .004, pz), P(qx, surface(qx, qz) + .004, qz), Up, .03, .003, i % 2 == 0 ? Flat.Pick(Packed) : Flat.Pick(PackedShade), .1);
-                }
+                // About 0.9 m a quad, so the corduroy follows the graded snow.
+                Band(surface, x0, z0, x1, z1, half * .96, .003, 14, i % 2 == 0 ? Corduroy : CorduroyShade);
             }
         }
+
+        static readonly uint[] Blue = { 0x2459c4 }, White = { 0xf2f5fa };
+        // Groomed lanes: barely apart, the second a touch cooler, as a snowcat leaves a pad.
+        static readonly uint[] Corduroy = { 0xf3f0e8, 0xf0eee8 }, CorduroyShade = { 0xe2e6ee, 0xdde3ec };
 
         /// <summary>The load line: a blue board laid in the snow across the up-going chairs' path, and a LOAD sign on two posts.</summary>
         void LoadLine(LiftAreas.Area area, List<(double x, double z)> line, Func<double, double, double> surface)
         {
             var (ax, az) = line[0];
             var (bx, bz) = line[1];
-            Flat.Mark(P(ax, surface(ax, az) + .005, az), P(bx, surface(bx, bz) + .005, bz), Up, .011, .003, 0x2459c4, .05);
-            Flat.Mark(P(ax, surface(ax, az) + .007, az), P(bx, surface(bx, bz) + .007, bz), Up, .003, .002, 0xf2f5fa, .05);
+            Band(surface, ax, az, bx, bz, .011, .005, 4, Blue);
+            Band(surface, ax, az, bx, bz, .003, .007, 4, White);
             // The sign beside it, facing the queue (down the line).
             var (sx, sz) = area.At(.27, Lifts.Gauge + .11);
             var y = surface(sx, sz);
@@ -197,7 +227,7 @@ namespace Ski.Sim.Paint
                 var p = posts[i];
                 var q = i + 1 < posts.Count ? posts[i + 1] : posts[i - 1];
                 var along = P(q.x - p.x, 0, q.z - p.z);
-                Solid.Mark(P(p.x, p.y - .02, p.z), P(p.x + Solid.Jitter(.004), p.y + height + .012, p.z + Solid.Jitter(.004)), along, .0045, .0045, 0x4f3322, .1);
+                Fence.Mark(P(p.x, p.y - .02, p.z), P(p.x + Fence.Jitter(.004), p.y + height + .012, p.z + Fence.Jitter(.004)), along, .0045, .0045, 0x4f3322, .1);
                 if (i == posts.Count - 1) break;
                 double len = JsMath.Hypot(q.x - p.x, q.z - p.z);
                 var slats = (int)Math.Max(3, Math.Round(len / .014));
@@ -205,15 +235,15 @@ namespace Ski.Sim.Paint
                 {
                     var t = (double)k / slats;
                     double x = p.x + (q.x - p.x) * t, z = p.z + (q.z - p.z) * t, y = surface(x, z);
-                    var lean = Solid.Jitter(.004);
-                    Solid.Mark(P(x, y - .008, z), P(x + lean, y + height + Solid.Jitter(.006), z), along, .0032, .0012, Solid.Pick(Lath), .1);
+                    var lean = Fence.Jitter(.004);
+                    Fence.Mark(P(x, y - .008, z), P(x + lean, y + height + Fence.Jitter(.006), z), along, .0032, .0012, Fence.Pick(Lath), .1);
                 }
                 foreach (var h in new[] { .03, .085 })
-                    Solid.Mark(P(p.x, p.y + h, p.z), P(q.x, q.y + h, q.z), Up, .002, .0025, 0x3e2a1e, .05);
+                    Fence.Mark(P(p.x, p.y + h, p.z), P(q.x, q.y + h, q.z), Up, .002, .0025, 0x3e2a1e, .05);
                 // Snow caught along its foot.
                 double mx = (p.x + q.x) / 2, mz = (p.z + q.z) / 2;
-                Flat.Mark(P(p.x, p.y + .004, p.z), P(q.x, q.y + .004, q.z), Up, .02, .012, Flat.Pick(Packed), .5);
-                Flat.Mark(P(p.x + .004, p.y + .012, p.z), P(mx, surface(mx, mz) + .02, mz), Up, .012, .01, Flat.Pick(PackedShade), .6);
+                Flat.Mark(P(p.x, p.y + .004, p.z), P(q.x, q.y + .004, q.z), Level(p.x, p.z, q.x, q.z), .02, .006, Flat.Pick(Packed), .5);
+                Flat.Mark(P(p.x + .004, p.y + .008, p.z), P(mx, surface(mx, mz) + .01, mz), Level(p.x, p.z, mx, mz), .012, .006, Flat.Pick(PackedShade), .6);
             }
         }
     }

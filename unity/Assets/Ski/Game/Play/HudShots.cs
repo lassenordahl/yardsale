@@ -64,9 +64,20 @@ namespace Ski.Game
             });
             if (game == null) yield break;
             var frames = (int)LaunchArgs.Float("-ski-frames", 480);
-            while (game.Frames < frames) yield return null;
-            yield return Settle(game);
             var s = game.Session;
+            var crashed = false;
+            while (game.Frames < frames)
+            {
+                if (!crashed && s.Crash != null)
+                {
+                    // The HUD shot is a clean run; a crash in it is a regression in the world or the ride (it was one).
+                    crashed = true;
+                    var wp = s.WorldPosition();
+                    Debug.LogError($"[Ski] HUD shot: crashed ({s.Crash.Reason}) at frame {game.Frames}, mountain ({wp.X:0.000}, {wp.Z:0.000}), {s.DistanceM:0} m.");
+                }
+                yield return null;
+            }
+            yield return Settle(game);
             Debug.Log($"[Ski] HUD shot: {s.S.Speed:0.0} m/s, {s.SnowType()}, {s.DistanceM:0} m, feel open {game.Hud.FeelOpen}.");
         }
 

@@ -223,6 +223,56 @@ namespace Ski.Tests.Sim
             }
         }
 
+        [TestCase(178)]
+        [TestCase(42)]
+        public void ThePadsPaintLiesFlatOnTheSnow(double seed)
+        {
+            // The pad's corduroy and the load line are strokes laid on the snow. They once took "up" as their across
+            // direction, which stands a brush's width on edge: white slabs 0.4 m tall all through the maze.
+            var w = WorldParityTests.Build(seed, out _);
+            var flat = new List<LiftAreas.Area>();
+            foreach (var a in w.LiftAreas)
+            {
+                if (!a.Bottom) continue;
+                var only = new LiftAreas.Area { Route = a.Route, Bottom = true, X = a.X, Y = a.Y, Z = a.Z, Ux = a.Ux, Uz = a.Uz, Cx = a.Cx, Cz = a.Cz, Mirror = a.Mirror };
+                foreach (var p in a.Pieces)
+                    if (p.Kind == LiftAreas.Kind.Pad || p.Kind == LiftAreas.Kind.LoadLine) only.Pieces.Add(p);
+                flat.Add(only);
+            }
+            var ground = w.Unburied ?? w.Surface; // what the pads were painted on, before the cabins drifted in
+            var paint = LiftAreaPaint.Paint(flat, ground);
+            var mesh = paint.Flat.Mesh;
+            Assert.That(mesh.Count, Is.GreaterThan(100), $"seed {seed}: pads painted");
+            for (var i = 0; i < mesh.Count; i++)
+            {
+                var (x, y, z) = mesh.World(i);
+                // Never standing over the snow (it may dip under it, or ride a little over a bank, where the coarse ground bends at the pad's edge; on edge they stood 0.4 m and more).
+                Assert.That((y - ground(x, z)) / M, Is.LessThan(.3), $"seed {seed}: pad paint at ({x:0.000}, {z:0.000}) lies on the snow");
+            }
+        }
+
+        [Test]
+        public void SnowFencesAreSkiedThrough()
+        {
+            // A solid snow fence below the summit's top station caught the HUD shot's skier (linked turns from the
+            // summit): they are lath, drawn and skied through, never a wall.
+            var w = WorldParityTests.Build(178, out _);
+            Assert.That(w.LiftPaint.Fence.Mesh.Count, Is.GreaterThan(0), "seed 178 has snow fences");
+            var grid = SolidGrid.Build(new List<(Painted, bool)> { (w.LiftPaint.Fence.Mesh, true) }, w.Surface, .4 * M, 1.7 * M);
+            foreach (var a in w.LiftAreas)
+                foreach (var p in a.Pieces)
+                {
+                    if (p.Kind != LiftAreas.Kind.SnowFence) continue;
+                    foreach (var (x, z) in LiftAreas.Dense(p.Line, .02))
+                        if (grid.Hit(x, w.Surface(x, z) + .02, z, .3 * M, out var hit))
+                            Assert.That(hit.Soft, $"fence at ({x:0.000}, {z:0.000}) is soft");
+                }
+            var solid = SolidGrid.Build(new List<(Painted, bool)> { (w.LiftPaint.Solid.Mesh, false) }, w.Surface, .4 * M, 1.7 * M);
+            // The spot the HUD shot's skier hit (seed 178): nothing solid there now.
+            const double hx = -.425, hz = -1.883;
+            Assert.That(solid.Hit(hx, w.Surface(hx, hz), hz, .3 * M, out _), Is.False, "the HUD shot's line is clear of solid lift pieces");
+        }
+
         static double Near(List<LiftPoint> line, double x, double z)
         {
             var a = line[0];
@@ -252,7 +302,7 @@ namespace Ski.Tests.Sim
                     Assert.That(snow, Is.LessThan(b.Roof * .8), where + ": the roof stands out");
                     Assert.That(snow, Is.GreaterThan(b.Roof * .3), where + ": the walls are drifted in");
                 }
-                // Gentle enough to ski over: no step in the drift steeper than about 30° (ground grid, so measured over 0.1).
+                // Gentle enough to ski over: no step in the drift steeper than about 30Â° (ground grid, so measured over 0.1).
                 for (var k = 0; k < 16; k++)
                 {
                     var a = k * Math.PI / 8;
@@ -302,7 +352,7 @@ namespace Ski.Tests.Sim
             var w = WithCrags(178);
             var columns = new List<Crags.Column>();
             Crags.Build(w.Crags, w.Surface, new Crags.Mesh(), columns);
-            var solids = new List<(Painted, bool)> { (w.LiftPaint.Solid.Mesh, false), (w.Edging.Mesh, false) };
+            var solids = new List<(Painted, bool)> { (w.LiftPaint.Solid.Mesh, false), (w.LiftPaint.Fence.Mesh, true), (w.Edging.Mesh, false) };
             var grid = SolidGrid.Build(solids, w.Surface, .4 * M, 1.7 * M, columns);
             var session = new Ski.Sim.Play.SkiSession(new SkierGround(w, Axis()) { Built = grid }) { SizePct = 25 };
             session.Drop("Summit");

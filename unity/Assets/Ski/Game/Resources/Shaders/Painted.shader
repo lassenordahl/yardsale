@@ -1,7 +1,12 @@
-// The painted structures (pigment.mjs brushes: cabins, lifts, guards, the snowcat, gates, fences, masts): flat
-// vertex colours drawn both sides, unlit and untoned as three's MeshBasicMaterial({vertexColors, toneMapped:false}).
-// The colours are already linear (three's ColorManagement), so the sRGB target converts them on output as three does.
-// They still cast into the main light's shadow map.
+// The painted structures (pigment.mjs brushes: cabins, lifts, guards, the snowcat, gates, fences, masts): vertex
+// colours drawn both sides, as three's MeshBasicMaterial({vertexColors, toneMapped:false}). The colours are already
+// linear (three's ColorManagement), so the sRGB target converts them on output as three does. They cast into the main
+// light's shadow map.
+//
+// Beyond the web game, the owner's ask to paint the models like the trail maps: a light "map grade" over the
+// strokes, as Niehues paints a lodge or a lift hut. The face turned from the sun, and anything in a shadow, goes a
+// cool blue-violet; the sunlit face warms a touch; the strongest pigments are muted a little toward the warm earth
+// tones of the painting. The strokes' own lit and shaded colours stay; the grade only tilts them.
 Shader "Ski/Painted"
 {
     SubShader
@@ -16,21 +21,36 @@ Shader "Ski/Painted"
             #pragma vertex vert
             #pragma fragment frag
             #pragma multi_compile_instancing
+            #pragma multi_compile _ _MAIN_LIGHT_SHADOWS _MAIN_LIGHT_SHADOWS_CASCADE
             #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Core.hlsl"
+            #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Lighting.hlsl"
 
             struct Attributes { float4 positionOS : POSITION; half4 color : COLOR; UNITY_VERTEX_INPUT_INSTANCE_ID };
-            struct Varyings { float4 positionCS : SV_POSITION; half3 color : COLOR; };
+            struct Varyings { float4 positionCS : SV_POSITION; half3 color : COLOR; float3 positionWS : TEXCOORD0; };
 
             Varyings vert(Attributes v)
             {
                 UNITY_SETUP_INSTANCE_ID(v);
                 Varyings o;
-                o.positionCS = TransformObjectToHClip(v.positionOS.xyz);
+                o.positionWS = TransformObjectToWorld(v.positionOS.xyz);
+                o.positionCS = TransformWorldToHClip(o.positionWS);
                 o.color = v.color.rgb;
                 return o;
             }
 
-            half4 frag(Varyings i) : SV_Target { return half4(i.color, 1); }
+            half4 frag(Varyings i) : SV_Target
+            {
+                // The face's own normal (the strokes carry none), turned to the eye: both sides are drawn.
+                float3 n = normalize(cross(ddy(i.positionWS), ddx(i.positionWS)));
+                n *= dot(n, GetWorldSpaceViewDir(i.positionWS)) < 0. ? -1. : 1.;
+                Light sun = GetMainLight(TransformWorldToShadowCoord(i.positionWS));
+                float sunlit = smoothstep(-.2, .3, dot(n, sun.direction)) * lerp(.25, 1., sun.shadowAttenuation);
+                float3 c = i.color;
+                float luma = dot(c, float3(.2126, .7152, .0722));
+                c = lerp(luma.xxx * float3(1.08, 1., .88), c, .74);
+                c *= lerp(float3(.7, .76, .96), float3(1.04, 1.01, .95), sunlit);
+                return half4(c, 1);
+            }
             ENDHLSL
         }
         Pass

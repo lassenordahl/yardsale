@@ -94,7 +94,11 @@ namespace Ski.Game
             // Beyond the web game: the lift terminals' loading areas and fences.
             if (w.LiftPaint != null)
             {
-                r.Add(w.LiftPaint.Solid.Named("Lift area railings, fences and shacks"), solid: true);
+                r.Add(w.LiftPaint.Solid.Named("Lift area railings and shacks"), solid: true);
+                // Snow fences are skied through (soft): lath gives, and out in the powder skiers come down past them.
+                var fences = w.LiftPaint.Fence.Named("Lift area snow fences");
+                r.Add(fences);
+                if (!fences.Empty) r.Solids.Add((fences, true));
                 r.Add(w.LiftPaint.Soft.Named("Lift area maze"));
                 var flat = w.LiftPaint.Flat.Named("Lift area pads and ramps");
                 flat.NoShadow = true;

@@ -812,3 +812,78 @@ not real fingers. Feel of the controls (sizes, slide-over, JUMP for standing up)
 - The bundle id `com.lassenordahl.yardsale` is a placeholder; Xcode will ask for a unique one if it is taken.
 - Controls layout and sizes, and whether the web's picture gestures should stay on alongside the buttons.
 - Installing the iOS module on this PC needs an admin click (then `tools/dev build ios` can export here too).
+
+## Kirkwood paint — rock that comes out of the mountain, a clean loading pad, the map grade, the HUD run unbroken (2026-12-21, Windows)
+
+Branch `claude/kirkwood-race-iphone`. The owner's asks again ("more substantial rocks that come out of the mountain…
+new, fun textures for various rock types", "collect more examples of pictures from the ski maps… paint 3d models to
+look like it"), plus four problems seen in the lane 2–3 captures. All are departures from the web version on purpose.
+New references: `docs/kirkwood-refs.md` §6 (19 more trail-map close-ups, kept local).
+
+- **Crags rebuilt** (`Crags.cs`, `Rock.shader`). The towers were one brown column with evenly spaced white stripes and
+  polka-dot clasts. Now a tower is a broad main block (8–12 m across) with two to four pinnacles leaning off its
+  shoulders, one of them the summit, and a buttress or two downhill; bands are four to six overlapping blocks at
+  uneven heights with low aprons. Each piece is built in uneven beds with ledges set back here and there, corners that
+  stand out or cut back the whole way up (arêtes), tilted beds and broken tops; one painted tone per face. The shader
+  paints like the Niehues cliffs: three values (blue-violet shade, blue-grey half light, warm sun), brush streaks down
+  each face, dark wandering joints, warm light on the block tops, and snow in the ground's own colours on ledges and
+  tops in uneven amounts, dabbed across the faces in clumps, banked at the foot. The palette starts from the ground's
+  bare rock (`rockFace`). Types: breccia dark and mottled, andesite blue-grey and tightly jointed, rusty in soft muted
+  ochre–rust–plum beds, granite pale and rounded (boulders). No loops left (the clast search is gone): cheaper on the phone.
+- **Lift-bottom slabs** were the pad's corduroy and the load line: brush strokes given "up" as their across direction,
+  which stands a stroke's width on edge — 0.4 m white slabs all through the maze (and a blue one at the load line).
+  They are now bands of quads with every corner on the graded snow (`LiftAreaPaint.Band`), one tone a lane; the snow
+  fences' foot drifts lie flat too.
+- **HUD shot crash** (desktop `hud`, the scripted skier wiping out with "Hit something solid"): caused by lane 2. The
+  skier, linked-turning down from the summit, hit the top station's snow fence along the line (`LiftAreas`, route 0)
+  at frame 236. Snow fences are now skied through (a soft solid, like the web's soft objects: lath gives), drawn by
+  their own painter; railings and shacks stay solid. The `hud` shot now logs an error, and so fails its capture, if
+  the skier crashes during it. A rule keeping fences off every slope someone could come down was tried first: it left
+  no fences at all on seeds 178 and 42.
+- **Map grade** (`Painted.shader`, `Canopy.shader`): the painted structures (cabins, buried cabins' roofs, lift
+  stations and towers, railings, shacks) get a face light and the sun's shadow: the side away from the sun and
+  anything in shadow goes cool blue-violet, the sunlit side a touch warm, and strong pigments are muted toward warm
+  earth (the web's orange huts read nearer the maps' wood browns). The strokes' own colours are kept; nothing in
+  `Ski.Sim`'s paint changed, so the parity goldens stand. The firs' lit green moves from the web's cyan toward the
+  maps' blue-green. A light touch, one combined grade, not variants.
+
+Captures (seed 178, sun at 11 as lane 2's, same shots and angles; the crags shot picks the biggest crag, so with the
+new shapes it is a different crag than lane 2's; `-ski-index 31` is the rusty band, `34` granite boulders):
+
+![crags](captures/paint-crags.jpg)
+![crags from afar](captures/paint-crags-far.jpg)
+![a rusty band](captures/paint-crags-rusty.jpg)
+![granite boulders](captures/paint-crags-granite.jpg)
+![the loading pad, clean](captures/paint-lift-bottom.jpg)
+![a lift's top](captures/paint-lift-top.jpg)
+![a cabin under](captures/paint-buried.jpg)
+![to the eaves](captures/paint-buried-eaves.jpg)
+![the HUD run, before: crashed](captures/paint-hud-before.jpg)
+![the HUD run, after](captures/paint-hud.jpg)
+![crags on the Mobile tier](captures/paint-crags-mobile.jpg)
+
+Before: `dress-*.jpg` in the entry above.
+
+**Perf** (`capture perf --size 2560x1440`, twice each, this PC): desktop before p50 3.47 / 3.26 ms, p99 6.59 /
+6.85, GPU 3.24 / 2.96; after p50 3.34 / 3.44, p99 6.67 / 6.81, GPU 3.01 / 3.14. `-ski-mobile` before p50 2.57 /
+2.57, p99 5.05 / 5.04, GPU 2.23 / 2.22; after p50 2.57 / 2.70, p99 5.00 / 4.97, GPU 2.23 / 2.47. The same within
+noise. World build unchanged (5.6–5.7 s, resort 0.8 s). Heap growth 373–428 KB/s, at most one collection either way.
+
+**Tested.** `check fast` 178 passed (new: `ThePadsPaintLiesFlatOnTheSnow`, `SnowFencesAreSkiedThrough` including the
+HUD shot's crash spot; the crag tests hold for the new shapes: on rock, off everything, closed outward meshes, towers
+over 5 m, solid as rock). Warm EditMode 234 passed (every shader for Metal, `Rock`, `Painted` and `Canopy`
+included). `lint`, `build`, `verify startup`, the captures above (looked at, on the desktop and the Mobile tier) and
+the perf runs pass; the `hud` capture runs without a crash.
+
+**Not tested.** Nothing on the Mac or an iPhone (Metal compiled only by the editor's macOS compiler). Riding into
+the new crags and through the snow fences by hand. Night: the painted grade reads the main light, so painted
+structures are a little cooler and darker at night (only glanced at, not captured).
+
+**Needs you.**
+- Snow fences are now skied through (soft). If you'd rather they stay solid, they need a placement rule that keeps
+  them off any slope a skier can come down; the obvious one left none.
+- The crag look: three values, joints and snow dabs. The knobs are in `Rock.shader` (the per-type `litC` / `shadeC`,
+  the dab thresholds) and `Crags.Shape` (tower width and spire heights). Bigger or more crags?
+- The map grade is deliberately light (`Painted.shader`: the 0.74 saturation, the shade tint). Stronger, toward the
+  maps' wood browns, means changing the web palette itself (pigment.mjs ports), which the parity tests pin.
+- The pond boulders near some stations (web `Tarns.Boulders`) are still the web's grey-and-white blocks, not repainted.

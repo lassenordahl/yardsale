@@ -189,6 +189,20 @@ The Niehues shop "Detail" images turned out to be framed-on-wall mock-ups, so th
 - Run names are white caps with a dark outline. Difficulty icons are small (green circle, blue square, black diamond).
 - **Outlines.** In the painting itself there are **no black outlines**. Edges come from value contrast plus white rim lights. Only the overlay (labels, lifts) uses outlines.
 
+## 6. trail-maps-2/ (19, second round: content close-ups)
+
+Gathered for the repaint (crags, buildings, trees). Local only in `refs/ski-kirkwood/trail-maps-2/` with `_meta.jsonl`
+(file, page, image URL, crop box); contact sheet `sheet-trail-maps-2.jpg`. Pages: Niehues prints and originals
+(jamesniehues.com: Telluride, Whistler Blackcomb, Sun Valley Village 2014, Heavenly 1999, Snowbird 2006) and the
+paintings inside official map PDFs (bigskyresort.com/trail-maps, palisadestahoe.com trail maps, sunvalley.com maps,
+Kirkwood's official map at 3750 px).
+
+- **Buildings:** snow roofs white in sun (`#e1ecf6`), blue-grey in shade (`#91a6b9`); walls warm wood, lit `#b89c6d`, shaded `#71553c`, never a saturated orange. Roofs are most of what shows.
+- **Trees:** one dab a tree; toward the sun a muted yellow-green (`#7f968a`), away from it teal (`#2c4e59`) to blue-violet; each lone tree throws a long periwinkle shadow (`#8599c3`).
+- **Rock:** Rockies/Utah slate-blue dabs in rows along the strata (`#334d6c`, `#405a7b`); Sierra granite warm ochre-brown (`#826b42`–`#b49f77`) with dark brown cracks and snow on the ledges.
+- **Snow:** warm cream in sun (`#eee8d5`), mid-blue to periwinkle in shade (`#a3bde0`, `#b4c1e8`), deep shade `#7087ac`. Groomed runs are smooth bright ribbons with almost no strokes.
+- **Lifts:** Niehues paints none; maps draw a fine dark line (`#272c34`) and a terminal dot over the painting. No painted terminal close-up exists.
+
 ---
 
 ## Ten most useful facts and values
