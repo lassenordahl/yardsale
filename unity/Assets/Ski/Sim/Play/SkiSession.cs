@@ -426,7 +426,7 @@ namespace Ski.Sim.Play
                         else views.RemoveAt(i);
                     }
                 // The park and the first tarn are found on every mountain, the authored one included.
-                foreach (var (name, d) in new[] { ("Slalom", 6.0), ("Park", 5.0), ("Pond", 4.5) })
+                foreach (var (name, d) in new[] { ("Slalom", 6.0), ("Park", 5.0), ("Pond", 4.5), ("Pipe", 4.5) })
                 {
                     if (!w.Landmarks.TryGetValue(name, out var p) || p is not { } q) continue;
                     var at = views.FindIndex(v => v.name == name);

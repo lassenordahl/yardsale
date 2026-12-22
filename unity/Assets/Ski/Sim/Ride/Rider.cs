@@ -27,6 +27,7 @@ namespace Ski.Sim.Ride
         static readonly double[] FOOT_W = { 0.12, 0.22, 0.32, 0.22, 0.12 };
 
         readonly IRideTerrain terrain;
+        readonly IAirGuide airGuide;
         Feel F;
         SkiDef K;
         double acc;
@@ -39,6 +40,7 @@ namespace Ski.Sim.Ride
         public Rider(IRideTerrain terrain, Feel feel = null, SkiDef ski = null)
         {
             this.terrain = terrain;
+            airGuide = terrain as IAirGuide;
             F = feel ?? Feel.Defaults();
             K = ski ?? Skis.AllMountain;
         }
@@ -141,6 +143,7 @@ namespace Ski.Sim.Ride
             s.FlipTotal = 0;
             s.Edge *= 0.5;
             s.Skid = 0;
+            s.PipeSide = 0;
             events.Add(new RideEvent { Type = RideEvent.Takeoff, Speed = V3.Len(s.V) });
         }
 
@@ -154,12 +157,15 @@ namespace Ski.Sim.Ride
             var snow = terrain.Snow(x, z);
             s.N = n;
             s.Snow = snow;
-            // Bare rock grabs the bases: at any real speed that is the end of the run.
+            // Bare rock grabs the bases: at any real speed that is the end of the run. Flatter rock is skidded
+            // down instead, with little steering (RockSkid, beyond the web game).
+            var rockSkid = snow.Rock > 0.5 ? RockSkid.Amount(n.Y) : 0;
+            s.RockSkid = rockSkid;
             if (snow.Rock > 0.5)
             {
                 s.RockT += h;
                 // A scrape across the edge of an outcrop is survived; staying on it is not.
-                if (s.RockT > 0.16 && V3.Len(s.V) > F.RockCrash) { Crash("rock"); return; }
+                if (RockSkid.Throws(rockSkid, s.RockT, V3.Len(s.V), F.RockCrash)) { Crash("rock"); return; }
             }
             else s.RockT = 0;
 
@@ -174,6 +180,7 @@ namespace Ski.Sim.Ride
             s.Beta = beta;
             // Thrown into the back seat by a landing: no steering at all until the skier is back over the skis.
             double control = s.LockT > 0 ? 0 : s.Stumble > 0 ? 0.5 : 1;
+            if (rockSkid > 0) control *= RockSkid.Steering(rockSkid);
 
             // --- jump: a flick. Both legs push straight up off the snow; one leg pushes less and, being
             // off-centre, twists the body round: the spin it starts is kept until the landing (see air).
@@ -256,6 +263,7 @@ namespace Ski.Sim.Ride
             var softness = Clamp(s.Sink / 0.35, 0, 1);
             // Sideways hold of the snow under an edged ski (m/s²).
             var gripSnow = snow.Ice != 0 ? 0.45 : Lerp(0.82, 1, snow.Firm);
+            if (rockSkid > 0) gripSnow = Lerp(gripSnow, RockSkid.Grip, rockSkid);
             var capCarve = Lerp(F.GripFlat, F.GripCarve * K.Ride.Grip * gripSnow * Lerp(1, K.Ride.GroomGrip, snow.Firm), engage);
             var wCarve = -Sign(s.Edge) * engage * Math.Max(0, vf) / radius;
 
@@ -384,6 +392,7 @@ namespace Ski.Sim.Ride
 
             // Glide friction, which can hold a standing skier still.
             var mu = F.GlideMu * (snow.Ice != 0 ? 0.6 : Lerp(1.6, 1, snow.Firm)) * g * n.Y;
+            if (rockSkid > 0) mu *= Lerp(1, RockSkid.Rub, rockSkid);
             var sp = V3.Len(vt);
             if (sp <= mu * h)
             {
@@ -416,6 +425,12 @@ namespace Ski.Sim.Ride
             // --- follow the snow, or leave it ---
             // The skis leave only when the ground falls away faster than they can be pressed after it,
             // and stays away: legs soak up a ripple or a small roll, so only a real drop or a lip is air.
+            if (airGuide != null && airGuide.Launch(s, vt))
+            {
+                s.V = vt;
+                BeginAir(f);
+                return;
+            }
             if (sp > 1.5 && Gap(x, z, vt, g, 0.05) > 0.012 && Gap(x, z, vt, g, 0.2) > F.Absorb && Gap(x, z, vt, g, 0.12) > F.Absorb * 0.5)
             {
                 s.V = vt;
@@ -534,6 +549,7 @@ namespace Ski.Sim.Ride
             s.Pitch = Wrap(s.Pitch + s.PitchRate * h);
             s.SpinTotal += s.SpinRate * h;
             s.FlipTotal += s.PitchRate * h;
+            airGuide?.GuideAir(s, h);
 
             // A jump you launched (popped, or thrown upward by a lip) floats; rolling off a drop just falls.
             s.V.Y -= (s.Floaty ? F.AirGravity : F.DropGravity) * h;
@@ -689,7 +705,7 @@ namespace Ski.Sim.Ride
             s.Steer = 0; s.Slide = 0; s.Tuck = 0; s.Edge = 0; s.Skid = 0; s.Beta = 0; s.Speed = speed; s.Load = 1; s.Sink = 0;
             s.Pushing = 0; s.Hiking = 0; s.Wobble = 0; s.Stumble = 0; s.LockT = 0; s.HasNEase = false; s.Backseat = 0; s.CrouchTime = 0;
             s.RockT = 0; s.PoleT = 0; s.Poling = 0; s.SpinMomentum = 0; s.Rest = false; s.WasHiking = false; s.LandT = 9; s.RevertT = 0;
-            s.SpinOutT = 0; s.StallT = 0;
+            s.SpinOutT = 0; s.StallT = 0; s.RockSkid = 0; s.PipeSide = 0;
             s.AirTime = 0; s.Pitch = 0; s.SpinRate = 0; s.PitchRate = 0; s.SpinTotal = 0; s.FlipTotal = 0; s.N = n;
             acc = 0;
             events.Clear();

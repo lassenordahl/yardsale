@@ -41,6 +41,8 @@ namespace Ski.Sim.World
         public Dictionary<string, (double x, double z)?> Landmarks;
         /// <summary>The park's entry, for the landmark drop: where and which way.</summary>
         public (double x, double z, double heading)? ParkEntry;
+        /// <summary>The superpipe (beyond the web game), or null where it does not fit.</summary>
+        public Superpipe Pipe;
         public Placements.Blocked Blocked, Excluded, NearLift, NearAdded, Cliffy, Reserved, Structures, Occupied;
     }
 
@@ -349,6 +351,14 @@ namespace Ski.Sim.World
                 ["ParkEntry"] = w.ParkEntry == null ? null : (w.ParkEntry.Value.x, w.ParkEntry.Value.z),
                 ["Pond"] = ponds.List.Count > 0 ? (ponds.List[0].X, ponds.List[0].Z) : null,
             };
+            // Beyond the web game: a superpipe on the open slope that suits one best, dropped into from just above its top.
+            w.Pipe = Superpipe.Place(w);
+            if (w.Pipe != null)
+            {
+                // The pipe is the snow in its footprint: the ground goes under it (the world's surface reads the mesh).
+                w.Pipe.Carve(w.Mesh);
+                w.Landmarks["Pipe"] = w.Pipe.World(0, -8);
+            }
             // world.mjs build: the windrow along each groomed run but the mogul run, never across another run or a kicker's in-run.
             var cut = w.Runs.FindAll(run => run.Id != 2);
             var besideRuns = new Dictionary<Run, List<Run>>();
@@ -376,6 +386,7 @@ namespace Ski.Sim.World
             bool Closed(double x, double z)
             {
                 if (OnRuns(w.Runs, w.Links, x, z, .14) || OnDeck(w, x, z) || Chute.InIce(x, z, w.Chute) || w.Ponds.Inside(x, z, .15)) return true;
+                if (w.Pipe != null && w.Pipe.Covers(x, z, .1)) return true;
                 foreach (var c in w.Cabins) if (JsMath.Hypot(x - c[0], z - c[1]) < .5) return true;
                 foreach (var p in posts) if (JsMath.Hypot(x - p.X, z - p.Z) < .3) return true;
                 foreach (var g in w.Guards) if (JsMath.Hypot(x - g.X, z - g.Z) < .6) return true;

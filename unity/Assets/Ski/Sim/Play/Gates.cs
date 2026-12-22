@@ -13,7 +13,7 @@ namespace Ski.Sim.Play
     /// </summary>
     public sealed class Gates
     {
-        const double Stiff = 190, Damp = 8, LayRate = 45, Feet = .3, Arm = .12, Lean = .8, Ahead = .4, Behind = .9;
+        const double LayRate = 45, Feet = .3, Arm = .12, Lean = .8, Ahead = .4, Behind = .9;
 
         static double Keep(string kind, bool over) => kind == "gs" ? (over ? .95 : .99) : (over ? .975 : .996);
         static double Clamp(double x, double a, double b) => x < a ? a : x > b ? b : x;
@@ -43,6 +43,8 @@ namespace Ski.Sim.Play
         public struct Next { public double T; public string Kind; public bool Over, Left, Turning; }
 
         readonly double M;
+        /// <summary>The hinge's spring: <see cref="GateSpring.Web"/> unless the game asks for more bounce.</summary>
+        public GateSpring Spring = GateSpring.Web;
         readonly Func<double, double, double> groundAt;
         public readonly List<Set> Sets = new();
         public readonly List<Pole> Poles = new();
@@ -192,8 +194,8 @@ namespace Ski.Sim.Play
                 for (var k = 0; k < 2; k++)
                 {
                     var e = h / 2;
-                    pole.Wx += (-Stiff * pole.Tx - Damp * pole.Wx) * e;
-                    pole.Wz += (-Stiff * pole.Tz - Damp * pole.Wz) * e;
+                    pole.Wx += (-Spring.Stiff * pole.Tx - Spring.Damp * pole.Wx) * e;
+                    pole.Wz += (-Spring.Stiff * pole.Tz - Spring.Damp * pole.Wz) * e;
                     pole.Tx += pole.Wx * e;
                     pole.Tz += pole.Wz * e;
                 }
@@ -263,5 +265,23 @@ namespace Ski.Sim.Play
                 output[j] = (float)ox; output[j + 1] = (float)oy; output[j + 2] = (float)oz;
             }
         }
+    }
+
+    /// <summary>
+    /// A gate hinge's spring (gates.mjs STIFF and DAMP): per radian of lean, and per radian a second. Less damping
+    /// lets a struck pole whip further past upright and shiver longer before it stands still.
+    /// </summary>
+    public readonly struct GateSpring
+    {
+        public readonly double Stiff, Damp;
+        public GateSpring(double stiff, double damp) { Stiff = stiff; Damp = damp; }
+
+        /// <summary>The web game's hinge (damping ratio about 0.29).</summary>
+        public static readonly GateSpring Web = new(190, 8);
+        /// <summary>The port's: the owner asked for the gates to bounce more when skied through (damping ratio about 0.16).</summary>
+        public static readonly GateSpring Bouncy = new(160, 4);
+
+        /// <summary>How much of critical damping this is (1 stops without overshoot).</summary>
+        public double DampingRatio => Damp / (2 * System.Math.Sqrt(Stiff));
     }
 }

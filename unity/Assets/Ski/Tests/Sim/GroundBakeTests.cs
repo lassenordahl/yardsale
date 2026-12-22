@@ -81,7 +81,10 @@ namespace Ski.Tests.Sim
             Assert.That(cover.w, Is.EqualTo((int)Json.Num(c, "w")));
             Assert.That(Sha(cover.grid), Is.EqualTo(Json.Str(c, "grid")), "apronCover grid");
             Assert.That(Sha(GroundBake.CoverBytes(cover.grid)), Is.EqualTo(Json.Str(c, "bytes")), "coverTexture bytes");
-            var heights = GroundBake.HorizonHeights(w.Mesh.Position, axis, (x, z) => { var l = winter.LayersAt(x, z); return l.Bed + l.Depth; });
+            // The web's ground: without the superpipe carved into it (beyond the web game).
+            var position = (float[])w.Mesh.Position.Clone();
+            w.Pipe?.Uncarve(position);
+            var heights = GroundBake.HorizonHeights(position, axis, (x, z) => { var l = winter.LayersAt(x, z); return l.Bed + l.Depth; });
             Assert.That(Sha(heights), Is.EqualTo(Json.Str(Part("heights"), "sha")), "horizon heights");
         }
 
