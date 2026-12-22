@@ -15,14 +15,13 @@ Steps 1 and 2 can run side by side. Apple's approval in step 1 can take days, so
 - [ ] Copy the 10-character Team ID (Membership details) into `~/.config/yardsale/apple-team-id`. Not into this repo: it is public.
 
 ### 2. This Mac
-- [ ] Free about 60 GB of disk (35 GB were free on 2026-12-22) for macOS, Xcode and the iOS platform.
-- [ ] Update macOS from 15.2 to Tahoe 26.6 or later. Xcode 27 does not install on less.
-- [ ] Update Xcode from the App Store (15.4 is installed; Apple takes builds from Xcode 26 or later only). Open it once,
-      accept the license and install the iOS platform.
+- [x] Update macOS (27.3.1 since 2026-12-22, 63 GB free).
+- [ ] Update Xcode to 27.3 or later from the App Store (15.4 is still installed). Open it once, accept the license and
+      install the iOS platform.
 - [ ] Xcode, Settings, Accounts: sign in with the enrolled Apple Account.
 
-If Unity's project does not compile in Xcode 27, install Xcode 26.6 from <https://developer.apple.com/download/all/>.
-Apple still accepts it.
+Xcode 26 is no way back: Apple lists it for macOS 26 at most. If Unity's project does not compile in Xcode 27, update Unity
+to a later 6000.3 release instead.
 
 ### 3. Decide
 - [ ] **The name.** "Yardsale: Backcountry Ski" is the proposal. A name must be unique in the store, and App Store Connect only
@@ -31,7 +30,7 @@ Apple still accepts it.
 - [ ] **The price.** Free needs nothing more. A paid app also needs the Paid Apps agreement, bank details and tax forms.
 
 ### 4. Publish the privacy policy
-- [ ] Put `docs/store/privacy.html` at `https://lassenordahl.com/yardsale/privacy`. The game's MENU links there and Apple checks it.
+- [x] `docs/store/privacy.html` is live at `https://lassenordahl.com/yardsale/privacy` (in the website repo, `apps/web/static/yardsale/`). The game's MENU links there and Apple checks it.
 
 ### 5. Play it on your iPhone
 - [ ] Follow `docs/ios.md`. Nothing has run on a real iPhone yet, so frame rate, memory, heat and the thumb controls are
