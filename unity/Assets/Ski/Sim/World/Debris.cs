@@ -128,13 +128,14 @@ namespace Ski.Sim.World
                     items.Add(new Item
                     {
                         Kind = kind, Variant = (int)Math.Floor(Hash(i, j, 26) * Variants[(int)kind]), X = x, Y = y, Z = z, Dx = dx, Dz = dz,
-                        Yaw = 2 * Math.PI * Hash(i, j, 27), Scale = .7 + .6 * u, Fine = true,
+                        Yaw = 2 * Math.PI * Hash(i, j, 27), Scale = 1.2 + 1.2 * u * u, Fine = true,
                     });
                 }
             return items;
         }
 
-        /// <summary>A fine piece by hand, a few triangles each (seen from the chase camera they are a few pixels).</summary>
+        /// <summary>A fine piece by hand, a few triangles each. Sized to be seen from the chase camera,
+        /// where a pixel is about .007 units (9 cm) of snow: a twig is two or three pixels thick.</summary>
         static Painted FinePiece(Kind kind, int variant)
         {
             var mesh = new Painted { Name = "debris/" + Names[(int)kind] + "/" + variant };
@@ -164,9 +165,9 @@ namespace Ski.Sim.World
                 {
                     var l = .018 + .016 * Rand();
                     var ink = Choose(Bark);
-                    Rod(-l, -.002, 0, l, .005 + .005 * Rand(), (2 * Rand() - 1) * .006, .0022, ink);
+                    Rod(-l, -.002, 0, l, .005 + .005 * Rand(), (2 * Rand() - 1) * .006, .0034, ink);
                     var t = (2 * Rand() - 1) * l * .5;
-                    Rod(t, .001, 0, t + (2 * Rand() - 1) * .009, .006 + .005 * Rand(), .011 * (Rand() < .5 ? -1 : 1), .0014, Choose(Bark));
+                    Rod(t, .001, 0, t + (2 * Rand() - 1) * .009, .006 + .005 * Rand(), .011 * (Rand() < .5 ? -1 : 1), .0024, Choose(Bark));
                     break;
                 }
                 case Kind.Sprig:
@@ -177,7 +178,7 @@ namespace Ski.Sim.World
                         double a = 2 * Math.PI * (k + Rand() * .5) / blades, r = .006 + .01 * Rand(), h = .018 + .017 * Rand();
                         double c = Math.Cos(a), s = Math.Sin(a);
                         var ink = Choose(Willow);
-                        int b0 = Vertex(-s * .0022, -.003, c * .0022, ink), b1 = Vertex(s * .0022, -.003, -c * .0022, ink);
+                        int b0 = Vertex(-s * .0036, -.003, c * .0036, ink), b1 = Vertex(s * .0036, -.003, -c * .0036, ink);
                         int tip = Vertex(r * c, h, r * s, ink);
                         Tri(b0, b1, tip);
                     }
@@ -188,7 +189,7 @@ namespace Ski.Sim.World
                     var flakes = 2 + (int)Math.Floor(Rand() * 3);
                     for (var k = 0; k < flakes; k++)
                     {
-                        double cx = (2 * Rand() - 1) * .012, cz = (2 * Rand() - 1) * .012, r = .004 + .004 * Rand(), a0 = Rand() * Math.PI;
+                        double cx = (2 * Rand() - 1) * .012, cz = (2 * Rand() - 1) * .012, r = .006 + .005 * Rand(), a0 = Rand() * Math.PI;
                         var ink = Choose(Needles);
                         var centre = Vertex(cx, .0008, cz, ink);
                         var first = -1;

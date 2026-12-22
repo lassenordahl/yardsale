@@ -959,8 +959,7 @@ port is still there and still pinned by the parity goldens; the departures sit o
    - None of it is solid: it is never put into the groves or the solid grid. `NothingInTheFineLitterIsSolid` probes
      every piece away from the trees.
    - The powder map is now baked once in `CoreTerrain` and shared with the skier's ground.
-   - In a close 1080p capture the pieces were hard to make out at the default camera; they may want to be bigger or
-     darker once the owner has seen them (the sizes are in `Debris.FinePiece`).
+   - See "Merged and checked" below: the pieces were not being drawn at all at first, and are now also bigger.
 7. **Deeper powder, smooth edges.** The powder fields are unchanged on the mountain. Deep snow (past 0.12 m) rides
    1.3 times deeper. floatMax is 0.9 of the web's, and the drag of skis in the snow is 1.1 times the web's, on top of
    the pace.
@@ -974,14 +973,7 @@ port is still there and still pinned by the parity goldens; the departures sit o
 
 **Feel departures, the owner's call:** all of the above.
 
-**Verified:** `check fast` 150/150 (16 in `PlaytestTwoTests`), lint. Before the last litter and camera tweaks: build,
-`verify startup` and 1080p `midrun` captures (camera framing, a kicker area, powder by the trees), looked at. Not run:
-EditMode tests (`Ramp.shader` compiled in the player build), a perf capture at 1440p with the wider stream radius and
-the litter, and a capture after the last tweaks.
-
-**Next:** perf at 1440p; the owner to look at the camera, the kickers and the litter in play. `Resources/RampPaint` is
-no longer used. `LookTests.SprayStepsWithoutGarbage` failed once (6560 bytes) in one full fast run and passed on every
-rerun; it looks like a JIT warm-up allocation, not this change.
+What was checked, and what changed after the merge, is under "Merged and checked" below.
 
 ## Side slopes — a held side is a traverse, not a climb (2026-12-22)
 
@@ -997,6 +989,35 @@ the screen, near-flat ground and the downhill side are unchanged there.
 Departure from the web, deliberate: `SkiControls.HoldOnSnow = false` is the web's rule.
 
 Not changed: the rider rides a smoothed copy of the terrain, 10–30 cm off the drawn snow in the one trace looked at.
+
+## Merged and checked — playtest 2, side slopes and the Kirkwood work together (2026-12-22)
+
+- **Instanced meshes were missing from the built player.** `m_InstancingStripping` was "strip unused", and the painted
+  material is only made at run time, so its instanced variant was stripped: no lift chairs, no sticks or logs, and none
+  of the new litter. It is "keep all" now, and they are drawn.
+- **Litter bigger.** Pieces are now 1.2-2.4 times their base size (0.7-1.3 before), and twigs, blades and flakes are
+  about half as thick again.
+- **A body goes into the lake** in the player: 1.43 m under the surface at the end of the shot. `-ski-lake` is a new
+  mid-run capture flag that skis off the shore into the nearest open water.
+- **Frame time**, held still at the same spots at 1440p on both builds (another copy of the game was open, so the
+  numbers are high but comparable), before the instancing fix: Summit 16.8 -> 17.4 ms, Course 12.8 -> 15.2 ms, Powder
+  9.7 -> 10.3 ms. The cost is the wider view: with the web's camera the merged build matches the old one.
+  The final perf run, with chairs and litter drawn, is 17.3 ms p50 and 24.1 ms p99; its GPU time reads 46 ms p50, which
+  has not been explained.
+- `capture perf` now pins its skier against the avalanche fence under the summit, so it times one heavy view. It needs a
+  route that gets down the hill.
+
+Verified: `check fast` 197/197; all 253 EditMode-lane cases before the last fixes, and the 56 engine ones again after
+them; `build`, `verify startup`, lint. The captures below were looked at (the kicker and powder ones predate the
+instancing fix).
+
+![litter in the woods](captures/playtest2-woods-litter.png)
+![a kicker on the groomed run](captures/playtest2-kicker.png)
+![gone into the lake](captures/playtest2-lake.png)
+![deep powder](captures/playtest2-powder.png)
+
+**Next:** the owner to judge the pace, camera, race ski and powder in play; `Resources/RampPaint` is unused.
+`LookTests.SprayStepsWithoutGarbage` has failed once in a full run on two occasions and passed on every rerun.
 
 ## App Store prep — house skis, icon, loading screen, listing, `release ios` (2026-12-22)
 
