@@ -178,7 +178,7 @@ def ios_support(binary: Path) -> Path | None:
     return next((c for c in candidates if c is not None and c.is_dir()), None)
 
 
-def build_ios(force: bool = False) -> int:
+def build_ios(force: bool = False, simulator: bool = False) -> int:
     """Export the Xcode project for the iPhone (IL2CPP, ARM64, Metal; the settings live in ProjectSettings)."""
     binary = host.HOST.editor_binary(editor_version(SHARED))
     if ios_support(binary) is None:
@@ -187,13 +187,15 @@ def build_ios(force: bool = False) -> int:
         return 2
     IOS_CACHE.mkdir(parents=True, exist_ok=True)
     clone, record_path, xcode = IOS_CACHE / "project", IOS_CACHE / "record.json", IOS_CACHE / "xcode"
+    if simulator:
+        record_path, xcode = IOS_CACHE / "record-simulator.json", IOS_CACHE / "xcode-simulator"
     with (IOS_CACHE / "build.lock").open("w") as guard:
         if not host.HOST.try_lock(guard):
             print("Another build owns the iOS cache; leaving it alone.", file=sys.stderr)
             return 2
         snap = snapshot(SHARED)
         digest = hashlib.blake2b()
-        digest.update(f"ios {fingerprint(snap)}".encode())
+        digest.update(f"ios{' simulator' if simulator else ''} {fingerprint(snap)}".encode())
         current = digest.hexdigest()
         record = json.loads(record_path.read_text()) if record_path.exists() else None
         if not force and record and record.get("fingerprint") == current and (xcode / "Unity-iPhone.xcodeproj").is_dir():
@@ -207,7 +209,7 @@ def build_ios(force: bool = False) -> int:
         log = ROOT / "artifacts/logs" / f"build-ios-{time.strftime('%Y%m%d-%H%M%S')}.log"
         log.parent.mkdir(parents=True, exist_ok=True)
         started = time.monotonic()
-        env = dict(os.environ, SKI_PLAYER=str(xcode), SKI_BUILD_TARGET="iOS")
+        env = dict(os.environ, SKI_PLAYER=str(xcode), SKI_BUILD_TARGET="iOS", SKI_IOS_SIMULATOR="1" if simulator else "0")
         code = run_unity(clone, log, env, build_target="iOS")
         if code != 0 or not (xcode / "Unity-iPhone.xcodeproj").is_dir():
             print(f"iOS export failed (exit {code}).")
@@ -272,12 +274,13 @@ def main() -> int:
     parser.add_argument("--path", action="store_true", help="Print the player executable path and exit")
     parser.add_argument("--target", choices=("host", "ios"), default="host",
                         help="host: this machine's player (default); ios: the iPhone's Xcode project (needs the iOS module)")
+    parser.add_argument("--simulator", action="store_true", help="With --target ios: the project for the iOS Simulator, in xcode-simulator")
     args = parser.parse_args()
     if args.target == "ios":
         if args.path:
-            print(IOS_CACHE / "xcode")
+            print(IOS_CACHE / ("xcode-simulator" if args.simulator else "xcode"))
             return 0
-        return build_ios(args.force)
+        return build_ios(args.force, args.simulator)
     if args.path:
         print(player_path())
         return 0

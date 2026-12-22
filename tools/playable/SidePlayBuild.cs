@@ -33,6 +33,10 @@ public static class SidePlayBuild
             // landscape, automatic signing with no team). Make sure of the two that matter most.
             PlayerSettings.SetScriptingBackend(UnityEditor.Build.NamedBuildTarget.iOS, ScriptingImplementation.IL2CPP);
             PlayerSettings.SetArchitecture(UnityEditor.Build.NamedBuildTarget.iOS, 1);
+            // tools/dev build ios --simulator: the iOS Simulator on an Apple silicon Mac takes its own libraries.
+            var simulator = Environment.GetEnvironmentVariable("SKI_IOS_SIMULATOR") == "1";
+            PlayerSettings.iOS.sdkVersion = simulator ? iOSSdkVersion.SimulatorSDK : iOSSdkVersion.DeviceSDK;
+            if (simulator) PlayerSettings.iOS.simulatorSdkArchitecture = AppleMobileArchitectureSimulator.ARM64;
             if (EditorUserBuildSettings.activeBuildTarget != BuildTarget.iOS
                 && !EditorUserBuildSettings.SwitchActiveBuildTarget(BuildTargetGroup.iOS, BuildTarget.iOS))
             {

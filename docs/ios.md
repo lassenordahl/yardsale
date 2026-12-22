@@ -64,6 +64,12 @@ If something goes wrong in Xcode, the Unity part of the log is in Xcode's consol
   (`adjustIOSFPSUsingThermalState`: 30 fps when serious, 15 when critical).
 - **Text**: the HUD line, race clock, signposts and cards are readable at arm's length.
 
+## In the iOS Simulator (Apple silicon Mac)
+
+`tools/dev build ios --simulator` exports a second project to `~/Library/Caches/ski-ios/xcode-simulator`; a phone's build does
+not run in the Simulator. Build it with `xcodebuild -scheme Unity-iPhone -sdk iphonesimulator ARCHS=arm64
+CODE_SIGNING_ALLOWED=NO`. It shows crashes, layout and touch; it says nothing about an iPhone's speed, memory or heat.
+
 ## Trying the phone layout without a phone
 
 On a desktop player (`tools/dev build`), `-ski-phone` gives the phone shell: the mouse acts as one finger (Input
