@@ -27,6 +27,8 @@ public static class SidePlayBuild
         var target = Target();
         if (target == BuildTarget.iOS)
         {
+            // The name under the icon. Only here: the desktop player keeps "Ski", which names its save folder.
+            PlayerSettings.productName = "Yardsale";
             // The Xcode project: the iOS settings are the project's own (ProjectSettings: IL2CPP, ARM64, Metal,
             // landscape, automatic signing with no team). Make sure of the two that matter most.
             PlayerSettings.SetScriptingBackend(UnityEditor.Build.NamedBuildTarget.iOS, ScriptingImplementation.IL2CPP);

@@ -1,8 +1,7 @@
 # iPhone
 
-How to put the game on an iPhone from a Mac, and what to look at once it runs. Everything below the Xcode step was
-prepared and checked on Windows without the iOS module (see the "iPhone prep" entry in `docs/port-status.md`); the
-first real build is yours.
+How to put the game on an iPhone from a Mac, and what to look at once it runs. The export and the ARM64 compile of the
+game's code have been run on the Mac; signing and a real iPhone have not. For the App Store: `docs/app-store.md`.
 
 ## What is set up
 
@@ -26,8 +25,8 @@ first real build is yours.
 
 ## Build and run on the iPhone (on the Mac)
 
-1. **Unity Hub → Installs → 6000.3.25f1 → the gear → Add modules → iOS Build Support.** (Xcode itself comes from
-   the App Store; open it once so it installs its components and accepts the licence.)
+1. **Unity's iOS Build Support** is installed on the Mac. **Xcode** comes from the App Store; open it once so it
+   installs the iOS platform and accepts the licence.
 2. **Xcode → Settings → Accounts → +** and sign in with your Apple ID (a free one is enough for your own phone; the
    app then expires after 7 days and needs a rebuild).
 3. **Plug the iPhone in**, unlock it, tap *Trust This Computer*. On the iPhone turn on **Settings → Privacy &
@@ -48,9 +47,10 @@ If something goes wrong in Xcode, the Unity part of the log is in Xcode's consol
 
 ## What to check on the device
 
+- **Tips**: the first-run card names the on-screen buttons.
 - **Boot**: Xcode's console shows `[Ski] Tier: Mobile, phone shell True, 6 cores ...` and `[Ski] Booted: entering
-  the game.` The world takes about 6 s on a desktop; expect roughly 8–15 s on an iPhone with nothing on screen but
-  the sky (there is no loading box yet). Note how long it takes (`[Ski] Core seed 178: ... world N ms`).
+  the game.` The world takes about 6 s on a desktop; expect roughly 8–15 s on an iPhone, behind the
+  loading screen. Note how long it takes (`[Ski] Core seed 178: ... world N ms`).
 - **Picture**: the ground, rock and crags, trees, snow, spray and the skier's shadow all draw (Metal compiles every
   shader of ours in the Editor test, but nothing has run on an Apple GPU from this branch); no pink materials.
 - **Frame rate**: 60 fps while skiing. If it is not, the picture should go softer (the pace lowers the render scale)

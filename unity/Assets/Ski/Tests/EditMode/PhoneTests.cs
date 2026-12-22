@@ -208,6 +208,10 @@ namespace Ski.Tests
             Assert.IsFalse(PlayerSettings.allowedAutorotateToPortrait || PlayerSettings.allowedAutorotateToPortraitUpsideDown, "no portrait");
             Assert.IsTrue(PlayerSettings.allowedAutorotateToLandscapeLeft && PlayerSettings.allowedAutorotateToLandscapeRight);
             Assert.That(float.Parse(PlayerSettings.iOS.targetOSVersionString, System.Globalization.CultureInfo.InvariantCulture), Is.GreaterThanOrEqualTo(15));
+            Assert.AreEqual(iOSTargetDevice.iPhoneOnly, PlayerSettings.iOS.targetDevice, "iPhone only until the iPad layout has been tried");
+            var icon = PlayerSettings.GetIcons(NamedBuildTarget.Unknown, IconKind.Any);
+            Assert.That(icon, Has.Length.EqualTo(1).And.All.Not.Null, "an app icon");
+            Assert.AreEqual((1024, 1024), (icon[0].width, icon[0].height), "the App Store's icon size");
             Assert.IsEmpty(PlayerSettings.iOS.appleDeveloperTeamID, "no team in a public repo: chosen in Xcode");
             Assert.IsEmpty(PlayerSettings.iOS.cameraUsageDescription, "no camera");
             Assert.IsEmpty(PlayerSettings.iOS.microphoneUsageDescription, "no microphone");

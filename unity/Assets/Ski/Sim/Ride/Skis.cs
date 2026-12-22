@@ -33,7 +33,7 @@ namespace Ski.Sim.Ride
 
         public static readonly SkiDef Race = new()
         {
-            Id = "race", Preset = "slalom", Name = "Race", Model = "HEAD WCR e-SL Rebel FIS, 165 cm",
+            Id = "race", Preset = "slalom", Name = "Race", Model = "Yardsale Gatecrasher, 165 cm",
             Length = 1.65, Waist = 0.0665, Widest = 0.119, Radius = 12.4, MountOffset = -0.09, Twin = 0.008 > 0.03,
             Carve = 10, Float = 2, Stability = 9, Playful = 3, Pop = 5,
             Ride = new SkiRide
@@ -46,7 +46,7 @@ namespace Ski.Sim.Ride
 
         public static readonly SkiDef AllMountain = new()
         {
-            Id = "allMountain", Preset = "enforcer94", Name = "All-mountain", Model = "Nordica Enforcer 94, 179 cm",
+            Id = "allMountain", Preset = "enforcer94", Name = "All-mountain", Model = "Yardsale Lost Pole 94, 179 cm",
             Length = 1.79, Waist = 0.094, Widest = 0.1275, Radius = 17.5, MountOffset = -0.069, Twin = 0.022 > 0.03,
             Carve = 7, Float = 6, Stability = 8, Playful = 5, Pop = 6,
             Ride = new SkiRide { Grip = 1.0, EdgeQuick = 1.0, Stability = 1.0, Pivot = 1.0, Swing = 1.0, Float = 0.58, Pop = 1.0, Spin = 1.0, SwitchOk = false },
@@ -54,7 +54,7 @@ namespace Ski.Sim.Ride
 
         public static readonly SkiDef Powder = new()
         {
-            Id = "powder", Preset = "bent110", Name = "Powder", Model = "Atomic Bent 110, 180 cm",
+            Id = "powder", Preset = "bent110", Name = "Powder", Model = "Yardsale Snorkel 110, 180 cm",
             Length = 1.8, Waist = 0.11, Widest = 0.133, Radius = 18, MountOffset = -0.03, Twin = 0.064 > 0.03,
             Carve = 4, Float = 10, Stability = 5, Playful = 10, Pop = 8,
             Ride = new SkiRide { Grip = 0.76, EdgeQuick = 0.85, Stability = 0.84, Pivot = 1.4, Swing = 1.15, Float = 1.0, Pop = 1.15, Spin = 1.2, SwitchOk = true },

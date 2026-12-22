@@ -23,6 +23,7 @@ Progress, captures and what needs the owner: `docs/port-status.md`.
 | `test <filter>` / `test rerun --from M` | Cold EditMode run with evidence in `artifacts/tests/` |
 | `build` | The host's player (macOS, or Windows 64-bit) in a cache clone; skipped when nothing changed |
 | `build ios` | Export the iPhone's Xcode project (needs the iOS module; on the Mac, see docs/ios.md) |
+| `release ios` | App Store preflight (`--check`), archive, sign, `--upload` (docs/app-store.md) |
 | `verify startup` | Launch the build, require `[Ski] Booted:` and a clean log |
 | `capture <shot>` | Player screenshot-and-quit into `artifacts/runs/Ski-captures/` (`perf --size 2560x1440`: trace.json) |
 | `relief` | Hillshade of the engine-free terrain (`--compare <rev>`) |

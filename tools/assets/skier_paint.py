@@ -4,6 +4,8 @@
 paint.mjs lays colour down on a 2D canvas at load time: brush strokes of nearby tones, a dry pass, ink at the edges,
 and for each ski a top sheet, a base and a sidewall. Here the same strokes, from the same seeded generator in the same
 order, are drawn once with PIL at 2x and scaled down; the PNGs are committed. Run again only if paint.mjs changes.
+The lettering is ours: the web prototype's skis carry real makers' names, which an app in a store may not
+(docs/app-store.md), so these are house skis.
 
   Textures/Skier/paint-<colour hex>-<seed>.png   paintedMaterial(hex, {seed}), 128 x 128
   Textures/Skier/ski-<id>.png                    skiMaterial(id), 1024 x 320
@@ -259,17 +261,17 @@ def art_race(cv, rnd):
         stroke(cv, rnd, W * 0.22, edge, W * 0.8, edge, 3, "#d7f205", 0.95)
 
     def words(y, mirror):
-        letter(cv, rnd, "HEAD", W * 0.555, y + 2, 82, "#121317", spacing=4, mirror=mirror, dry="#f4f3ee")
-        letter(cv, rnd, "WORLDCUP REBELS", W * 0.24, y - 14, 21, "#121317", spacing=2, mirror=mirror)
-        letter(cv, rnd, "e-GS RD", W * 0.24, y + 16, 19, "#e3262d", spacing=2, mirror=mirror)
-        letter(cv, rnd, "HEAD", W * 0.03, y, 34, "#f4f3ee", spacing=2, mirror=mirror)
-        letter(cv, rnd, "REBELS", W * 0.885, y, 26, "#d7f205", spacing=1, mirror=mirror)
+        letter(cv, rnd, "YARDSALE", W * 0.45, y + 2, 60, "#121317", spacing=3, mirror=mirror, dry="#f4f3ee")
+        letter(cv, rnd, "GATECRASHER", W * 0.24, y - 14, 21, "#121317", spacing=2, mirror=mirror)
+        letter(cv, rnd, "SLALOM", W * 0.24, y + 16, 19, "#e3262d", spacing=2, mirror=mirror)
+        letter(cv, rnd, "165", W * 0.05, y, 34, "#f4f3ee", spacing=2, mirror=mirror)
+        letter(cv, rnd, "RACE", W * 0.9, y, 26, "#d7f205", spacing=1, mirror=mirror)
 
     on_both(words)
     b0 = 2 * BAND
     wash(cv, rnd, rect(0, b0, W, BAND), (0, b0, W, BAND), 0x121317, size=12, vary=0.25)
-    letter(cv, rnd, "HEAD", W * 0.3, b0 + BAND / 2 + 3, 92, "#f4f3ee", spacing=10, dry="#121317", mirror=True)
-    letter(cv, rnd, "WORLDCUP REBELS", W * 0.68, b0 + BAND / 2, 24, "#d7f205", spacing=2, mirror=True)
+    letter(cv, rnd, "YARDSALE", W * 0.29, b0 + BAND / 2 + 3, 62, "#f4f3ee", spacing=6, dry="#121317", mirror=True)
+    letter(cv, rnd, "GATECRASHER", W * 0.72, b0 + BAND / 2, 24, "#d7f205", spacing=2, mirror=True)
     wash(cv, rnd, poly([(W * 0.2, b0), (W * 0.235, b0), (W * 0.275, b0 + BAND), (W * 0.24, b0 + BAND)]), (W * 0.2, b0, W * 0.08, BAND), 0xD7F205, size=7, vary=0.1)
     return 0x121317
 
@@ -297,17 +299,17 @@ def art_all_mountain(cv, rnd):
         stroke(cv, rnd, W * 0.1, e, W * 0.78, e, 2.5, "#ee7a1e", 0.9)
 
     def words(y, mirror):
-        letter(cv, rnd, "ENFORCER", W * 0.4, y, 60, "#e9e6df", spacing=5, mirror=mirror, outline=True)
+        letter(cv, rnd, "LOST POLE", W * 0.38, y, 54, "#e9e6df", spacing=5, mirror=mirror, outline=True)
         letter(cv, rnd, "94", W * 0.715, y, 60, "#ee7a1e", mirror=mirror, dry="#1d2026")
-        letter(cv, rnd, "NORDICA", W * 0.1, y - 4, 30, "#e9e6df", spacing=3, mirror=mirror, italic=False)
+        letter(cv, rnd, "YARDSALE", W * 0.1, y - 4, 30, "#e9e6df", spacing=3, mirror=mirror, italic=False)
         letter(cv, rnd, "ALL MOUNTAIN", W * 0.105, y + 24, 13, "#9aa0aa", spacing=3, mirror=mirror, italic=False, weight=700)
 
     on_both(words)
     b0 = 2 * BAND
     wash(cv, rnd, rect(0, b0, W, BAND), (0, b0, W, BAND), 0xD3302A, size=12, vary=0.12)
     wash(cv, rnd, rect(W * 0.8, b0, W * 0.2, BAND), (W * 0.8, b0, W * 0.2, BAND), 0x16181D, size=9, vary=0.25)
-    letter(cv, rnd, "NORDICA", W * 0.16, b0 + BAND / 2 + 3, 84, "#f4f1ea", spacing=14, italic=False, dry="#d3302a", mirror=True)
-    letter(cv, rnd, "ENFORCER 94", W * 0.825, b0 + BAND / 2, 24, "#ee7a1e", spacing=2, mirror=True)
+    letter(cv, rnd, "YARDSALE", W * 0.14, b0 + BAND / 2 + 3, 80, "#f4f1ea", spacing=12, italic=False, dry="#d3302a", mirror=True)
+    letter(cv, rnd, "LOST POLE 94", W * 0.815, b0 + BAND / 2, 20, "#ee7a1e", spacing=2, mirror=True)
     return 0x1D2026
 
 
@@ -347,10 +349,10 @@ def art_powder(cv, rnd):
             px, py = nx, ny
 
     def words(y, mirror):
-        letter(cv, rnd, "ATOMIC", W * 0.865, y, 30, "#1a2148", spacing=3, mirror=mirror, weight=900)
-        letter(cv, rnd, "BENT", W * 0.33, y - 12, 34, "#fbf3dc", spacing=3, mirror=mirror)
+        letter(cv, rnd, "YARDSALE", W * 0.86, y, 20, "#1a2148", spacing=3, mirror=mirror, weight=900)
+        letter(cv, rnd, "SNORKEL", W * 0.245, y - 12, 34, "#fbf3dc", spacing=3, mirror=mirror)
         letter(cv, rnd, "110", W * 0.435, y - 12, 34, "#f5cf5a", spacing=1, mirror=mirror)
-        letter(cv, rnd, "CHETLER", W * 0.335, y + 20, 15, "#fbf3dc", spacing=5, mirror=mirror, italic=False, weight=700)
+        letter(cv, rnd, "POWDER", W * 0.335, y + 20, 15, "#fbf3dc", spacing=5, mirror=mirror, italic=False, weight=700)
 
     on_both(words)
     b0 = 2 * BAND
@@ -361,8 +363,8 @@ def art_powder(cv, rnd):
             nx, ny = W * (0.06 + 0.88 * i / 26), b0 + BAND * at + math.sin(i * 0.55 + k * 1.7) * 15
             stroke(cv, rnd, px, py, nx, ny, w, css(c), 0.9)
             px, py = nx, ny
-    letter(cv, rnd, "ATOMIC", W * 0.3, b0 + BAND / 2 + 3, 80, "#1a2148", spacing=12, dry="#f2ead8", mirror=True)
-    letter(cv, rnd, "BENT 110", W * 0.76, b0 + BAND / 2, 26, "#e8743a", spacing=3, mirror=True)
+    letter(cv, rnd, "YARDSALE", W * 0.2, b0 + BAND / 2 + 3, 76, "#1a2148", spacing=8, dry="#f2ead8", mirror=True)
+    letter(cv, rnd, "SNORKEL 110", W * 0.76, b0 + BAND / 2, 26, "#e8743a", spacing=3, mirror=True)
     return 0xF2EAD8
 
 

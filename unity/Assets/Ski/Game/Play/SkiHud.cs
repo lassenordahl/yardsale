@@ -70,6 +70,9 @@ namespace Ski.Game
             public Label Kind, Metres;
         }
 
+        /// <summary>The page docs/store/privacy.html is published at; the App Store listing names the same one.</summary>
+        public const string PrivacyPolicyUrl = "https://lassenordahl.com/yardsale/privacy";
+
         /// <summary>The page around the picture: header and footer (C).</summary>
         public bool Chrome
         {
@@ -210,12 +213,12 @@ namespace Ski.Game
             wipeTitle = Text(wipeoutCard, "", "strong");
             wipeText = Text(wipeoutCard, "");
             var wipeButtons = Add(wipeoutCard, new VisualElement(), "buttons");
-            wipeButtons.Add(Chip("Stand up here · Space", () => { if (Game.Session.WipedOut) Game.Session.StandUp(); }));
-            wipeButtons.Add(Chip("Summit · T", () => Game.Session.Summit()));
+            wipeButtons.Add(Chip(phone ? "Stand up here" : "Stand up here · Space", () => { if (Game.Session.WipedOut) Game.Session.StandUp(); }));
+            wipeButtons.Add(Chip(phone ? "Summit" : "Summit · T", () => Game.Session.Summit()));
             finishCard = Add(over, new VisualElement(), "card", "hidden");
             finishTitle = Text(finishCard, "", "strong");
             finishText = Text(finishCard, "");
-            Add(finishCard, new VisualElement(), "buttons").Add(Chip("Lift to the summit · T", () => Game.Session.Summit()));
+            Add(finishCard, new VisualElement(), "buttons").Add(Chip(phone ? "Lift to the summit" : "Lift to the summit · T", () => Game.Session.Summit()));
         }
 
         Guide MakeGuide(int side)
@@ -257,7 +260,7 @@ namespace Ski.Game
             }
 
             // Header: the title, the Mountain dial, Feel.
-            Text(header, "Ski", "title");
+            Text(header, Application.productName, "title");
             var dials = Add(header, new VisualElement(), "dials");
             Text(dials, "Mountain");
             sizeSlider = Range(dials, 25, 300, (float)s.SizePct, v =>
@@ -276,6 +279,8 @@ namespace Ski.Game
             feelChip = Chip("Feel", ToggleFeel);
             feelChip.tooltip = "Every number behind how the skier feels (F)";
             actions.Add(feelChip);
+            // The App Store wants the privacy policy reachable inside the app (guideline 5.1.1).
+            if (phone) actions.Add(Chip("Privacy", () => Application.OpenURL(PrivacyPolicyUrl)));
             // The phone has no C key: Done puts the menu (and the feel panel) away.
             if (phone) actions.Add(Chip("Done", () => { if (FeelOpen) ToggleFeel(); Chrome = false; }));
 
@@ -316,7 +321,7 @@ namespace Ski.Game
                 (cam.Tilt, cam.Orbit, cam.Lens, cam.High, cam.Distance) = (d.Tilt, d.Orbit, d.Lens, d.High, d.Distance);
                 saveCameraAt = Time.unscaledTime + 0.5f;
             }, "small"));
-            Text(footer, ShellText.Help, "help");
+            Text(footer, phone ? ShellText.PhoneHelp : ShellText.Help, "help");
 
             // The ski picker.
             var chips = Add(skis, new VisualElement(), "ski-chips");
@@ -365,10 +370,10 @@ namespace Ski.Game
                 padView.SetSki(Skis.Get(ski).Name);
             }
             shell.Phone = TouchSkiInput.Present || phone;
-            if (shell.Phone)
+            if (shell.Phone && (!ShotCapture.Requested || LaunchArgs.Has("-ski-howto")))
             {
                 howto = Add(main, new VisualElement(), "howto");
-                foreach (var (bold, rest) in ShellText.HowTo) Text(howto, bold.Length > 0 ? $"<b>{bold}</b>{rest}" : rest);
+                foreach (var (bold, rest) in phone ? ShellText.PhoneHowTo : ShellText.HowTo) Text(howto, bold.Length > 0 ? $"<b>{bold}</b>{rest}" : rest);
                 howtoUntil = Time.unscaledTime + 6;
             }
 

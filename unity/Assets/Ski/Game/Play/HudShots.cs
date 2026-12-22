@@ -23,6 +23,7 @@ namespace Ski.Game
             ShotCapture.Shots["finish"] = _ => Finish();
             ShotCapture.Shots["wipeout"] = _ => Wipeout();
             ShotCapture.Shots["phone"] = _ => Phone();
+            ShotCapture.Shots["loading"] = _ => Loading();
         }
 
         static readonly Func<int, HeldKeys> LinkedTurns = f => (f / 90) % 2 == 0 ? new HeldKeys { Left = true } : new HeldKeys { Right = true };
@@ -83,7 +84,7 @@ namespace Ski.Game
 
         /// <summary>
         /// The phone layout (run it with <c>-ski-phone</c> at a phone's size, e.g. 2556x1179): mid-run on the giant
-        /// slalom with the on-screen controls, a thumb on ◀ and one on JUMP; <c>-ski-views</c> opens the views menu.
+        /// slalom with the on-screen controls, a thumb on ◀ and one on JUMP; <c>-ski-views</c> opens the views menu, <c>-ski-menu</c> the page chrome.
         /// </summary>
         static IEnumerator Phone()
         {
@@ -91,7 +92,7 @@ namespace Ski.Game
             yield return Start(LinkedTurns, g =>
             {
                 game = g;
-                g.Session.Drop("Course");
+                g.Session.Drop(LaunchArgs.Value("-ski-drop", "Course"));
             });
             if (game == null) yield break;
             var frames = (int)LaunchArgs.Float("-ski-frames", 240);
@@ -104,7 +105,8 @@ namespace Ski.Game
                 yield break;
             }
             static (double, double) Centre(PadRect r) => (r.X + r.W / 2, r.Y + r.H / 2);
-            if (LaunchArgs.Has("-ski-views"))
+            if (LaunchArgs.Has("-ski-menu")) game.Hud.Chrome = true;
+            else if (LaunchArgs.Has("-ski-views"))
             {
                 var (vx, vy) = Centre(pad.Rects[(int)PadKey.Views]);
                 pad.Begin(90, vx, vy);
@@ -120,6 +122,13 @@ namespace Ski.Game
             for (var i = 0; i < 5; i++) yield return null;
             Debug.Log($"[Ski] Phone shot: {Screen.width}x{Screen.height}, {MobileTier.Dpi:0} dpi, insets {MobileTier.Insets}, " +
                       $"quality {QualitySettings.names[QualitySettings.GetQualityLevel()]}, views open {pad.ViewsOpen}.");
+        }
+
+        /// <summary>The loading screen, over a mountain that is still being built.</summary>
+        static IEnumerator Loading()
+        {
+            LoadingScreen.Show(SkiGame.Create(LaunchArgs.Float("-ski-seed", 178)));
+            for (var i = 0; i < 20; i++) yield return null;
         }
 
         static IEnumerator Finish()

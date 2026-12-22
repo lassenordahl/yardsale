@@ -12,6 +12,10 @@ namespace Ski.Sim.Play
         public const string Help =
             "←/→ turn toward that side of the screen · Shift or ↓ with them to slide and check speed · ↓ alone when slow: pole push · ↑ tuck; from a standstill hold ↑ to hike up the hill (←/→ aim) · hold Space, let go to pop · in the air ←/→ spin, ↑/↓ flip · 1 2 3 skis · B plant a beacon, R restart there (Shift+B removes it) · T summit · F feel · N night and back.";
 
+        /// <summary>Beyond the web game: the help line for the phone's on-screen controls.</summary>
+        public const string PhoneHelp =
+            "◀ ▶ turn toward that side of the screen, spin in the air · hold JUMP to crouch, let go to pop · TUCK for speed; from a standstill, hike up the hill · SLIDE with a side to check speed, alone when slow to push · TUCK or SLIDE in the air to flip · VIEWS drops you somewhere else · RETRY restarts the course · LIFT goes to the summit.";
+
         /// <summary>view.js updateHud's hike line, keyboard and phone.</summary>
         public static string Hike(bool hiking, bool phone) => hiking
             ? phone ? "Hiking · hold a side to aim · let go to stop" : "Hiking · ←/→ aim · let go of ↑ to stop"
@@ -23,6 +27,13 @@ namespace Ski.Sim.Play
             ("Hold a side", " to turn that way"), ("Drag down", " to slide and check speed"),
             ("Flick up", " to jump: both thumbs straight, one to spin"), ("Both thumbs down", " when slow: pole push"),
             ("Push a thumb up", " when stopped: hike uphill"), ("", "In the air: press a side to spin, drag to flip"),
+        };
+
+        /// <summary>Beyond the web game: the same first-run card for the phone's on-screen controls.</summary>
+        public static readonly (string bold, string rest)[] PhoneHowTo =
+        {
+            ("Hold ◀ or ▶", " to turn that way"), ("SLIDE", " with a side to check speed"), ("Hold JUMP", ", let go to pop"),
+            ("TUCK", " to go fast, or to hike when stopped"), ("", "In the air: ◀ ▶ to spin, TUCK or SLIDE to flip"),
         };
 
         /// <summary>skis.mjs blurbs (SkiDef has no blurb: the card is the shell's).</summary>

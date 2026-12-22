@@ -24,7 +24,7 @@ namespace Ski.Game
             Stage.Build();
             // Play at the display's rate; captures and play tests run unpaced.
             QualitySettings.vSyncCount = 1;
-            SkiGame.Create(LaunchArgs.Float("-ski-seed", 178));
+            LoadingScreen.Show(SkiGame.Create(LaunchArgs.Float("-ski-seed", 178)));
         }
     }
 }

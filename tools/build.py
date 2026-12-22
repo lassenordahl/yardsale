@@ -18,6 +18,7 @@ import argparse
 import hashlib
 import json
 import os
+import plistlib
 import shutil
 import subprocess
 import sys
@@ -27,7 +28,7 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import host  # noqa: E402
 
-RECIPE = "2"
+RECIPE = "3"
 SOURCE_DIRS = ("Assets", "Packages", "ProjectSettings")
 ROOT = Path(__file__).resolve().parents[1]
 SHARED = ROOT / "unity"
@@ -157,6 +158,18 @@ def print_log_errors(log: Path) -> None:
 IOS_CACHE = host.HOST.build_root() / "ski-ios"
 
 
+def finish_ios_plist(xcode: Path, build_number: str | None = None) -> None:
+    """What the App Store asks of Info.plist that Unity has no setting for, and the upload's build number."""
+    path = xcode / "Info.plist"
+    info = plistlib.loads(path.read_bytes())
+    # No encryption of our own (the game has no networking at all): skips the export question on every upload.
+    info["ITSAppUsesNonExemptEncryption"] = False
+    info["LSApplicationCategoryType"] = "public.app-category.sports-games"
+    if build_number:
+        info["CFBundleVersion"] = build_number
+    path.write_bytes(plistlib.dumps(info, sort_keys=False))
+
+
 def ios_support(binary: Path) -> Path | None:
     """The Editor's iOS Build Support module, or None when it is not installed."""
     candidates = [binary.parent / "Data/PlaybackEngines/iOSSupport",  # Windows and Linux
@@ -200,6 +213,7 @@ def build_ios(force: bool = False) -> int:
             print(f"iOS export failed (exit {code}).")
             print_log_errors(log)
             return 1
+        finish_ios_plist(xcode)
         record_path.write_text(json.dumps({"fingerprint": current, "builtUtc": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()),
                                            "seconds": round(time.monotonic() - started, 1), "log": str(log)}, indent=2) + "\n")
         print(f"Exported the Xcode project to {xcode} in {time.monotonic() - started:.0f} s.")

@@ -997,3 +997,28 @@ the screen, near-flat ground and the downhill side are unchanged there.
 Departure from the web, deliberate: `SkiControls.HoldOnSnow = false` is the web's rule.
 
 Not changed: the rider rides a smoothed copy of the terrain, 10–30 cm off the drawn snow in the one trace looked at.
+
+## App Store prep — house skis, icon, loading screen, listing, `release ios` (2026-12-22)
+
+Lasse's ask: everything for the App Store that can be done before the developer account exists. His own list, in order, is
+`docs/app-store.md`.
+
+- **Real brands removed** (App Review guideline 5.2). The skis were painted and named as Atomic, HEAD and Nordica models;
+  they are now the Yardsale Gatecrasher (race), Lost Pole 94 (all-mountain) and Snorkel 110 (powder), in the same
+  colours. `RampPaint.png` (Red Bull's logo) and `poses.json` (video sources and athletes' names) were unused but
+  shipped; both are gone, and so is `ramp_paint.py`. A look departure from the web version, on purpose.
+- **Icon** (`tools/assets/app_icon.py`), **loading screen** (`LoadingScreen`), "Yardsale" under the icon on iOS.
+- **Phone text**: the first-run tips, the help line and the wipeout and finish buttons name the on-screen controls, not
+  keys or gestures. MENU has a Privacy button (guideline 5.1.1).
+- **Settings**: iPhone only (iPad untried), build number 1, hardware statistics off, encryption answered in Info.plist.
+- **`tools/dev release ios`**: `--check` lists what is missing; without it, export, archive and sign; `--upload` sends it.
+- **Store**: `docs/store/` has the listing text, privacy policy and five screenshots at two iPhone sizes.
+
+**Tested.** On the Mac for the first time: the iOS export, and the ARM64 compile and link of all the game's native code
+(IL2CPP and Burst, `UnityFramework` target, Xcode 15.4, unsigned). TESTRESULT
+
+**Not tested.** The whole app target (Xcode 15.4 here has no iOS platform), signing, archive and upload (they need the account
+and Xcode 26 or later), and anything on an iPhone.
+
+**Needs you.** `docs/app-store.md`, from the top. Also seen in the captures: a signpost can cover the race clock on the
+phone layout.
