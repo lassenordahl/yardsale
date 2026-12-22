@@ -609,3 +609,281 @@ and a ragdoll that flies off after a hit. All four, measured in the player:
 Next: a few 70–200 ms stalls remain in paced play with the main thread idle (GPU or driver side); the snow-track
 upload (one staging texture applied and copied per dirty tile) is the first suspect. Measurements were noisy while
 another session ran its own player.
+
+## Beyond the web game — time trial, finish lines, rock skids, bouncier gates, a superpipe (2026-12-21, Windows)
+
+Built and checked on the Windows PC (branch `claude/kirkwood-race-iphone`), the first slice made there.
+
+**Windows tooling.** `tools/host.py` has a `WindowsHost` (the Unity CLI under `%LOCALAPPDATA%`, `.exe` names, process
+checks without signals, `taskkill` only for trees it started), and `build` makes a Windows 64-bit player
+(`SKI_BUILD_TARGET`, read by `SidePlayBuild`). `doctor`, `check fast`, `warm`, `build`, `verify startup`, `capture`
+and `lint` all pass on Windows. Set `SKI_BUILD_ROOT` to a roomy drive: the cache clone and the player are large.
+
+**What landed.** All of it is the owner's ask, beyond the web version, so each is a departure on purpose:
+
+- **Time trial** (`RaceClock`, engine-free): crossing a course's first gate starts the clock, its finish line stops it
+  (both interpolated inside the frame), the session keeps the best per course. Skiing 22 m outside the piste or a drop
+  elsewhere abandons the run. **G** (`SkiCommand.RaceRestart`, behind the input adapter, so touch can bind it later)
+  puts the skier 7 m above the first gate of the course being run, or else the nearest one, clock reset.
+  The HUD (`HudRace`) shows the course, the time (tenths running, hundredths at the finish), first time / new best /
+  best, and the key.
+- **Finish lines** (`FinishPaint`): a checkered line across the piste a little over a gate spacing past the last gate,
+  two posts and a FINISH banner (`Textures/FinishBanner.png`, `tools/assets/race_signs.py`).
+- **Bouncier gates** (`GateSpring.Bouncy`, 160/4 against the web's 190/8): a skied-through pole whips back further
+  and shivers longer, and still stands still within 6 s.
+- **Rock skids** (`RockSkid`): bare rock up to 32° is skidded down, steering cut to 15% and rubbing harder; from 40°
+  it throws as on the web. The rocky-run test now uses 45° rock (it was 15°).
+- **Superpipe** (`Superpipe`, `PipePaint`): 6.7 m walls, 20 m lip to lip, a 6.7 m-radius transition steepened to 80°
+  at the coping (a height field cannot go vertical), 160 m long at 16–20°, decks, entry and exit ramps, and a run-out.
+  Seed 178's core is 30–50° and crowded, so the pipe is cut into the slope and built up out of it (banks blend back to
+  the snow over 10 m; the core ground is carved under it, faces included), on the open core site that moves the least
+  snow (about ±16 m here). Sponsor banners on the decks and an arch at the drop-in, for **FIZZBOLT**, a made-up energy
+  drink (`Textures/PipeBanner.png`). Drop into it from the **Pipe** view. **Lock-in** (`IAirGuide`): a launch off a
+  wall is held in the pipe's vertical plane and brought down 0.7 m inside the coping it left, the skis turned to face
+  down that wall (unless the rider spins); the bottom runs out onto the slope.
+
+Captures (seed 178, fixed steps, scripted keys; `tools/dev capture race | race-finish | pipe | pipe-wide`):
+
+![the clock running on the slalom](captures/trial-race-clock.png)
+![over the finish line](captures/trial-race-finish.png)
+![off the wall, held in the pipe](captures/trial-pipe-air.png)
+![the drop-in](captures/trial-pipe-dropin.png)
+
+**Tested.** `check fast` 154 passed (new: `RaceClockTests` including both seed-178 courses run from a restart by a
+scripted line — giant slalom 0:12.81 over 165 m, slalom 0:16.70 over 253 m; `GateBounceTests`; `RockSkidTests`;
+`SuperpipeTests`: profile, surface slope, a launch held and landed on the same wall at 18 m/s, the same launch drifting
+out without the lock, a spin left alone, the run-out, seed 178's site clear of runs, lifts, floodlights and trees, and
+no ground vertex or face through the pipe). The full warm EditMode set passed (185), the web parity goldens are
+unchanged (the horizon bake is checked on the uncarved ground), `build`, `verify startup` and the captures above pass.
+The session frame on the furnished world still allocates nothing.
+
+**Not tested.** Feel: how the pipe rides by hand, whether 18 m/s into the wall is reachable from the drop-in, how
+strong the lock-in should be, the rock skid's 32–40° band and the gates' bounce are untuned by play. The time trial's
+HUD on a phone, and touch for the restart (no button yet). Nothing was run on the Mac or an iPhone.
+
+**Needs you.**
+- Ride the pipe and the courses; the knobs are `RockSkid` (degrees, steering, rub), `GateSpring.Bouncy`,
+  `Superpipe.LandIn` and the guide's rates in `Superpipe.GuideAir`.
+- The pipe's earthworks on seed 178 are big (cut and fill up to about 16 m, banks up to 50°+): fine to you, or should
+  it go somewhere the mountain is gentler (off the core), or shorter than 160 m?
+- A touch button for the race restart.
+- A row of soft lighter patches shows along the shaded wall in the in-pipe capture; not chased.
+
+## Kirkwood dressing — crags, lift loading areas and fences, cabins under the snow (2026-12-21, Windows)
+
+Branch `claude/kirkwood-race-iphone`. The owner's asks, all beyond the web version (departures on purpose): more
+substantial rock coming out of the mountain with several rock types, metal fences and little loading areas at the
+lifts, cabins sometimes under the snow, and models painted like the trail maps. Reference notes and links (no images,
+most are copyrighted): `docs/kirkwood-refs.md`.
+
+- **Crags** (`Sim/World/Crags.cs`, `Game/World/CragField.cs`, `Shaders/Rock.shader`): seeded outcrops where the
+  ground already shows rock or is steep and bare (cover below 1.2%), kept off runs, catwalks, lifts, lift areas, the
+  15 m round every terminal, drifts, lamps, stages and trees. Four kinds: towers (stacked, knobbly beds narrowing up,
+  5–15 m like The Wall's pinnacles), cliff bands, fins and boulder fields; four rock types by zone: breccia (pale
+  angular clasts in a dark matrix), andesite (jointed, sheeted), rusty banded, granite (speckled, rounded, lichen).
+  Volcanic types show lahar-bed ledges with snow on them, as on the Carson Spur. Faceted, flat-shaded, cast shadows.
+  About 37 on seeds 178 and 42. They are solid as rock: the skier crashes into them with reason `rock` (chips fly).
+- **Lift areas** (`Sim/World/LiftAreas.cs`, `Sim/Paint/LiftAreaPaint.cs`): at the bottom of each lift a packed pad
+  graded flat into the slope (about 12 by 8 m, 1.5% up the line, banks easing back over 3 m), a rope maze in four switchbacks,
+  galvanised side and front rails with dark caps and a yellow sign, the blue LOAD board under the up-going chairs and
+  a red operator shack. At the top an unload ramp off the chair side, galvanised railing round the back of the
+  terminal and along the ramp's far edge, and slatted wooden snow fences. A piece is left out (never moved) when
+  something is in its way; each end is tried on both sides of the line. Snow fences across the line stand only on a
+  crest (the ground beyond rises no more than 0.5 m): one across the slope above a top station on seed 178 caught
+  the perf run's skier for 25 s, so a fence along the line was added on the far side instead.
+- **Cabins under the snow** (`Sim/World/BuriedCabins.cs`): about a third of the cabins with room stand drifted to
+  the eaves (the roof on a hump), a third wholly under (a smooth mound with the chimney and its smoke), the rest as
+  before. The drifts and the pads are snow: they are raised into both the drawn and the bare mesh, the skier rides
+  over them, and the chimney is solid. Parity checks undo them (`WorldResult.Drifts`) as they undo the pipe.
+- **Trail-map paint**: the rock shader's palette is from Kirkwood photos and the Niehues painting (dark warm rock,
+  slate-blue shade, snow lines on the ledges); the lift pieces use the painted-stroke meshes like the rest.
+
+Captures (seed 178, sun at 11, fixed camera, skier for scale; `tools/dev capture crags | crags-far | lift-bottom |
+lift-top | buried | buried-eaves`, `-ski-index` picks which one, `lift-top` here is `-ski-index 2`):
+
+![a breccia tower close by](captures/dress-crags.jpg)
+![the same from afar](captures/dress-crags-far.jpg)
+![a lift's loading area](captures/dress-lift-bottom.jpg)
+![a lift's top: ramp, railings, snow fences](captures/dress-lift-top.jpg)
+![a cabin wholly under: the chimney](captures/dress-buried.jpg)
+![a cabin drifted to the eaves](captures/dress-buried-eaves.jpg)
+
+**Perf** (`capture perf --size 2560x1440`, twice each, same machine): before p50 3.21 / 3.26 ms, p99 6.53 / 6.65 ms,
+GPU p50 2.97 / 3.00 ms; after p50 3.37 / 3.31 ms, p99 6.72 / 6.76 ms, GPU p50 3.04 / 2.96 ms. Heap growth 343–356
+KB/s after against 330–403 before, at most one collection either way. World build at load is about 0.6 s longer
+(world 5.0 → 5.6 s, resort 0.56 → 0.78 s).
+
+**Tested.** `check fast` 167 passed (new `WorldDressTests`: crags on rock and off everything else on seeds 178 and
+42, the same for a seed, closed outward-facing meshes standing out of the snow, the skier hits one as rock; every lift
+has a loading area and top railings; the pad is flat and the skier stands on it; cabins drifted in with snow to ski
+over; an under cabin's chimney shows and the skier rides over it; the summit run gets down with every fence, railing
+and crag solid). Warm EditMode 198 passed (web parity goldens unchanged), `lint`, `build`, `verify startup`, the six
+captures above (looked at) and the perf runs pass.
+
+**Not tested.** By hand: riding into the rails, fences and crags, the maze as a skier (its ropes make the skier duck,
+it does not queue). The summit-run test did not reproduce the snow-fence catch headless (its camera differs); the
+player's perf run did, and is clean now. Nothing on the Mac or an iPhone (the crag shader is new on Metal).
+
+**Needs you.**
+- The towers still read a little like tall columns with stripes from close by; the breccia clasts are dabs, not
+  chips. More or fewer crags (about 37 now), and taller?
+- Burial share (a third under, a third to the eaves) and how big the mounds are.
+- The bottom pads' earthworks (12 by 8 m, banked over 3 m) and the dark railing caps (Kirkwood's are dark green; orange instead?).
+- "Paint models like the trail map" was done for the new rock and lift pieces only; a pass over the trees, cabins
+  and terminals to the Niehues palette (`docs/kirkwood-refs.md`) is not done.
+
+## iPhone prep — touch controls, phone HUD, iOS settings, a mobile tier, `build ios` (2026-12-21, Windows)
+
+Branch `claude/kirkwood-race-iphone`. The owner's ask: prepare the game to run on an iPhone. This PC has no iOS
+Build Support module, so everything up to the Xcode export was done and checked here; the export, Xcode, Metal on an
+Apple GPU and the device itself were **not** run. Steps for the Mac and what to check: `docs/ios.md`.
+
+- **Touch controls** (beyond the web game, whose touch is gestures only; a departure on purpose). `TouchPad`
+  (engine-free) lays out thumb-sized controls in millimetres inside the safe area and turns fingers into the
+  keyboard's `HeldKeys` and one-shot taps: ◀ ▶ (17 mm), JUMP (20 mm round; Space, and stand up), TUCK and SLIDE
+  (14 mm; ↑ and ↓, so tricks in the air work as on the keys), and a top row VIEWS / ski / RETRY (G) / LIFT (T) /
+  MENU (C). VIEWS opens the landmark drops as chips (Pipe included) over the thumb controls. Multi-touch; a thumb may
+  slide to the other control of its cluster and keeps holding when it wanders. `TouchPadInput` reads the Input
+  System's touch screen behind `ISkiInput` (plus `ISkiDrops` for a picked view, `SkiCommand.NextSki`);
+  `DeviceSkiInput` merges it with the keyboard and the web's picture gestures, and the controls claim their fingers
+  first so the picture never sees them. `TouchPadView` draws them (retained, no garbage). The owner's
+  `SkiControls.cs` and `SkiSession.cs` are untouched.
+- **Phone HUD.** On the phone layout the shell is scaled to about 0.18 mm a unit (`HudScale`: 11-unit type about
+  2 mm, from `Screen.dpi`), overlays sit inside `Screen.safeArea` (`.over`), the chrome starts hidden (MENU shows it,
+  Done hides it), the HUD line and race clock wrap in the room left of the top row, the ski card shows for a moment
+  when the ski changes, signposts stay above the thumb controls, cards move up the screen.
+- **iOS settings.** `com.lassenordahl.yardsale` (placeholder; it was `com.lassenordahl.ski`), landscape left/right
+  only, Metal only, IL2CPP ARM64 (Release), iOS 15.0 minimum, automatic signing with no team, no camera/microphone,
+  no accelerometer. `MobileTier.Apply` sets 60 fps, landscape autorotation and no screen sleep on a handheld.
+- **Mobile tier.** Quality level `Mobile` (iPhone and Android default) on `SkiURPMobile` / `SkiRendererMobile`: MSAA
+  2×, no HDR, shadows 1024² over 2 cascades to 160 m (400 m, 4 cascades, 2048² on desktop), no depth texture (no
+  shader of ours reads it), no lens flares, intermediate texture only when needed, FSR 1 for the paced render scale
+  (phones keep the web's 1500-pixel cap). Budgets (`MobileBudget`): shade bake 2048² (16 MB, not 64), tile workers
+  half the cores (1–3; desktop stays 2–4 from `SystemInfo.processorCount`). A desktop run that stood in for a phone
+  no longer leaves the next run on the mobile tier (players keep their quality level in prefs).
+- **Metal.** Every shader of ours (20) compiles for Metal, every pass, vertex and fragment (`PhoneTests`, with the
+  macOS Metal compiler since the iOS one is not installed). None uses geometry or tessellation stages; they use
+  StructuredBuffers in vertex programs and the ground's conservative depth (target 4.5), which Metal on A-series has.
+- **Tooling.** `tools/dev build ios` (`tools/build.py --target ios`) exports the Xcode project from its own cache
+  clone (`<cache>/ski-ios`, so the host's Library is never switched) with `-buildTarget iOS`; it stops with a clear
+  message when the iOS module is missing (as here). `SidePlayBuild` switches to iOS and pins IL2CPP/ARM64.
+- **Simulating a phone on a desktop.** `-ski-phone` (mouse as touch, 6.1-inch density, an iPhone 15's insets, the
+  mobile tier), `-ski-mobile` (tier only), `-ski-dpi`, `-ski-safe l,t,r,b`; capture shot `phone` (`-ski-views`).
+
+`tools/dev capture phone --size 2556x1179 --args=-ski-phone` (an iPhone 15 Pro on its side, thumbs on ◀ and JUMP);
+with `-ski-views`; and an iPhone SE (1334×750, 326 dpi, no insets):
+
+![phone controls](captures/phone-controls.jpg)
+![views menu](captures/phone-views.jpg)
+![iPhone SE](captures/phone-se.jpg)
+
+**Perf on Windows as a rough proxy** (RTX 2080, 16 cores, D3D12, `capture perf --size 2556x1179`; a desktop GPU
+says little about an Apple one): desktop tier frame p50 3.21 / 3.62 ms, p99 6.90 / 6.83 ms, GPU p50 2.87 / 3.36 ms;
+mobile tier at every pixel p50 2.41 ms, p99 4.85 ms, GPU 2.01 ms; mobile tier paced with the phone cap (render scale
+0.59, FSR) p50 1.58 ms, p99 3.42 ms, GPU 1.43 ms ([trace](captures/phone-mobile-tier-perf-trace.json)). Main thread
+about 1.1 ms either way. World build 5.7–5.8 s. Peak working set 1.06 GB (private 1.64 GB, D3D counts driver memory
+there), managed heap 361 MB.
+
+**Risks for the device, estimated:**
+- *Load time.* The world is built on worker threads (Burst jobs, `Task.Run`) while frames keep coming, so iOS's
+  launch watchdog is not at risk, but the screen shows only sky for roughly 8–15 s (two fast cores instead of
+  sixteen). A loading box is still not ported.
+- *Memory.* About 1.1 GB on Windows; within an iPhone with 6 GB (about 3 GB for an app), tight on 4 GB devices
+  (about 2 GB). The 361 MB managed heap and the 4096² tree-contact map (16 MB plus mips) are the next things to trim.
+- *Thermal.* Burst tile generation on 3 workers plus 60 fps; iOS drops to 30/15 fps when hot (already set).
+- *Burst/IL2CPP on ARM64*: standard, but this code has never been AOT-compiled for iOS.
+
+**Tested.** `check fast` 175 passed (new `TouchPadTests`: every control inside the safe area, apart and at least
+7.5 mm (thumb controls 14 mm and up) on five iPhones; held keys and multi-touch; sliding between controls; taps once;
+the views menu; a hidden pad; no garbage; scale and budgets). Warm EditMode 231 passed (new `PhoneTests`: scripted
+touches on an Input System touch screen through `TouchPadInput` and `DeviceSkiInput` — steer + jump + pop, slide to
+▶, tuck; every button one command; a picked view drops; the pad's fingers kept from the picture; all shaders for
+Metal; the iOS player settings; the Mobile tier and its asset). `lint`, `build`, `verify startup`, the captures above
+(looked at; the HUD/race box overlap with the top row on the SE and signposts under the thumbs were fixed after
+looking) and the desktop `hud` shot (layout unchanged).
+
+**Not tested.** Anything on an iPhone or a Mac: the iOS export (no module here), Xcode, signing, IL2CPP/Burst for
+ARM64, Metal on an Apple GPU, real `Screen.dpi` and `Screen.safeArea`, multi-touch on glass, frame rate, memory and
+heat. On Windows the touch path was tested with scripted Input System touches and the mouse-as-finger simulation,
+not real fingers. Feel of the controls (sizes, slide-over, JUMP for standing up) is untuned by play.
+
+**Needs you.**
+- On the Mac: the steps in `docs/ios.md` (install iOS Build Support, sign in to Xcode, pick your team, run).
+- The bundle id `com.lassenordahl.yardsale` is a placeholder; Xcode will ask for a unique one if it is taken.
+- Controls layout and sizes, and whether the web's picture gestures should stay on alongside the buttons.
+- Installing the iOS module on this PC needs an admin click (then `tools/dev build ios` can export here too).
+
+## Kirkwood paint — rock that comes out of the mountain, a clean loading pad, the map grade, the HUD run unbroken (2026-12-21, Windows)
+
+Branch `claude/kirkwood-race-iphone`. The owner's asks again ("more substantial rocks that come out of the mountain…
+new, fun textures for various rock types", "collect more examples of pictures from the ski maps… paint 3d models to
+look like it"), plus four problems seen in the lane 2–3 captures. All are departures from the web version on purpose.
+New references: `docs/kirkwood-refs.md` §6 (19 more trail-map close-ups, kept local).
+
+- **Crags rebuilt** (`Crags.cs`, `Rock.shader`). The towers were one brown column with evenly spaced white stripes and
+  polka-dot clasts. Now a tower is a broad main block (8–12 m across) with two to four pinnacles leaning off its
+  shoulders, one of them the summit, and a buttress or two downhill; bands are four to six overlapping blocks at
+  uneven heights with low aprons. Each piece is built in uneven beds with ledges set back here and there, corners that
+  stand out or cut back the whole way up (arêtes), tilted beds and broken tops; one painted tone per face. The shader
+  paints like the Niehues cliffs: three values (blue-violet shade, blue-grey half light, warm sun), brush streaks down
+  each face, dark wandering joints, warm light on the block tops, and snow in the ground's own colours on ledges and
+  tops in uneven amounts, dabbed across the faces in clumps, banked at the foot. The palette starts from the ground's
+  bare rock (`rockFace`). Types: breccia dark and mottled, andesite blue-grey and tightly jointed, rusty in soft muted
+  ochre–rust–plum beds, granite pale and rounded (boulders). No loops left (the clast search is gone): cheaper on the phone.
+- **Lift-bottom slabs** were the pad's corduroy and the load line: brush strokes given "up" as their across direction,
+  which stands a stroke's width on edge — 0.4 m white slabs all through the maze (and a blue one at the load line).
+  They are now bands of quads with every corner on the graded snow (`LiftAreaPaint.Band`), one tone a lane; the snow
+  fences' foot drifts lie flat too.
+- **HUD shot crash** (desktop `hud`, the scripted skier wiping out with "Hit something solid"): caused by lane 2. The
+  skier, linked-turning down from the summit, hit the top station's snow fence along the line (`LiftAreas`, route 0)
+  at frame 236. Snow fences are now skied through (a soft solid, like the web's soft objects: lath gives), drawn by
+  their own painter; railings and shacks stay solid. The `hud` shot now logs an error, and so fails its capture, if
+  the skier crashes during it. A rule keeping fences off every slope someone could come down was tried first: it left
+  no fences at all on seeds 178 and 42.
+- **Map grade** (`Painted.shader`, `Canopy.shader`): the painted structures (cabins, buried cabins' roofs, lift
+  stations and towers, railings, shacks) get a face light and the sun's shadow: the side away from the sun and
+  anything in shadow goes cool blue-violet, the sunlit side a touch warm, and strong pigments are muted toward warm
+  earth (the web's orange huts read nearer the maps' wood browns). The strokes' own colours are kept; nothing in
+  `Ski.Sim`'s paint changed, so the parity goldens stand. The firs' lit green moves from the web's cyan toward the
+  maps' blue-green. A light touch, one combined grade, not variants.
+
+Captures (seed 178, sun at 11 as lane 2's, same shots and angles; the crags shot picks the biggest crag, so with the
+new shapes it is a different crag than lane 2's; `-ski-index 31` is the rusty band, `34` granite boulders):
+
+![crags](captures/paint-crags.jpg)
+![crags from afar](captures/paint-crags-far.jpg)
+![a rusty band](captures/paint-crags-rusty.jpg)
+![granite boulders](captures/paint-crags-granite.jpg)
+![the loading pad, clean](captures/paint-lift-bottom.jpg)
+![a lift's top](captures/paint-lift-top.jpg)
+![a cabin under](captures/paint-buried.jpg)
+![to the eaves](captures/paint-buried-eaves.jpg)
+![the HUD run, before: crashed](captures/paint-hud-before.jpg)
+![the HUD run, after](captures/paint-hud.jpg)
+![crags on the Mobile tier](captures/paint-crags-mobile.jpg)
+
+Before: `dress-*.jpg` in the entry above.
+
+**Perf** (`capture perf --size 2560x1440`, twice each, this PC): desktop before p50 3.47 / 3.26 ms, p99 6.59 /
+6.85, GPU 3.24 / 2.96; after p50 3.34 / 3.44, p99 6.67 / 6.81, GPU 3.01 / 3.14. `-ski-mobile` before p50 2.57 /
+2.57, p99 5.05 / 5.04, GPU 2.23 / 2.22; after p50 2.57 / 2.70, p99 5.00 / 4.97, GPU 2.23 / 2.47. The same within
+noise. World build unchanged (5.6–5.7 s, resort 0.8 s). Heap growth 373–428 KB/s, at most one collection either way.
+
+**Tested.** `check fast` 178 passed (new: `ThePadsPaintLiesFlatOnTheSnow`, `SnowFencesAreSkiedThrough` including the
+HUD shot's crash spot; the crag tests hold for the new shapes: on rock, off everything, closed outward meshes, towers
+over 5 m, solid as rock). Warm EditMode 234 passed (every shader for Metal, `Rock`, `Painted` and `Canopy`
+included). `lint`, `build`, `verify startup`, the captures above (looked at, on the desktop and the Mobile tier) and
+the perf runs pass; the `hud` capture runs without a crash.
+
+**Not tested.** Nothing on the Mac or an iPhone (Metal compiled only by the editor's macOS compiler). Riding into
+the new crags and through the snow fences by hand. Night: the painted grade reads the main light, so painted
+structures are a little cooler and darker at night (only glanced at, not captured).
+
+**Needs you.**
+- Snow fences are now skied through (soft). If you'd rather they stay solid, they need a placement rule that keeps
+  them off any slope a skier can come down; the obvious one left none.
+- The crag look: three values, joints and snow dabs. The knobs are in `Rock.shader` (the per-type `litC` / `shadeC`,
+  the dab thresholds) and `Crags.Shape` (tower width and spire heights). Bigger or more crags?
+- The map grade is deliberately light (`Painted.shader`: the 0.74 saturation, the shade tint). Stronger, toward the
+  maps' wood browns, means changing the web palette itself (pigment.mjs ports), which the parity tests pin.
+- The pond boulders near some stations (web `Tarns.Boulders`) are still the web's grey-and-white blocks, not repainted.

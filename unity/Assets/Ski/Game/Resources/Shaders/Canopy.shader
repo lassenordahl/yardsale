@@ -79,8 +79,10 @@ Shader "Ski/Canopy"
                 float stroke = sin(540. * p.x + 128. * p.y + 630. * p.z + 2. * sin(160. * p.y + 200. * p.z)) * sin(336. * p.x - 420. * p.z - 41. * p.y);
                 float fleck = frac(52.982 * frac(dot(i.positionCS.xy, float2(.06711, .00584)))) - .5;
                 float light = smoothstep(-.30, .91, .59 * diffuse + .41 * key + stroke * .054 + fleck * .11);
-                float3 dark = _Larch > .5 ? float3(.062, .079, .145) : float3(.027, .09, .17);
-                float3 bright = _Larch > .5 ? float3(.59, .32, .17) : float3(.055, .54, .54);
+                // Beyond the web game (the owner's ask: trail-map paint): the firs' lit green moved from the web's cyan
+                // (.055 .54 .54) toward the deep blue-green of Niehues's forests, and their shade a little deeper.
+                float3 dark = _Larch > .5 ? float3(.062, .079, .145) : float3(.03, .085, .15);
+                float3 bright = _Larch > .5 ? float3(.59, .32, .17) : float3(.15, .48, .4);
                 float3 fir = lerp(dark, bright, light);
                 float3 snow = lerp(float3(.125, .31, .56), float3(1.03, 1.02, .97), light);
                 float3 color = lerp(fir, snow, wash.x) * (wash.y + .021 * stroke) + fleck * .045;

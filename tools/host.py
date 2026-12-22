@@ -1,7 +1,9 @@
 """The dev host's platform layer: Unity, caches, locks, processes, and the player layout.
 
-Ported from derailed's tools/host.py. Only macOS is supported (Host keeps the POSIX basics a Linux box would share).
+Ported from derailed's tools/host.py. macOS and Windows are supported (Host keeps the POSIX basics a Linux box
+would share).
 """
+import json
 import os
 import shutil
 import subprocess
@@ -200,8 +202,119 @@ class MacHost(Host):
         return _sysctl_int("kern.memorystatus_vm_pressure_level")
 
 
+class WindowsHost(Host):
+    """Windows: Unity's own layout (Editor/Unity.exe beside Editor/Data), a StandaloneWindows64 player."""
+
+    name = "win32"
+    player_target = "StandaloneWindows64"
+
+    def cache_root(self) -> Path:
+        return Path(os.environ.get("LOCALAPPDATA") or Path.home() / "AppData/Local")
+
+    def clone_tree(self, source: Path, target: Path) -> None:
+        shutil.copytree(source, target, symlinks=True, ignore=shutil.ignore_patterns("EditorInstance.json"))
+
+    def unity_cli(self) -> str | None:
+        hub_copy = self.cache_root() / "Unity/bin/unity.exe"
+        return super().unity_cli() or (str(hub_copy) if hub_copy.is_file() else None)
+
+    def editor_candidates(self, version: str) -> list[Path]:
+        roots = []
+        settings = Path(os.environ.get("APPDATA") or Path.home() / "AppData/Roaming") / "UnityHub/secondaryInstallPath.json"
+        try:
+            custom = json.loads(settings.read_text(encoding="utf-8"))
+        except (OSError, ValueError):
+            custom = None
+        if isinstance(custom, str) and custom:
+            roots.append(Path(custom))
+        roots.append(Path(os.environ.get("ProgramFiles") or "C:/Program Files") / "Unity/Hub/Editor")
+        return [root / version / "Editor/Unity.exe" for root in roots]
+
+    def exe(self, name: str) -> str:
+        return name + ".exe"
+
+    def player_binary(self, bundle: Path) -> Path:
+        return bundle / "Ski.exe"
+
+    def open(self, path) -> None:
+        os.startfile(str(path))  # noqa: S606
+
+    def file_in_use(self, path: Path) -> bool:
+        try:
+            handle = os.open(path, os.O_RDWR | getattr(os, "O_BINARY", 0))
+        except PermissionError:
+            return True
+        except OSError:
+            return False
+        os.close(handle)
+        return False
+
+    def try_lock(self, handle) -> bool:
+        import msvcrt
+        try:
+            msvcrt.locking(handle.fileno(), msvcrt.LK_NBLCK, 1)
+        except OSError:
+            return False
+        return True
+
+    def pid_alive(self, pid: int) -> bool:
+        # Never os.kill(pid, 0) here: on Windows it terminates the process.
+        if pid <= 0:
+            return False
+        import ctypes
+        kernel32 = ctypes.windll.kernel32
+        handle = kernel32.OpenProcess(0x1000, False, pid)
+        if not handle:
+            return False
+        try:
+            code = ctypes.c_ulong()
+            return bool(kernel32.GetExitCodeProcess(handle, ctypes.byref(code))) and code.value == 259
+        finally:
+            kernel32.CloseHandle(handle)
+
+    def kill_tree(self, pid: int) -> None:
+        """Kill pid and its descendants. Only call it on a process this tool started."""
+        _silent(["taskkill", "/F", "/T", "/PID", str(pid)])
+
+    def processes(self) -> list[tuple[int, int, str, str]] | None:
+        command = ("Get-CimInstance Win32_Process | Select-Object ProcessId,ParentProcessId,Name,CommandLine "
+                   "| ConvertTo-Json -Compress")
+        try:
+            listing = subprocess.run(["powershell", "-NoProfile", "-Command", command], capture_output=True, text=True, timeout=30)
+            rows = json.loads(listing.stdout or "[]")
+        except (OSError, subprocess.TimeoutExpired, ValueError):
+            return None
+        rows = [rows] if isinstance(rows, dict) else rows
+        return [(int(r["ProcessId"]), int(r["ParentProcessId"] or 0), r["Name"] or "", r["CommandLine"] or "") for r in rows]
+
+    def detached(self) -> dict:
+        return {"creationflags": 0x8 | 0x200}  # DETACHED_PROCESS | CREATE_NEW_PROCESS_GROUP
+
+    def load_average(self) -> float | None:
+        return None
+
+    def unity_process_memory(self) -> list[int] | None:
+        try:
+            listing = subprocess.run(["tasklist", "/FO", "CSV", "/NH", "/FI", "IMAGENAME eq Unity.exe"],
+                                     capture_output=True, text=True, timeout=5)
+        except (OSError, subprocess.TimeoutExpired):
+            return None
+        if listing.returncode != 0:
+            return None
+        sizes = []
+        for line in listing.stdout.splitlines():
+            fields = [field.strip('"') for field in line.split('","')]
+            if len(fields) >= 5 and fields[0] == "Unity.exe":
+                sizes.append(int("".join(ch for ch in fields[4] if ch.isdigit()) or 0) * 1024)
+        return sizes
+
+
 def detect() -> Host:
-    return MacHost() if sys.platform == "darwin" else Host()
+    if sys.platform == "darwin":
+        return MacHost()
+    if sys.platform == "win32":
+        return WindowsHost()
+    return Host()
 
 
 HOST = detect()

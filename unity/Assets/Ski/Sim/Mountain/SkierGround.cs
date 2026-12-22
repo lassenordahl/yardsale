@@ -11,7 +11,7 @@ namespace Ski.Sim.Mountain
     /// The rider works in metres; the mountain in its own units (<see cref="Units.Metre"/> to a metre): this is where
     /// the two meet for the rider.
     /// </summary>
-    public sealed class SkierGround : IRideTerrain
+    public sealed class SkierGround : IRideTerrain, IAirGuide
     {
         const double M = Units.Metre;
         public const double GroomedDepth = 0.03; // loose snow left on a groomed run, metres
@@ -121,6 +121,14 @@ namespace Ski.Sim.Mountain
             var y = InCore(mx, mz) ? coreSurface(mx, mz) + (Berm?.Invoke(mx, mz) ?? 0) : OuterY(mx, mz);
             onRamp = false;
             hard = 0;
+            // Beyond the web game: the superpipe, cut into the snow and built up out of it, is the snow in its footprint.
+            var pipe = World?.Pipe;
+            if (pipe != null && pipe.Surface(mx, mz, out var py, out _, out _))
+            {
+                y = py;
+                hard = 1;
+                onRamp = true;
+            }
             var ramps = World?.Ramps;
             if (ramps == null) return y;
             var ground = y;
@@ -173,6 +181,10 @@ namespace Ski.Sim.Mountain
 
         public V3 Normal(double x, double z)
         {
+            // On the superpipe its own slope: the wall is too steep and too tight for the soaked differences below.
+            var pipe = World?.Pipe;
+            if (pipe != null && pipe.Surface(x * M, z * M, out var py, out var gx, out var gz) && py >= VisualSurface(x * M, z * M, out _, out _) - 1e-9)
+                return V3.Unit(new V3(-gx, 1, -gz));
             const double e = 0.8;
             return V3.Unit(new V3((RideHeight(x - e, z) - RideHeight(x + e, z)) / (2 * e), 1, (RideHeight(x, z - e) - RideHeight(x, z + e)) / (2 * e)));
         }
@@ -306,7 +318,7 @@ namespace Ski.Sim.Mountain
             if (World == null) return false;
             if (Built != null && Built.Hit(p.X * M, p.Y * M, p.Z * M, r * M, out var b))
             {
-                hit = b.Soft ? new SolidHit { Kind = "rope", Soft = true, Keep = 0.97, Nx = b.Nx, Nz = b.Nz } : new SolidHit { Kind = "wall", Nx = b.Nx, Nz = b.Nz, Depth = b.Depth / M, Keep = 1 };
+                hit = b.Soft ? new SolidHit { Kind = "rope", Soft = true, Keep = 0.97, Nx = b.Nx, Nz = b.Nz } : new SolidHit { Kind = b.Rock ? "rock" : "wall", Nx = b.Nx, Nz = b.Nz, Depth = b.Depth / M, Keep = 1 };
                 return true;
             }
             long ix = (long)Math.Floor(p.X / 4), iz = (long)Math.Floor(p.Z / 4);
@@ -346,6 +358,12 @@ namespace Ski.Sim.Mountain
         }
 
         static double Lerp(double a, double b, double t) => a + (b - a) * t;
+
+        // --- the superpipe's hold on a flight (beyond the web game) ---
+
+        public bool Launch(RiderState s, V3 v) => World?.Pipe != null && World.Pipe.Launch(s, v);
+
+        public void GuideAir(RiderState s, double h) => World?.Pipe?.GuideAir(s, h);
     }
 
     /// <summary>solids.mjs hit: what a sphere at (x, y, z) radius r (mountain units) runs into among built things.</summary>
@@ -358,6 +376,8 @@ namespace Ski.Sim.Mountain
     {
         public double Nx, Nz, Depth;
         public bool Soft;
+        /// <summary>A crag (beyond the web game): the skier hits it as rock.</summary>
+        public bool Rock;
     }
 
     /// <summary>skier.mjs buildRunLookup: how groomed a point is, from run stations every 0.1 units.</summary>

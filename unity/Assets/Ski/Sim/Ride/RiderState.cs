@@ -19,6 +19,10 @@ namespace Ski.Sim.Ride
         /// <summary>s.nEase: null until the first eased read.</summary>
         public bool HasNEase;
         public double NEase;
+        /// <summary>0..1: how much of the rock under the skis is skidded down rather than a crash (<see cref="RockSkid"/>).</summary>
+        public double RockSkid;
+        /// <summary>The superpipe wall (+1 / -1) a launch is held to while in the air, or 0 (<see cref="IAirGuide"/>).</summary>
+        public int PipeSide;
         public double Backseat, CrouchTime, RockT, PoleT, Poling, SpinMomentum, SpinGoal;
         public double LandT = 9, RevertT, SpinOutT, StallT;
         public bool Rest, WasHiking, ArmSpin, ArmFlip, Tricked, Floaty;

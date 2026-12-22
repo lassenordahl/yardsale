@@ -13,6 +13,7 @@ namespace Ski.Game
         static void Enter()
         {
             if (SceneManager.GetActiveScene().name != "Boot") return;
+            MobileTier.Apply(); // the phone's quality tier, frame rate and orientation (or a desktop's -ski-phone / -ski-mobile)
             if (ShotCapture.Requested)
             {
                 Debug.Log($"{Marker} capture {ShotCapture.ShotName}.");
