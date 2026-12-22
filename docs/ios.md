@@ -6,8 +6,8 @@ game's code have been run on the Mac; signing and a real iPhone have not. For th
 ## What is set up
 
 - **Player settings** (`unity/ProjectSettings/ProjectSettings.asset`): bundle id `com.lassenordahl.yardsale`
-  (a placeholder: change it if you want another), landscape only (left and right, autorotating between them), Metal
-  only, IL2CPP on ARM64, minimum iOS 15.0, status bar hidden, full screen, no camera, microphone or location use,
+  (a placeholder: change it if you want another), portrait only (held upright, never upside down or on its side),
+  Metal only, IL2CPP on ARM64, minimum iOS 15.0, status bar hidden, full screen, no camera, microphone or location use,
   automatic signing with **no team stored** (you choose it in Xcode, so no team id goes into the public repo).
 - **Quality**: a `Mobile` quality level, the default on iPhone (and Android), drawn by its own URP asset
   `Assets/Ski/Settings/SkiURPMobile.asset`: MSAA 2×, no HDR, main-light shadows 1024² over 2 cascades to 160 m,
@@ -15,13 +15,26 @@ game's code have been run on the Mac; signing and a real iPhone have not. For th
   further when frames run late (`HudResolution`, the web's rule for phones). 60 fps (`Application.targetFrameRate`).
 - **Budgets** (`MobileTier`, `MobileBudget`): the ground's shade bake at 2048² (16 MB, not 64), tiles generated
   on half the cores (3 on a 6-core iPhone), the screen kept awake while playing.
-- **Controls**: on-screen thumb controls (`TouchPad`, `TouchPadInput`, `TouchPadView`) behind the input adapter.
-  Left thumb ◀ ▶ steer (in the air: spin). Right thumb JUMP (hold to crouch, let go to pop; also stands you up after
-  a wipeout), TUCK above it (↑: tuck, hike from a standstill, flip back in the air) and SLIDE beside it (↓: slide
-  with a side, pole push alone when slow, flip forward in the air). Top row: VIEWS (a menu of drops, Pipe included),
-  the ski (tap for the next), RETRY (back to the first gate, the G key), LIFT (summit, T) and MENU (the page chrome:
-  Mountain size, time, Feel, camera sliders; Done puts it away). Fingers on the open picture still work the web's
-  gestures. The HUD is scaled to about 0.18 mm a unit (its type about 2 mm tall) inside the safe area.
+- **Controls**: none drawn. The phone is held upright and skied with the web game's thumb gestures anywhere on the
+  screen (`ShellTouch`, read by `TouchSkiInput` behind `DeviceSkiInput`):
+  - hold a side of the screen to turn toward it;
+  - drag that thumb down to slide and check speed (the further, the harder; in the air, flip forward);
+  - push a thumb up to tuck (from a standstill: hike uphill; in the air, flip back);
+  - hold both thumbs to crouch, let go to pop;
+  - flick a thumb up to jump (harder flicks jump higher): both thumbs is a straight pop, one thumb pushes off one leg
+    and starts a spin toward that side;
+  - both thumbs swept down when slow: a pole push;
+  - in the air a held side spins;
+  - after a wipeout, tap anywhere to stand up.
+- **Menu**: a small icon at the top left, inside the safe area (under the Dynamic Island). It opens a panel with RETRY
+  (back to the course's first gate), LIFT (summit), SETTINGS (Mountain size, time, Feel, the camera sliders; Done puts
+  them away), the views to drop at (Pipe included) and every ski by name with the one on marked (tap one to put it
+  on). **The game pauses while the menu or the settings are open**; a tap outside the panel closes it, and fingers on
+  the menu never steer. A first-run card teaches the gestures and fades at the first thumb (or after 12 s).
+- **Camera upright**: the lens spans the screen's width, so the skier is drawn as big as on a phone on its side and
+  the extra height is slope; the skier sits a little above the middle so more of the slope coming toward the camera
+  shows. The phone's default distance is half the desktop's, as on the web (4.2; the web's 5.5 at its narrower lens). The HUD is scaled to about 0.18 mm a unit (its
+  type about 2 mm tall) inside the safe area; the HUD line and race clock sit beside the menu icon.
 
 ## Build and run on the iPhone (on the Mac)
 
@@ -47,7 +60,7 @@ If something goes wrong in Xcode, the Unity part of the log is in Xcode's consol
 
 ## What to check on the device
 
-- **Tips**: the first-run card names the on-screen buttons.
+- **Tips**: the first-run card shows once, over the picture, and names the gestures.
 - **Boot**: Xcode's console shows `[Ski] Tier: Mobile, phone shell True, 6 cores ...` and `[Ski] Booted: entering
   the game.` The world takes about 6 s on a desktop; expect roughly 8–15 s on an iPhone, behind the
   loading screen. Note how long it takes (`[Ski] Core seed 178: ... world N ms`).
@@ -57,9 +70,12 @@ If something goes wrong in Xcode, the Unity part of the log is in Xcode's consol
   rather than stutter. Xcode's Debug navigator shows FPS, CPU, memory and thermal state.
 - **Memory**: Xcode's memory gauge. The Windows player peaks at about 1.1 GB working set on the mobile tier; on a
   4 GB iPhone the limit is about 2 GB, on 6 GB and up about 3 GB. A jetsam kill shows as the app vanishing.
-- **Controls**: both thumbs at once (◀ and JUMP), sliding from ◀ to ▶, the views menu (Pipe drops into the
-  superpipe), RETRY on a course, the ski button, MENU then Done. The notch side and the home bar should not cover
-  anything; turn the phone round (landscape the other way).
+- **Controls**: both thumbs at once (hold left and right: crouch, let go: pop), a flick up with one thumb and with two,
+  dragging down to slide, the menu icon with a thumb already steering, each menu item (Pipe drops into the superpipe;
+  RETRY on a course; a ski; SETTINGS then Done). The Dynamic Island and the home bar should not cover anything; the
+  phone should stay upright when turned.
+- **Feel of the gestures**: the web's thresholds in CSS pixels (a flick is 42 px in 140 ms) at 160 dpi a CSS pixel;
+  whether they suit a real thumb on glass is untested.
 - **Heat**: ski for five minutes. iOS lowers the frame rate itself when the phone runs hot
   (`adjustIOSFPSUsingThermalState`: 30 fps when serious, 15 when critical).
 - **Text**: the HUD line, race clock, signposts and cards are readable at arm's length.
@@ -75,7 +91,10 @@ sun shadows are missing there). Take pictures with `xcrun simctl io booted scree
 ## Trying the phone layout without a phone
 
 On a desktop player (`tools/dev build`), `-ski-phone` gives the phone shell: the mouse acts as one finger (Input
-System touch simulation), a 6.1-inch screen's density, an iPhone 15's landscape safe area, and the mobile tier.
+System touch simulation), a 6.1-inch screen's density, an iPhone 15 Pro's safe area (upright: 59 pt top, 34 pt
+bottom), and the mobile tier.
 `-ski-mobile` takes only the mobile tier and budgets (a perf proxy); `-ski-dpi N` and `-ski-safe l,t,r,b` override
 the density and insets. The capture shot of the layout:
-`tools/dev capture phone --size 2556x1179 --args=-ski-phone` (add `-ski-views` for the views menu).
+`tools/dev capture phone --size 997x2160 --args=-ski-phone` (an iPhone 15 Pro's shape at the height a 4K monitor
+allows; `1179x2556` is clamped by Windows to the screen). Add `-ski-menu` (menu open), `-ski-pick N` (tap ski N),
+`-ski-settings`, `-ski-howto`; an SE: `--size 750x1334 --args="-ski-phone -ski-dpi 326 -ski-safe 0,0,0,0"`.

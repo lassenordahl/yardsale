@@ -62,9 +62,10 @@ Games; subcategories Sports and Racing.
 
 Yardsale is a single-player skiing game. It needs no account, no internet connection and no special setup.
 
-The game opens in landscape. Building the mountain takes several seconds at launch ("Loading the mountain").
-Controls: hold the left or right arrow to turn; hold JUMP and let go to jump; TUCK to go faster; SLIDE with an arrow to slow down.
-VIEWS drops you at another part of the mountain. After a crash, tap JUMP to stand up. MENU has settings and the privacy policy.
+The game is played upright. Building the mountain takes several seconds at launch ("Loading the mountain").
+There are no buttons on the picture; the controls are touches anywhere on it. Hold the left or right side to turn; drag that thumb down to
+slow down; push it up to go faster; flick up to jump, or hold both sides and let go. After a crash, tap to stand up.
+The icon at the top left pauses the game and opens the menu: other parts of the mountain, skis, and SETTINGS with the privacy policy.
 
 The game collects no data. All brands and ski names in the game are made up.
 

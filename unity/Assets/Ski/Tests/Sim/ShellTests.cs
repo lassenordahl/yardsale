@@ -195,41 +195,99 @@ namespace Ski.Tests.Sim
         // --- touch ---
 
         [Test]
-        public void TouchSpeaksTheKeyboardsKeys()
+        public void TouchIsTheWebsGesturesSpokenAsKeys()
         {
-            var touch = new ShellTouch(2);
+            var touch = new ShellTouch(2); // 2 device pixels a CSS pixel
             Assert.IsFalse(touch.Held(0).Left);
             touch.Begin(1, 100, 800, 1000, 0);
-            Assert.IsTrue(touch.TakeTap());
+            Assert.IsTrue(touch.TakeTap(), "a finger down stands a fallen skier up");
             Assert.IsFalse(touch.TakeTap());
             var k = touch.Held(0);
-            Assert.IsTrue(k.Left && !k.Right && !k.Space, "a held left side turns left");
-            touch.Move(1, 800 + 2 * 40, .5); // 40 CSS px down, slowly
-            Assert.IsTrue(touch.Held(.5).Down, "dragged down: slide");
-            touch.Begin(2, 900, 800, 1000, .6);
-            k = touch.Held(.6);
+            Assert.IsTrue(k.Left && !k.Right && !k.Space && k.Slide == 0, "a held left side turns left");
+            // Dragged down: the slide grows with the drag, (dy - 14) / 70 CSS px, full at 84.
+            touch.Move(1, 800 + 2 * 49, .5);
+            k = touch.Held(.5);
+            Assert.AreEqual(.5, k.Slide, 1e-12, "half a slide at 49 CSS px");
+            Assert.AreEqual(1, k.Flip, "past 34 px: in the air, a flip forward");
+            Assert.IsFalse(k.Down, "a dragged thumb is not the ↓ key (no pole push from one thumb)");
+            touch.Move(1, 800 + 2 * 120, .6);
+            Assert.AreEqual(1, touch.Held(.6).Slide, 1e-12, "full");
+            touch.Move(1, 800, .7);
+            touch.Begin(2, 900, 800, 1000, .8);
+            k = touch.Held(.8);
             Assert.IsFalse(k.Left || k.Right);
             Assert.IsTrue(k.Space, "both thumbs: the crouch");
+            touch.Move(1, 800 + 2 * 40, 1.2);
             touch.Move(2, 800 + 2 * 40, 1.2);
             k = touch.Held(1.2);
-            Assert.IsTrue(k.Down && !k.Space, "both swept down: the pole push, not the crouch");
+            Assert.IsTrue(k.Sweep && !k.Space, "both swept down: the pole push, not the crouch");
             touch.End(1);
             touch.End(2);
             Assert.IsFalse(touch.Any);
 
-            // A flick: 50 CSS px up in 60 ms is a quick crouch and release.
+            // A flick: 50 CSS px up in 60 ms. One thumb waits 70 ms for the other, then jumps off one leg.
             touch.Begin(3, 700, 800, 1000, 2);
             touch.Move(3, 800 - 2 * 25, 2.03);
             touch.Move(3, 800 - 2 * 50, 2.06);
-            Assert.IsTrue(touch.Held(2.07).Space, "flicked");
-            Assert.IsFalse(touch.Held(2.07).Up, "the flick is spent: not a tuck");
-            Assert.IsFalse(touch.Held(2.07 + ShellTouch.FlickCrouch).Space, "and let go: pop");
-            // A slow push up is a tuck.
+            k = touch.Held(2.07);
+            Assert.AreEqual(0, k.JumpPower, "waiting for the other thumb");
+            Assert.IsFalse(k.Up, "the flick is spent: not a tuck");
+            k = touch.Held(2.06 + ShellTouch.FlickWait + .01);
+            Assert.AreEqual(Math.Min(1, .55 + 50 / 160.0), k.JumpPower, 1e-12, "harder flicks jump higher");
+            Assert.AreEqual(1, k.JumpSide, "one thumb, on the right: a push off one leg");
+            Assert.AreEqual(0, touch.Held(2.2).JumpPower, "once");
             touch.End(3);
-            touch.Begin(4, 700, 800, 1000, 3);
-            for (var i = 1; i <= 10; i++) touch.Move(4, 800 - 2 * 4 * i, 3 + .1 * i);
-            k = touch.Held(4);
-            Assert.IsTrue(k.Up && k.Right && !k.Space, "pushed up slowly: tuck");
+            // Both thumbs flicked together: a two-legged pop straight up, at once.
+            touch.Begin(4, 100, 800, 1000, 3);
+            touch.Begin(5, 900, 800, 1000, 3);
+            touch.Move(4, 800 - 2 * 60, 3.04);
+            touch.Move(5, 800 - 2 * 100, 3.05);
+            k = touch.Held(3.05);
+            Assert.AreEqual(1, k.JumpPower, 1e-12, "the stronger flick");
+            Assert.AreEqual(0, k.JumpSide, "both legs");
+            touch.End(4);
+            touch.End(5);
+            // A slow push up is a tuck.
+            touch.Begin(6, 700, 800, 1000, 4);
+            for (var i = 1; i <= 10; i++) touch.Move(6, 800 - 2 * 4 * i, 4 + .1 * i);
+            k = touch.Held(5);
+            Assert.IsTrue(k.Up && k.Right && !k.Space && k.JumpPower == 0 && k.Flip == -1, "pushed up slowly: tuck");
+        }
+
+        [Test]
+        public void TouchGoesThroughTheControlsAsTheWebReadsIt()
+        {
+            var c = new SkiControls();
+            var st = new RiderState { Speed = 12 };
+            // The analogue slide.
+            var input = c.Read(new HeldKeys { Left = true, Slide = .4 }, st, false, 0, 0);
+            Assert.AreEqual(.4, input.Slide, 1e-12);
+            Assert.AreEqual(1, c.Read(new HeldKeys { Shift = true, Slide = .4 }, st, false, 0, 0).Slide, "the key is full");
+            // A flick jumps from the snow, harder flicks higher, one thumb off one leg toward the skier's side.
+            input = c.Read(new HeldKeys { JumpPower = .8, JumpSide = 1 }, st, false, 0, 0);
+            Assert.IsTrue(input.Jump);
+            Assert.AreEqual(.8, input.JumpPower, 1e-12);
+            Assert.AreEqual(-1, input.JumpSide, "the screen's right is the skier's left coming toward the camera (steerFor)");
+            Assert.IsTrue(input.Tuck, "tucked until it lands");
+            st.Grounded = false;
+            input = c.Read(new HeldKeys { JumpPower = .8 }, st, false, 0, 0);
+            Assert.IsFalse(input.Jump, "no jump in the air");
+            Assert.IsTrue(input.Tuck);
+            st.Grounded = true;
+            input = c.Read(default, st, false, 0, 0);
+            Assert.IsFalse(input.Tuck, "landed: the tuck ends");
+            // Both thumbs swept down when slow: one pole push per sweep, and no slide.
+            st.Speed = 3;
+            input = c.Read(new HeldKeys { Sweep = true, Slide = 1 }, st, false, 0, 0);
+            Assert.IsTrue(input.Pole);
+            Assert.AreEqual(0, input.Slide);
+            Assert.IsFalse(c.Read(new HeldKeys { Sweep = true, Slide = 1 }, st, false, 0, 0).Pole, "held: once");
+            c.Read(default, st, false, 0, 0);
+            Assert.IsTrue(c.Read(new HeldKeys { Sweep = true }, st, false, 0, 0).Pole, "swept again: again");
+            // A thumb past 34 px flips in the air.
+            st.Grounded = false;
+            Assert.AreEqual(1, c.Read(new HeldKeys { Flip = 1 }, st, false, 0, 0).Flip);
+            Assert.AreEqual(-1, c.Read(new HeldKeys { Up = true, Flip = -1 }, st, false, 0, 0).Flip);
         }
 
         // --- signposts ---

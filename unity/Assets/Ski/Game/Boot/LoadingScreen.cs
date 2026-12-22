@@ -45,6 +45,8 @@ namespace Ski.Game
             label.style.color = (Color)new Color32(0x1a, 0x21, 0x48, 0xff);
             label.style.fontSize = size;
             label.style.unityFontStyleAndWeight = style;
+            label.style.whiteSpace = WhiteSpace.Normal; // the failure line is wider than an upright phone
+            label.style.unityTextAlign = TextAnchor.MiddleCenter;
             root.Add(label);
             return label;
         }

@@ -1045,3 +1045,99 @@ and Xcode 26 or later), and anything on an iPhone.
 
 **Needs you.** `docs/app-store.md`, from the top. Also seen in the captures: a signpost can cover the race clock on the
 phone layout.
+
+## Phone upright — no visible controls, side gestures, a menu at the top left (2026-12-22, Windows)
+
+Branch `claude/portrait-hidden-controls`. The owner's feedback on the phone layout: "this will be played vertically,
+it won't have controls. it should mostly just be hidden controls on the side, intuitive ones. we should have a little
+menu in the top left to have these options. I should be able to change my skis". Departures from the web game on
+purpose (the web is landscape), recorded with the captures below.
+
+- **Portrait only.** iOS player settings: default orientation Portrait, autorotate to portrait only (no upside down,
+  no landscape). `MobileTier.Apply` holds the same on a handheld. The simulated phone's insets are an iPhone 15 Pro's
+  upright (59 pt top for the Dynamic Island, 34 pt bottom), landscape ones when the window is wide.
+- **No visible controls.** The on-screen ◀ ▶ JUMP TUCK SLIDE and the top row are gone (`TouchPad*` became
+  `PhoneMenu*`). Skiing is the web's thumb gestures anywhere on the screen (`ShellTouch`), now ported whole as the main
+  input: hold a side to turn, drag that thumb down to slide (analogue: `(dy − 14) / 70` CSS px, as view.js), push up to
+  tuck / hike, both thumbs held to crouch and let go to pop, both swept down when slow to pole (once per sweep), and
+  the flick jump with the web's **power** (`.55 + rise / 160`) and **side** (one thumb: a one-leg push that starts a
+  spin; two within 70 ms: straight up; tucked until the landing). These were the "not yet the web's" parts of
+  `ShellTouch`; they matter now that gestures are the only input. `HeldKeys` gained touch-only fields (`Slide`, `Flip`,
+  `Sweep`, `JumpPower`, `JumpSide`, zero from the keys) and `SkiControls.Read` reads them as view.js does (about 15
+  lines; the keyboard path is unchanged). A simulated phone uses the phone's density for the CSS-pixel thresholds.
+- **The menu.** A 9 mm icon at the top left of the safe area (it takes a finger 2.5 mm outside its box). It opens a
+  panel: RUN (RETRY to the first gate, LIFT to the summit, SETTINGS = the page chrome: Mountain, Time, Feel, camera
+  sliders, laid one dial a line and clear of the Dynamic Island and home bar, Done puts them away), DROP AT (every view
+  as a chip, Pipe included) and SKIS (every ski by name and model, the one on inverted; tap to put it on, then its card
+  shows for a moment with its name). On a screen too short for rows the skis become chips. While open every finger
+  that comes down is the menu's (a tap outside closes it), so menu touches never steer; a thumb already skiing keeps
+  skiing. **Pause choice: the game pauses while the menu or the settings are open** (the skier, ragdoll and race clock
+  wait; the camera still follows the sliders). `ISkiDrops` became `ISkiMenu` (drop, ski, open); `SkiCommand.NextSki` is gone.
+- **First-run card.** The phone shows its own how-to (the web's lines plus "Hold both thumbs, let go to pop" and "Menu,
+  top left: views, skis, retry") on the first run only (`ski-howto.json`), fading at the first thumb, the menu, or 12 s.
+- **HUD upright.** The HUD line and race clock sit in a column right of the menu icon; signposts stay below them and
+  hide while the menu, the how-to or the ski card is up; cards, hike hint, notes and the trick moved for a tall screen;
+  the keyboard help line and the views row are hidden in the phone's settings. The race clock's hint says
+  `MENU › RETRY · restart the course` on the phone. Wipeout/finish buttons drop their key names on the phone.
+- **Camera upright** (`ChaseCam`, `Portrait`). On a screen taller than wide the lens spans the width (vertical field
+  of view `2·atan(tan(lens/2)/aspect)`: 32° → 63.7° on an iPhone 15 Pro), so the skier is as big as on a phone on its
+  side and the extra height is slope; the skier is lifted 0.3 of the half height (less on an SE) so more of the slope
+  coming toward the camera shows. The tile radius keeps the web's rule (`0.87·distance·reach` on a narrow screen),
+  which covers what an upright camera sees; no holes in the captures. The phone's default distance is now the web's
+  `SKI_DISTANCE` for phones, 5.5 (desktop 11). Wide screens: unchanged (a test pins it).
+
+`tools/dev capture phone --size 997x2160 --args="-ski-phone -ski-frames 150 …"` (an iPhone 15 Pro's shape: Windows
+clamps a 1179x2556 window to the 2160-pixel screen, so the same aspect a little smaller; density from the 6.1-inch
+diagonal, 390 dpi) and an SE (`750x1334`, 326 dpi, no insets). Captures at `-ski-cam-dist 2.5` except the last.
+
+![skiing, race clock running](captures/portrait-skiing.jpg)
+![menu open](captures/portrait-menu.jpg)
+![a ski picked: powder](captures/portrait-ski-picked.jpg)
+![settings](captures/portrait-settings.jpg)
+![first-run card](captures/portrait-howto.jpg)
+![iPhone SE](captures/portrait-se.jpg)
+![iPhone SE, menu](captures/portrait-se-menu.jpg)
+![the phone's default distance, 5.5](captures/portrait-phone-distance.jpg)
+
+**Tested.** `check fast` 178 passed (new `PhoneMenuTests`: every item inside the upright safe area of five iPhones,
+apart and at least 6.9 mm; the icon toggles, closed the menu takes no other finger; open every finger is the menu's and
+a pick is taken once and closes it; hidden takes nothing; no garbage; the portrait camera; `ShellTests`: the analogue
+slide, flick power and side, the two-thumb flick, the sweep, a slow push is a tuck; the touch fields through
+`SkiControls`). Warm EditMode 233 passed (`PhoneTests` with scripted Input System touches through `DeviceSkiInput`:
+thumbs on the sides ski, both crouch, a half drag is half a slide; the menu's fingers hold nothing and never reach the
+picture, a ski pick, RETRY/LIFT/SETTINGS each one command, a view drop, a skiing thumb kept while the menu opens and a
+tap outside closes it; the iOS settings are portrait only). `lint`, `build`, `verify startup`, the captures above
+(looked at; fixed after looking: race box showing through the panel, ski names overflowing, ski model clipped on the
+SE, settings under the Dynamic Island and wrapping badly, signposts over the ski card and the how-to, HUD over the
+small settings picture) and the desktop `hud` shot (layout unchanged).
+
+**Not tested.** Anything on an iPhone (no iOS module here): real portrait rotation lock, real safe area, real fingers on
+glass (the gesture thresholds and flick feel are the web's, untuned for a phone held upright), UI Toolkit buttons in
+the settings and cards taking touches on iOS. The ski pick's effect on the rider was checked through the capture
+(`-ski-pick 2` → `ski powder` logged) and the adapter test, not by an EditMode test of the whole game. Pause while
+the menu is open was checked by the capture log (`paused True`), not by play.
+
+**Needs you.**
+- Play it: are the side gestures enough without any drawn hint after the first run? Pause on menu: keep, or keep
+  skiing under the menu?
+- The GS drop now runs into a crag within about 3 s of scripted linked turns ("Skied onto rock"; also on its side,
+  so not from this change: the crags were rebuilt after the last phone captures). The captures here stop before it.
+- Default phone distance 5.5 (the web's) makes the skier small upright; closer?
+
+## Merged — the upright phone and the clear courses with playtest 2 and the App Store work (2026-12-22, Mac)
+
+`claude/portrait-hidden-controls` and `claude/ramps-cornices-jumps` are in `main`. The iPhone is upright with no visible
+controls; the sideways button layout is gone. Crags keep off the race courses and the drops' first seconds.
+
+- **Camera.** The phone keeps the web's ratio (half the desktop's distance) under playtest 2's wider lens: 4.2.
+  *Reset camera* goes back to it (`SkiPrefs.DefaultCamera`).
+- **Fixed: RETRY at the bottom.** A finished run waits a few seconds for the lift; a course restarted in that time was
+  carried off to the summit mid-run. `SkiSession.Spawn` now starts a new run. `DropTests` found it and has a test of its own.
+- **Store.** Upright screenshots and new App Review notes. The pictures are 840x1826 Mac captures enlarged to the store's
+  sizes (this screen is no taller); retake them on a real iPhone.
+
+**Tested.** `check fast` 204, all EditMode tests, `build`, `verify startup`, and the iPhone 18 Pro Max Simulator: loads
+upright, holding a side, tap to stand up, the menu, a drop into the pipe, SETTINGS and Done.
+
+**Needs you.** The Course drop skied straight (or in the captures' turns) meets the mountain's own rock within about
+5 s on seed 178. It is the web's terrain, not a crag, so it was left. Thumb feel and speed on a real iPhone.

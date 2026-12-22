@@ -83,8 +83,10 @@ namespace Ski.Game
         }
 
         /// <summary>
-        /// The phone layout (run it with <c>-ski-phone</c> at a phone's size, e.g. 2556x1179): mid-run on the giant
-        /// slalom with the on-screen controls, a thumb on ◀ and one on JUMP; <c>-ski-views</c> opens the views menu, <c>-ski-menu</c> the page chrome.
+        /// The phone layout (run it with <c>-ski-phone</c> at an upright phone's size, e.g. 1179x2556): mid-run on the
+        /// giant slalom with the race clock running and no controls on the screen. <c>-ski-menu</c> opens the menu;
+        /// <c>-ski-pick N</c> opens it and taps ski N (the menu closes, the ski card shows); <c>-ski-settings</c> taps
+        /// SETTINGS; <c>-ski-howto</c> shows the first-run card.
         /// </summary>
         static IEnumerator Phone()
         {
@@ -97,31 +99,39 @@ namespace Ski.Game
             if (game == null) yield break;
             var frames = (int)LaunchArgs.Float("-ski-frames", 240);
             while (game.Frames < frames) yield return null;
-            yield return Settle(game);
-            var pad = game.Hud.Pad?.Pad;
-            if (pad == null)
+            var menu = game.Hud.Menu?.Menu;
+            if (menu == null)
             {
-                Debug.LogError("[Ski] Phone shot: no on-screen controls (run with -ski-phone).");
+                Debug.LogError("[Ski] Phone shot: no phone menu (run with -ski-phone).");
                 yield break;
             }
-            static (double, double) Centre(PadRect r) => (r.X + r.W / 2, r.Y + r.H / 2);
-            if (LaunchArgs.Has("-ski-menu")) game.Hud.Chrome = true;
-            else if (LaunchArgs.Has("-ski-views"))
+            // Fingers as the menu's adapter hands them over (screen pixels, y down), then the game's own reading of the picks.
+            static (double, double) Centre(MenuRect r) => (r.X + r.W / 2, r.Y + r.H / 2);
+            var pick = (int)LaunchArgs.Float("-ski-pick", -1);
+            if (LaunchArgs.Has("-ski-menu") || pick >= 0 || LaunchArgs.Has("-ski-settings"))
             {
-                var (vx, vy) = Centre(pad.Rects[(int)PadKey.Views]);
-                pad.Begin(90, vx, vy);
-                pad.End(90);
+                var (ix, iy) = Centre(menu.Icon);
+                menu.Begin(ix, iy);
+                if (!menu.Open) Debug.LogError("[Ski] Phone shot: the icon did not open the menu.");
             }
-            else
+            if (pick >= 0)
             {
-                var (lx, ly) = Centre(pad.Rects[(int)PadKey.Left]);
-                var (jx, jy) = Centre(pad.Rects[(int)PadKey.Jump]);
-                pad.Begin(91, lx, ly);
-                pad.Begin(92, jx, jy);
+                var (sx, sy) = Centre(menu.SkiRects[pick]);
+                menu.Begin(sx, sy);
+                var taken = menu.TakeSki();
+                if (taken != pick) Debug.LogError($"[Ski] Phone shot: tapped ski {pick}, the menu took {taken}.");
+                game.Hud.PickSki(taken);
             }
-            for (var i = 0; i < 5; i++) yield return null;
+            if (LaunchArgs.Has("-ski-settings"))
+            {
+                var (sx, sy) = Centre(menu.Settings);
+                menu.Begin(sx, sy);
+                if (menu.Take(MenuItem.Settings)) game.Hud.CameraPanel = true;
+            }
+            yield return Settle(game);
             Debug.Log($"[Ski] Phone shot: {Screen.width}x{Screen.height}, {MobileTier.Dpi:0} dpi, insets {MobileTier.Insets}, " +
-                      $"quality {QualitySettings.names[QualitySettings.GetQualityLevel()]}, views open {pad.ViewsOpen}.");
+                      $"quality {QualitySettings.names[QualitySettings.GetQualityLevel()]}, menu open {menu.Open}, paused {game.Hud.Paused}, " +
+                      $"ski {Skis.Ids[game.Hud.SkiIndex]}, race {game.Race.State} {game.Race.Elapsed:0.0} s, fov {game.Chase.Fov:0.0}.");
         }
 
         /// <summary>The loading screen, over a mountain that is still being built.</summary>

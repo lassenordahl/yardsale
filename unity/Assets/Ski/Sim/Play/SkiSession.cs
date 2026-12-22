@@ -195,6 +195,9 @@ namespace Ski.Sim.Play
             var h = heading ?? Ground.DownhillHeadingAt(mx, mz);
             spawnPoint = (mx, mz, h);
             DistanceM = 0;
+            // A new run: a finish still waiting for its lift (a course restarted at the bottom) must not carry it off.
+            FinishedAt = double.NaN;
+            RunStart = Clock;
             Place(mx, mz, h, speed * 1.6 * Rider.Tune.Pace);
         }
 
@@ -401,7 +404,7 @@ namespace Ski.Sim.Play
         // --- view.js ---
 
         // rail.mjs presets: where each landmark is on seed 178, and how far back the camera stands to look at it.
-        static readonly (string name, double x, double z, double distance)[] Presets =
+        public static readonly (string name, double x, double z, double distance)[] Presets =
         {
             ("Course", 1.676, 8.624, 3.5), ("Moguls", 8.105, -2.554, 3), ("Ramp", 6.57667, -8.73662, 3), ("Catwalk", 4.12, 12.66, 5.5),
             ("Chute", -7.62744587659, 2.79656447447, 6.1), ("Summit", 0, 0, 13), ("Lip", -6.99237, -3.58527, 5), ("Lifts", -7.465, 7.317, 6.5),
@@ -434,6 +437,8 @@ namespace Ski.Sim.Play
                     if (at >= 0) views[at] = (name, q.x, q.z, d);
                     else views.Add((name, q.x, q.z, d));
                 }
+                // Beyond the web game: the world's own named drops (homemade jumps, cornices, gullies, the creek, the ski jumps).
+                foreach (var kv in w.Drops) if (!views.Exists(v => v.name == kv.Key)) views.Add((kv.Key, kv.Value.X, kv.Value.Z, 4.5));
                 return views;
             }
         }
@@ -458,6 +463,7 @@ namespace Ski.Sim.Play
             }
             if (name == "Park" && w?.ParkEntry is { } e) return (e.x, e.z, e.heading, 4.5);
             if (name == "Pipe" && w?.Pipe is { } pipe) { var (px, pz) = pipe.World(0, 3); return (px, pz, Math.Atan2(pipe.Dx, pipe.Dz), 4.5); } // beyond the web game
+            if (w?.Drops != null && w.Drops.TryGetValue(name, out var nd)) return (nd.X, nd.Z, nd.Heading, nd.Speed); // beyond the web game
             if (name == "Summit" || w == null)
             {
                 var a = 247 * Math.PI / 180;

@@ -3,9 +3,8 @@ using UnityEngine.InputSystem;
 
 namespace Ski.Game
 {
-    /// <summary>The one-shot commands of view.js's key handler (and, beyond it, RaceRestart: back to the course's start;
-    /// NextSki: the phone's ski button).</summary>
-    public enum SkiCommand { Restart, Beacon, ClearBeacon, Summit, Feel, Night, Ski1, Ski2, Ski3, StandUp, CameraPanel, RaceRestart, NextSki }
+    /// <summary>The one-shot commands of view.js's key handler (and, beyond it, RaceRestart: back to the course's start).</summary>
+    public enum SkiCommand { Restart, Beacon, ClearBeacon, Summit, Feel, Night, Ski1, Ski2, Ski3, StandUp, CameraPanel, RaceRestart }
 
     /// <summary>Input behind an adapter: the game asks for held keys and commands (keyboard, touch: DeviceSkiInput; scripted).</summary>
     public interface ISkiInput
@@ -14,11 +13,15 @@ namespace Ski.Game
         bool Pressed(SkiCommand command);
     }
 
-    /// <summary>An input that can pick a view to drop at (the phone's views menu; the keyboard's are the footer's chips).</summary>
-    public interface ISkiDrops
+    /// <summary>An input with a menu (the phone's): a view to drop at, a ski, and whether it is open (the game pauses).
+    /// The keyboard's are the footer's chips and 1 2 3.</summary>
+    public interface ISkiMenu
     {
         /// <summary>A view (index into the session's views) picked since last asked.</summary>
         bool TakeDrop(out int view);
+        /// <summary>A ski (index into Skis.All) picked since last asked.</summary>
+        bool TakeSki(out int ski);
+        bool Open { get; }
     }
 
     /// <summary>The keyboard, through the Input System (view.js keydown / keyup).</summary>

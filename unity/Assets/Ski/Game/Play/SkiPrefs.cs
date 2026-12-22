@@ -37,9 +37,18 @@ namespace Ski.Game
         /// camera closer): what an install saved under the old key held the old defaults, so it is left behind.</summary>
         const string CameraStore = "ski-camera-v2";
 
-        public static CameraSettings LoadCamera()
+        /// <summary>The camera nobody has touched. view.js SKI_DISTANCE holds a phone twice as close as a desktop (5.5, not
+        /// 11); the same half here, of the owner's wider-lens distance.</summary>
+        public static CameraSettings DefaultCamera()
         {
             var cam = new CameraSettings();
+            if (MobileTier.Phone) cam.Distance *= 5.5 / CameraSettings.WebDistance;
+            return cam;
+        }
+
+        public static CameraSettings LoadCamera()
+        {
+            var cam = DefaultCamera();
             var kept = Read(CameraStore);
             if (kept == null) return cam;
             cam.Tilt = Json.Num(kept, "tilt", cam.Tilt);
@@ -93,6 +102,14 @@ namespace Ski.Game
         public static void SaveSize(double pct)
         {
             if (Keep) Write("ski-size", new Dictionary<string, object> { ["pct"] = pct });
+        }
+
+        /// <summary>The phone's gesture card has been shown and put away once (it shows on the first run only).</summary>
+        public static bool HowToSeen() => Read("ski-howto") != null;
+
+        public static void SaveHowToSeen()
+        {
+            if (Keep) Write("ski-howto", new Dictionary<string, object> { ["seen"] = 1.0 });
         }
 
         public static V3? LoadBeacon(double seed)

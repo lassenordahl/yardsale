@@ -6,11 +6,12 @@ namespace Ski.Game
 {
     /// <summary>
     /// The phone: on an iPhone (or any handheld) the game takes the mobile quality tier (its own URP asset), 60 fps,
-    /// landscape, the phone shell (on-screen controls, the HUD at a size read at arm's length, inside the safe area)
-    /// and lighter worker and bake budgets. On a desktop the same can be asked for, to test it without a phone:
+    /// portrait (held upright), the phone shell (no visible controls, a menu at the top left, the HUD at a size read at
+    /// arm's length, inside the safe area) and lighter worker and bake budgets. On a desktop the same can be asked for,
+    /// to test it without a phone (give the window a phone's upright size, e.g. 1179x2556):
     /// <list type="bullet">
     /// <item><c>-ski-phone</c>: the phone shell, the mouse as a finger (the Input System's touch simulation), the
-    /// mobile tier, a 6.1-inch screen's density and an iPhone's landscape safe area (notch and home bar).</item>
+    /// mobile tier, a 6.1-inch screen's density and an iPhone's safe area (Dynamic Island and home bar).</item>
     /// <item><c>-ski-mobile</c>: the mobile tier and budgets only (a perf proxy).</item>
     /// <item><c>-ski-dpi &lt;n&gt;</c> overrides the density; <c>-ski-safe l,t,r,b</c> the insets (pixels).</item>
     /// </list>
@@ -22,7 +23,7 @@ namespace Ski.Game
         /// <summary>Running on a phone or tablet.</summary>
         public static bool Handheld => Application.isMobilePlatform;
 
-        /// <summary>The phone shell: on-screen controls, the phone HUD scale, the safe area.</summary>
+        /// <summary>The phone shell: the menu and gestures, the phone HUD scale, the safe area.</summary>
         public static bool Phone => Handheld || LaunchArgs.Has("-ski-phone");
 
         /// <summary>The mobile quality tier and budgets.</summary>
@@ -42,8 +43,9 @@ namespace Ski.Game
 
         /// <summary>
         /// The safe area as insets from each edge, in pixels: left, top, right, bottom (y down). An iPhone reports its
-        /// own; a simulated one gets an iPhone 15's landscape insets scaled to the window (59 pt each side, 21 pt for
-        /// the home bar, at 3 pixels a point on 1179 pixels of height).
+        /// own; a simulated one gets an iPhone 15 Pro's insets scaled to the window: upright 59 pt at the top (the
+        /// Dynamic Island) and 34 pt at the bottom (the home bar), on its side 59 pt each side and 21 pt at the bottom,
+        /// at 3 pixels a point on 1179 pixels across the short side.
         /// </summary>
         public static (float left, float top, float right, float bottom) Insets
         {
@@ -57,8 +59,8 @@ namespace Ski.Game
                 }
                 if (Phone && !Handheld)
                 {
-                    var k = Screen.height / 1179f;
-                    return (177 * k, 0, 177 * k, 63 * k);
+                    var k = Mathf.Min(Screen.width, Screen.height) / 1179f;
+                    return Screen.height >= Screen.width ? (0, 177 * k, 0, 102 * k) : (177 * k, 0, 177 * k, 63 * k);
                 }
                 var s = Screen.safeArea;
                 return (s.xMin, Screen.height - s.yMax, Screen.width - s.xMax, s.yMin);
@@ -87,9 +89,10 @@ namespace Ski.Game
             {
                 // iOS ignores vSyncCount: the frame rate is asked for (ProMotion screens would otherwise run at 30).
                 Application.targetFrameRate = 60;
-                Screen.orientation = ScreenOrientation.AutoRotation;
-                Screen.autorotateToPortrait = Screen.autorotateToPortraitUpsideDown = false;
-                Screen.autorotateToLandscapeLeft = Screen.autorotateToLandscapeRight = true;
+                // Held upright, one way up (the player settings say the same; this holds it if they drift).
+                Screen.autorotateToPortrait = true;
+                Screen.autorotateToPortraitUpsideDown = Screen.autorotateToLandscapeLeft = Screen.autorotateToLandscapeRight = false;
+                Screen.orientation = ScreenOrientation.Portrait;
                 Screen.sleepTimeout = SleepTimeout.NeverSleep;
             }
             if (Phone && !Handheld && !TouchSimulation.instance) TouchSimulation.Enable();

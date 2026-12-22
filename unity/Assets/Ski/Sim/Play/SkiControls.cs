@@ -3,10 +3,21 @@ using Ski.Sim.Ride;
 
 namespace Ski.Sim.Play
 {
-    /// <summary>What is held this frame, from whatever device: the input adapter fills it (keyboard now, touch later).</summary>
+    /// <summary>What is held this frame, from whatever device: the input adapter fills it (keyboard and touch).</summary>
     public struct HeldKeys
     {
         public bool Left, Right, Up, Down, Shift, Space;
+
+        // The touch half of view.js readSkiInput (ShellTouch); zero from the keys.
+        /// <summary>How far the deepest thumb is dragged down, 0..1: the web's analogue slide.</summary>
+        public double Slide;
+        /// <summary>A thumb pushed or dragged past 34 CSS px: -1 up, +1 down (in the air, a flip).</summary>
+        public int Flip;
+        /// <summary>Both thumbs swept down (a pole push when slow).</summary>
+        public bool Sweep;
+        /// <summary>A flick jump this frame: its power (0 for none) and side (the screen's -1 left, +1 right, 0 both thumbs).</summary>
+        public double JumpPower;
+        public int JumpSide;
     }
 
     /// <summary>
@@ -16,7 +27,7 @@ namespace Ski.Sim.Play
     /// </summary>
     public sealed class SkiControls
     {
-        bool hikeLatch, upWas, poleKeyWas, wasAir, jumpTuck;
+        bool hikeLatch, upWas, poleKeyWas, wasAir, jumpTuck, poleArmed = true;
         bool hasSteerLatch;
         double latchScreen, latchSteer;
 
@@ -65,6 +76,7 @@ namespace Ski.Sim.Play
         {
             hikeLatch = upWas = poleKeyWas = wasAir = jumpTuck = hasSteerLatch = hasFallLine = false;
             snowSide = 0;
+            poleArmed = true;
         }
 
         /// <param name="camAngle">The chase camera's angle round the summit (skiCamAngle), radians.</param>
@@ -76,8 +88,9 @@ namespace Ski.Sim.Play
         {
             bool screenLeft = k.Left, screenRight = k.Right, up = k.Up, down = k.Down;
             var slideKey = down || k.Shift;
-            double slide = slideKey ? 1 : 0;
+            double slide = Math.Max(slideKey ? 1 : 0, k.Slide);
             double flip = down ? 1 : up ? -1 : 0;
+            if (k.Flip != 0) flip = k.Flip;
             // Hiking: up pressed when nearly stopped. Kept until it is let go, however the hill then runs.
             var upHeld = up;
             if (upHeld && !upWas && st.Grounded && st.Speed < 2.2 && !wipedOut) hikeLatch = true;
@@ -117,22 +130,27 @@ namespace Ski.Sim.Play
             if (screen == 0 || st.Grounded) hasSteerLatch = false;
             if (screen == 0 || !st.Grounded || wipedOut) { snowSide = 0; hasFallLine = false; }
 
-            // Poling: the slide key tapped with no turn held, while slow.
+            // Poling: both thumbs swept down, or the slide key tapped with no turn held, while slow.
             var slow = st.Grounded && st.Speed < 7;
             var pole = false;
+            if (k.Sweep && slow && poleArmed) { pole = true; poleArmed = false; }
+            if (!k.Sweep) poleArmed = true;
             if (slideKey && !poleKeyWas && slow && screen == 0 && st.Speed < 4) pole = true;
             poleKeyWas = slideKey;
-            if (slow && slideKey && screen == 0 && st.Speed < 4) slide = 0;
+            if (slow && (k.Sweep || (slideKey && screen == 0 && st.Speed < 4))) slide = 0;
 
             // Flick jumps are touch only; the tuck they hold lasts until the landing.
+            var jump = k.JumpPower > 0 && st.Grounded;
+            if (jump) jumpTuck = true;
             if (!st.Grounded) wasAir = true;
             else if (wasAir) { wasAir = false; jumpTuck = false; }
-            else if (jumpTuck && st.LandT > .3) jumpTuck = false;
+            else if (jumpTuck && !jump && st.LandT > .3) jumpTuck = false;
 
             return new RideInput
             {
                 Steer = steer, Slide = slide, Hike = hikeLatch, Tuck = (!hikeLatch && up) || jumpTuck, Crouch = k.Space,
                 Flip = jumpTuck && Math.Abs(flip) < 1 ? 0 : flip, Pole = pole,
+                Jump = jump, JumpPower = jump ? k.JumpPower : 0, JumpSide = jump && k.JumpSide != 0 ? SteerFor(k.JumpSide, orbitDeg) : 0,
             };
         }
     }

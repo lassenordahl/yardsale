@@ -33,7 +33,7 @@ to a later 6000.3 release instead.
 - [ ] **The price.** Free needs nothing more. A paid app also needs the Paid Apps agreement, bank details and tax forms.
 
 ### 4. Publish the privacy policy
-- [x] `docs/store/privacy.html` is live at `https://lassenordahl.com/yardsale/privacy` (in the website repo, `apps/web/static/yardsale/`). The game's MENU links there and Apple checks it.
+- [x] `docs/store/privacy.html` is live at `https://lassenordahl.com/yardsale/privacy` (in the website repo, `apps/web/static/yardsale/`). The game's menu, SETTINGS links there and Apple checks it.
 
 ### 5. Play it on your iPhone
 - [ ] Follow `docs/ios.md`. Nothing has run on a real iPhone yet, so frame rate, memory, heat and the thumb controls are
@@ -69,7 +69,7 @@ Then `tools/dev release ios --upload` archives, signs and uploads. The Mac must 
 
 ## Already done
 
-- iPhone only, landscape, iOS 15 or later, version 1.0. The build number is the UTC time of the upload, so it always rises.
+- iPhone only, upright, iOS 15 or later, version 1.0. The build number is the UTC time of the upload, so it always rises.
   iPad stays off until someone tries the layout there: support can be added later, but not taken away.
 - App icon (`tools/assets/app_icon.py`), the name "Yardsale" under it, and a loading screen.
 - Real brands removed: the skis were painted as Atomic, HEAD and Nordica models, and Red Bull's logo and the pose sources

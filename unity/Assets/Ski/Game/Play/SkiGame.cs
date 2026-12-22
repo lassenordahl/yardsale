@@ -92,7 +92,7 @@ namespace Ski.Game
             // Beyond the web game: bouncier gates, and a clock from the first gate to the finish line.
             if (Session.Gates != null) Session.Gates.Spring = GateSpring.Bouncy;
             Race = new RaceClock(world.Courses, world.Runs);
-            hudRace = new HudRace(hud.TopLeft, Race, MobileTier.Phone ? "RETRY" : "G");
+            hudRace = new HudRace(hud.TopLeft, Race, MobileTier.Phone ? "MENU › RETRY" : "G");
             Session.Drop("Summit");
             EffectsView.Attach(this, rig.transform); // M8-lights hook: spray, the skier's shadow, chevrons, N for night
             Ready = true;
@@ -127,6 +127,8 @@ namespace Ski.Game
             var dt = FixedDt > 0 ? FixedDt : Math.Min(0.04, Math.Max(0.001, Time.unscaledDeltaTime));
             using var _ = StepMarker.Auto();
             Commands();
+            // The phone's menu (and its settings) stop the game: the skier, the ragdoll and the race clock wait.
+            if (hud.Paused) return;
             var held = Input.Held();
             Session.Frame(dt, held, Chase.Angle, Chase.Cam.Orbit);
             Ragdoll.Frame(dt);
@@ -150,9 +152,12 @@ namespace Ski.Game
             if (Input.Pressed(SkiCommand.Ski1)) hud.PickSki(0);
             if (Input.Pressed(SkiCommand.Ski2)) hud.PickSki(1);
             if (Input.Pressed(SkiCommand.Ski3)) hud.PickSki(2);
-            // The phone's controls: the next ski, and a view picked from the views menu.
-            if (Input.Pressed(SkiCommand.NextSki)) hud.PickSki((hud.SkiIndex + 1) % Skis.Ids.Length);
-            if (Input is ISkiDrops drops && drops.TakeDrop(out var view) && view < Session.Views.Count) Session.Drop(Session.Views[view].name);
+            // The phone's menu: a view to drop at, a ski.
+            if (Input is ISkiMenu menu)
+            {
+                if (menu.TakeDrop(out var view) && view < Session.Views.Count) Session.Drop(Session.Views[view].name);
+                if (menu.TakeSki(out var pick)) hud.PickSki(pick);
+            }
             if (Input.Pressed(SkiCommand.Feel)) hud.ToggleFeel();
             if (Input.Pressed(SkiCommand.CameraPanel)) hud.CameraPanel = !hud.CameraPanel;
         }
@@ -165,7 +170,7 @@ namespace Ski.Game
             var dtMs = (FixedDt > 0 ? FixedDt : Time.unscaledDeltaTime) * 1000;
             var wp = Session.ViewPosition();
             Chase.Update(wp, Math.Min(40, Math.Max(1, dtMs)), camera.aspect);
-            camera.fieldOfView = (float)Chase.Cam.Lens;
+            camera.fieldOfView = (float)Chase.Fov; // the lens; upright, the lens across the width
             camera.nearClipPlane = 0.5f;
             camera.transform.position = SceneUnits.Point(Chase.Eye.X, Chase.Eye.Y, Chase.Eye.Z);
             camera.transform.LookAt(SceneUnits.Point(Chase.Target.X, Chase.Target.Y, Chase.Target.Z));
