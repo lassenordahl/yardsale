@@ -107,6 +107,8 @@ namespace Ski.Game
                 if (drop != null) game.Session.Drop(drop);
                 // -ski-tree <m/s>: straight down into the nearest big tree at that speed, to see a tree crash.
                 if (LaunchArgs.Has("-ski-tree")) AimAtTree(game, LaunchArgs.Float("-ski-tree", 12));
+                // -ski-lake: from the shore into open water, to see a body go in.
+                if (LaunchArgs.Has("-ski-lake")) OverWater(game);
                 game.Chase.Cam.Distance = LaunchArgs.Float("-ski-cam-dist", 2.5f);
                 game.Chase.Cam.Tilt = LaunchArgs.Float("-ski-cam-tilt", (float)game.Chase.Cam.Tilt);
                 game.Chase.Cam.Orbit = LaunchArgs.Float("-ski-cam-orbit", (float)game.Chase.Cam.Orbit);
@@ -142,6 +144,22 @@ namespace Ski.Game
                 var p = s.WorldPosition();
                 Debug.Log($"[Ski] Ragdoll: holding {game.Ragdoll.Holding}, pelvis {(p.Y - s.Ground.SurfaceY(p.X, p.Z)) / Ski.Sim.Units.Metre:0.00} m above the snow.");
             }
+        }
+
+        static void OverWater(SkiGame game)
+        {
+            var g = game.Session.Ground;
+            foreach (var pond in g.World.Ponds.List)
+            {
+                if (g.WaterAt(pond.X, pond.Z, out _) != Ski.Sim.World.Ponds.Water.Open) continue;
+                // From the shore above it, so the body is posed and its ground sampled before the water takes it.
+                double r = Ski.Sim.JsMath.Hypot(pond.X, pond.Z), k = pond.R * 1.4 / r;
+                game.Session.Spawn(pond.X - pond.X * k, pond.Z - pond.Z * k, System.Math.Atan2(pond.X, pond.Z), 3);
+                game.Chase.Snap(game.Session.WorldPosition());
+                game.Input = new ScriptedSkiInput();
+                return;
+            }
+            Debug.LogError("[Ski] No open water on this mountain.");
         }
 
         static void AimAtTree(SkiGame game, float speed)
