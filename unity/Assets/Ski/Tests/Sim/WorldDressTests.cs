@@ -65,6 +65,7 @@ namespace Ski.Tests.Sim
                         Assert.That(w.Excluded(x, z, .02), Is.False, where + " on a run or catwalk");
                         Assert.That(w.NearLift(x, z, .02), Is.False, where + " under a lift");
                         Assert.That(LiftAreas.Covers(w.LiftAreas, x, z), Is.False, where + " in a lift area");
+                        Assert.That(w.LiftAreas.Exists(la => JsMath.Hypot(x - la.X, z - la.Z) < World.Spare), Is.False, where + " on a terminal's loading snow");
                         Assert.That(w.Pipe != null && w.Pipe.Covers(x, z), Is.False, where + " in the pipe");
                         Assert.That(w.Ponds.Inside(x, z, 0) || World.OnDeck(w, x, z) || Chute.InIce(x, z, w.Chute), Is.False, where + " on water, a kicker or ice");
                         Assert.That(w.Cliffy(x, z, 0), Is.False, where + " on a cliff jump");
@@ -88,30 +89,21 @@ namespace Ski.Tests.Sim
         public void CragsAreTheSameEveryTimeForASeed()
         {
             var w = WithCrags(178);
-            var again = Crags.Plan(w.Surface, Cover(w), (x, z, pad) => World.Built(w, x, z, pad) || w.NearLift(x, z, pad + .15) ||
-                LiftAreas.Covers(w.LiftAreas, x, z, pad + .1) || BuriedNear(w, x, z, pad) || LampNear(w, x, z, pad) || LandmarkNear(w, x, z, pad), w.Trees, w.Seed);
-            Assert.AreEqual(w.Crags.Count, again.Count);
+            var first = w.Crags;
+            var again = World.PlaceCrags(w, Cover(w));
+            Assert.AreEqual(first.Count, again.Count);
             for (var i = 0; i < again.Count; i++)
             {
-                Assert.AreEqual(w.Crags[i].X, again[i].X, 0, $"crag {i}");
-                Assert.AreEqual(w.Crags[i].Kind, again[i].Kind, $"crag {i}");
-                Assert.AreEqual(w.Crags[i].Pieces.Count, again[i].Pieces.Count, $"crag {i}");
+                Assert.AreEqual(first[i].X, again[i].X, 0, $"crag {i}");
+                Assert.AreEqual(first[i].Kind, again[i].Kind, $"crag {i}");
+                Assert.AreEqual(first[i].Pieces.Count, again[i].Pieces.Count, $"crag {i}");
             }
             var a = new Crags.Mesh();
             var b = new Crags.Mesh();
-            Crags.Build(w.Crags, w.Surface, a);
+            Crags.Build(first, w.Surface, a);
             Crags.Build(again, w.Surface, b);
             Assert.AreEqual(a.Count, b.Count);
             for (var i = 0; i < a.Pos.Count; i++) Assert.AreEqual(a.Pos[i], b.Pos[i], 0, $"vertex float {i}");
-        }
-
-        static bool BuriedNear(WorldResult w, double x, double z, double pad) =>
-            w.Burials.Exists(b => JsMath.Hypot(x - b.X, z - b.Z) < Math.Max(b.HalfX, b.HalfZ) + BuriedCabins.Flat + b.Reach + pad);
-        static bool LampNear(WorldResult w, double x, double z, double pad) => w.Lamps.Exists(l => JsMath.Hypot(x - l.X, z - l.Z) < .1 + pad);
-        static bool LandmarkNear(WorldResult w, double x, double z, double pad)
-        {
-            foreach (var m in w.Landmarks.Values) if (m != null && JsMath.Hypot(x - m.Value.x, z - m.Value.z) < .8 + pad) return true;
-            return false;
         }
 
         [Test]
@@ -207,6 +199,30 @@ namespace Ski.Tests.Sim
             Assert.AreEqual(w.LiftAreas.Count, again.Count);
         }
 
+        [TestCase(178)]
+        [TestCase(42)]
+        public void TheLoadingPadIsFlatAndTheSkierStandsOnIt(double seed)
+        {
+            var w = WorldParityTests.Build(seed, out _);
+            var pads = w.LiftAreas.FindAll(a => a.Bottom && a.Pieces.Exists(p => p.Kind == LiftAreas.Kind.Pad));
+            Assert.That(pads.Count, Is.GreaterThanOrEqualTo(1), $"seed {seed}: some bottoms have room for a graded pad");
+            foreach (var a in pads)
+            {
+                double lo = double.MaxValue, hi = double.MinValue;
+                // Inside the pad by more than the core's coarsest cell, where every ground triangle is on the pad.
+                for (var s = LiftAreas.PadS0 + .18; s <= LiftAreas.PadS1 - .18; s += .05)
+                    for (var c = LiftAreas.PadC0 + .18; c <= LiftAreas.PadC1 - .18; c += .05)
+                    {
+                        var (x, z) = a.At(s, a.Mirror * c);
+                        var y = w.Surface(x, z);
+                        Assert.AreEqual(LiftAreas.PadAt(a, x, z).y, y, .004, $"seed {seed}: lift {a.Route}'s pad at s {s:0.00}, c {c:0.00}");
+                        lo = Math.Min(lo, y); hi = Math.Max(hi, y);
+                    }
+                // About 1.5%: no more than a few centimetres over the pad's length.
+                Assert.That((hi - lo) / M, Is.LessThan(.5), $"seed {seed}: lift {a.Route}'s pad is flat");
+            }
+        }
+
         static double Near(List<LiftPoint> line, double x, double z)
         {
             var a = line[0];
@@ -274,6 +290,32 @@ namespace Ski.Tests.Sim
             var h = ground.RideHeight(under.X / M, under.Z / M);
             Assert.That(h * M, Is.GreaterThan(under.Base + under.Roof - .02), "the ride goes over the roof");
             Assert.That(ground.SnowAtMountain(under.X, under.Z).Rock, Is.EqualTo(0), "snow, not rock");
+        }
+
+        [Test]
+        public void TheSummitRunGetsDownPastTheDressing()
+        {
+            // In the player, the perf run (linked turns from the summit, seed 178) once caught on a snow fence across
+            // the slope above a top station and stood there for the rest of the run. This headless line did not catch
+            // even then (its camera differs), so it guards the run with every fence, railing and crag solid rather
+            // than replaying that catch; the player's perf capture is the check that did.
+            var w = WithCrags(178);
+            var columns = new List<Crags.Column>();
+            Crags.Build(w.Crags, w.Surface, new Crags.Mesh(), columns);
+            var solids = new List<(Painted, bool)> { (w.LiftPaint.Solid.Mesh, false), (w.Edging.Mesh, false) };
+            var grid = SolidGrid.Build(solids, w.Surface, .4 * M, 1.7 * M, columns);
+            var session = new Ski.Sim.Play.SkiSession(new SkierGround(w, Axis()) { Built = grid }) { SizePct = 25 };
+            session.Drop("Summit");
+            var finished = false;
+            for (var frame = 0; frame < 60 * 120 && !finished; frame++)
+            {
+                var left = Math.Floor(frame / 60.0 / 1.5) % 2 == 0;
+                var wp = session.WorldPosition();
+                session.Frame(1 / 60.0, new Ski.Sim.Play.HeldKeys { Left = left, Right = !left }, Math.Atan2(wp.X, wp.Z), 0);
+                if (session.WipedOut) session.StandUp();
+                finished = session.Finished;
+            }
+            Assert.That(finished, "reached the base in two minutes");
         }
     }
 }

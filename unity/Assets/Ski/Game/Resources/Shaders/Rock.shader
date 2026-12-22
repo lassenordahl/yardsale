@@ -110,9 +110,9 @@ Shader "Ski/Rock"
                     // Breccia (Kirkwood's lahar rock): a warm grey-brown matrix packed with angular clasts of other rock.
                     float2 c = clasts(q * 1.3 + seed * 11.);
                     float clast = 1. - smoothstep(.62, .7, c.x + .08 * fine);
-                    float3 stone = c.y < .3 ? float3(.36, .33, .34) : c.y < .55 ? float3(.56, .36, .28) : c.y < .8 ? float3(.72, .66, .56) : float3(.47, .41, .45);
-                    litC = lerp(float3(.66, .58, .49), stone * 1.25, clast);
-                    shadeC = lerp(float3(.30, .31, .38), stone * .55 + float3(.02, .04, .1), clast);
+                    float3 stone = c.y < .3 ? float3(.55, .53, .50) : c.y < .55 ? float3(.50, .31, .25) : c.y < .8 ? float3(.68, .60, .48) : float3(.27, .25, .27);
+                    litC = lerp(float3(.45, .38, .32), stone * 1.15, clast);
+                    shadeC = lerp(float3(.19, .18, .23), stone * .45 + float3(.02, .04, .1), clast);
                     ink = float3(.20, .19, .24);
                 }
                 else if (type < 1.5)
@@ -121,8 +121,8 @@ Shader "Ski/Rock"
                     float joint = abs(frac(across * .55 + .6 * noise3(float3(across * .2, q.y * .15, seed))) - .5);
                     float crack = 1. - smoothstep(.0, .045, joint);
                     float sheet = 1. - smoothstep(.0, .06, abs(frac(q.y * .4 + .5 * blotch) - .5));
-                    litC = float3(.55, .53, .53) - .1 * crack - .04 * sheet;
-                    shadeC = float3(.23, .25, .32) - .06 * crack;
+                    litC = float3(.48, .46, .46) - .1 * crack - .04 * sheet;
+                    shadeC = float3(.20, .22, .30) - .06 * crack;
                     ink = float3(.13, .14, .19);
                 }
                 else if (type < 2.5)
@@ -147,7 +147,15 @@ Shader "Ski/Rock"
                     shadeC = float3(.40, .44, .53) - .5 * speck;
                     ink = float3(.22, .24, .30);
                 }
+                // Kirkwood's rock is laid in lahar beds: ledges every couple of metres, as the trail maps paint them, the
+                // top of each caught in warm light (or snow), a dark undercut beneath.
+                float bed = q.y * .38 + 1.3 * noise3(q * .07 + seed * 7.) + .25 * noise3(q * .3) + .08 * streak;
+                float f = frac(bed);
+                float undercut = smoothstep(.72, .84, f) * (1. - smoothstep(.84, .87, f));
+                float tread = smoothstep(.87, .91, f) * (1. - smoothstep(.97, 1., f));
+                litC = lerp(litC, float3(.72, .62, .47), .22 * (1. - step(2.5, type)));
                 float3 rock = lerp(shadeC, litC, lit);
+                rock = lerp(rock, ink, .55 * undercut * (1. - step(2.5, type)));
                 rock *= 1. + facetTone + .14 * streak + .03 * fine + .08 * blotch;
                 // Facets that face down or into the hill read as the darkest ink.
                 rock = lerp(rock, ink, .5 * smoothstep(.0, -.6, n.y) * (1. - lit));
@@ -157,7 +165,9 @@ Shader "Ski/Rock"
                 float3 snowC = lerp(snowShade, snowLit, smoothstep(-.2, .5, key) * shadow);
                 float ledge = smoothstep(.62, .78, n.y + .22 * (noise3(q * 1.3 + seed) - .5) + .1 * streak);
                 float foot = 1. - smoothstep(.02, .05 + .03 * noise3(q * .9), height);
-                float snow = max(ledge, foot);
+                // Snow lies along the beds' treads across the faces, broken where the wind took it.
+                float lined = tread * step(-.25, n.y) * smoothstep(.35, .55, noise3(float3(across * .4, bed * 3., seed))) * (1. - step(2.5, type));
+                float snow = max(max(ledge, foot), lined);
                 float3 color = lerp(rock, snowC, snow);
                 return half4(srgb(saturate(color)), 1);
             }

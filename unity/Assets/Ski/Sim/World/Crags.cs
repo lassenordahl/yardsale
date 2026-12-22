@@ -278,7 +278,7 @@ namespace Ski.Sim.World
         }
 
         // Level heights (share of the way from the sunk foot to the top) and how wide each ring is.
-        static readonly double[] Levels = { 0, .1, .42, .78, 1 };
+        static readonly double[] Levels = { 0, .08, .24, .4, .56, .72, .87, 1 };
 
         /// <summary>Builds every piece of the crags into <paramref name="mesh"/> and lists their columns for the solids.</summary>
         public static void Build(List<Crag> crags, Func<double, double, double> surface, Mesh mesh, List<Column> columns = null)
@@ -299,7 +299,7 @@ namespace Ski.Sim.World
             for (var i = 0; i < k; i++)
             {
                 angle[i] = 2 * Math.PI * (i + .35 * (Rand() - .5)) / k;
-                reach[i] = .82 + .3 * Rand();
+                reach[i] = .76 + .42 * Rand();
             }
             // The foot follows the snow; the top stands over the highest of it, so the downhill face is the tall one.
             double high = surface(p.X, p.Z);
@@ -313,8 +313,12 @@ namespace Ski.Sim.World
                 high = Math.Max(high, foot[i]);
             }
             var tops = new double[k];
-            for (var i = 0; i < k; i++) tops[i] = high + p.Height * (p.Peaked ? .7 + .25 * Rand() : .78 + .34 * Rand());
-            var widths = new[] { 1.12, 1.0, 1 - .18 * p.Taper, 1 - .45 * p.Taper, 1 - .62 * p.Taper };
+            for (var i = 0; i < k; i++) tops[i] = high + p.Height * (p.Peaked ? .7 + .25 * Rand() : .72 + .42 * Rand());
+            // Narrowing to the top, in lumps: each bed of rock bulges or is undercut a little (the knobbly towers at the
+            // top of The Wall), so the outline steps rather than running smooth.
+            var widths = new double[L];
+            for (var j = 0; j < L; j++)
+                widths[j] = j == 0 ? 1.12 : (1 - .62 * p.Taper * Math.Pow(Levels[j], 1.3)) * (1 + .13 * Math.Sin(j * 2.3 + p.Seed * 40) + .06 * (Rand() - .5));
             for (var j = 0; j < L; j++)
             {
                 var t = Levels[j];

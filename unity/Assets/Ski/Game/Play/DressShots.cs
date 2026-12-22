@@ -53,7 +53,7 @@ namespace Ski.Game
                     var c = list[Math.Min(index, list.Count - 1)];
                     var far = name == "crags-far";
                     // From below and off to one side, so the tall downhill face shows.
-                    var back = c.Radius + (far ? 5.5 : 1.9);
+                    var back = c.Radius + (far ? 5.5 : 1.6 + 1.6 * Biggest(c));
                     // The first swing off the fall line with no tree or crag between the eye and the rock.
                     double ox = 0, oz = 0;
                     foreach (var deg in new[] { LaunchArgs.Float("-ski-cam-turn", 40), -40, 70, -70, 15, -15, 100, -100 })

@@ -6,7 +6,7 @@ namespace Ski.Sim.Paint
 {
     /// <summary>
     /// The lift areas drawn in the painted look (<see cref="LiftAreas"/>): packed-snow strokes, the rope maze, the load
-    /// line, the operator's shack, the unload ramp, galvanised railings with orange caps, and slatted snow fences.
+    /// line, the operator's shack, the unload ramp, galvanised railings with dark caps and a yellow sign, and slatted snow fences.
     /// Solid (the shack, the railings, the snow fences), soft (the maze ropes) and flat (the pad, the line, the ramp's
     /// snow), as three painters.
     /// </summary>
@@ -14,11 +14,11 @@ namespace Ski.Sim.Paint
     {
         public readonly Painter Solid = new(611), Soft = new(612), Flat = new(613);
 
-        // Galvanised steel, lit and shaded; the safety-orange caps; weathered snow-fence lath.
+        // Galvanised steel, lit and shaded; dark caps (Kirkwood's terminals are dark green steel); weathered snow-fence lath.
         static readonly uint[] Steel = { 0xa9b3bd, 0x98a3ae, 0xb8c0c8 };
         static readonly uint[] SteelShade = { 0x6d7a8c, 0x5f6c80 };
-        static readonly uint[] Cap = { 0xf26a1b, 0xe85d17, 0xff7a24 };
-        static readonly uint[] Lath = { 0x8c5a36, 0x7a4b2e, 0x9b6740, 0x6b4129 };
+        static readonly uint[] Cap = { 0x2f3b38, 0x34423e };
+        static readonly uint[] Lath = { 0x6b5141, 0x5a4438, 0x7a5d48, 0x4e3c33 };
         static readonly uint[] Packed = { 0xf3efe6, 0xe9e8e4, 0xf7f3ea };
         static readonly uint[] PackedShade = { 0xc5d3e8, 0xbccce4 };
         static readonly uint[] Shack = { 0xc4472c, 0xb53f29, 0xcf5431 };
@@ -157,7 +157,7 @@ namespace Ski.Sim.Paint
                 P(ax + half * nx, surface(ax, az) + lift, az + half * nz), P(ax + half * nx, surface(ax, az) - .01, az + half * nz), Flat.Pick(PackedShade));
         }
 
-        /// <summary>A galvanised railing: posts every 1.6 m with orange caps, a top rail and a mid rail, about 1.1 m.</summary>
+        /// <summary>A galvanised railing: posts every 1.6 m with dark caps, a top rail and a mid rail, about 1.1 m, and a yellow sign.</summary>
         void Rail(List<(double x, double z)> line, Func<double, double, double> surface)
         {
             const double height = .082;
@@ -170,6 +170,14 @@ namespace Ski.Sim.Paint
                 Solid.Mark(P(p.x, p.y - .015, p.z), P(p.x, p.y + height, p.z), along, .0034, .0034, Solid.Pick(Steel), .05);
                 Solid.Mark(P(p.x, p.y + height - .002, p.z), P(p.x, p.y + height + .009, p.z), along, .0048, .0048, Solid.Pick(Cap), .3);
                 if (i == posts.Count - 1) break;
+                if (i == 1)
+                {
+                    // A yellow sign on the second bay (SLOW, UNLOAD...), as the resort hangs them on its railings.
+                    double mx = (p.x + q.x) / 2, mz = (p.z + q.z) / 2, my = (p.y + q.y) / 2;
+                    double ax = (q.x - p.x) * .22, az = (q.z - p.z) * .22;
+                    Solid.Mark(P(mx - ax, my + height * .62, mz - az), P(mx + ax, my + height * .62, mz + az), Up, .016, .002, 0xf2c41b, .05);
+                    Solid.Mark(P(mx - ax * .6, my + height * .64, mz - az * .6), P(mx + ax * .6, my + height * .64, mz + az * .6), Up, .003, .0026, 0x1d1d1d, .3);
+                }
                 foreach (var (h, w) in new[] { (height - .004, .0026), (height * .5, .0021) })
                 {
                     Solid.Mark(P(p.x, p.y + h, p.z), P(q.x, q.y + h, q.z), Up, w, w, Solid.Pick(Steel), .02);

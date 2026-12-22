@@ -372,7 +372,7 @@ namespace Ski.Sim.World
                 w.Landmarks["Pipe"] = w.Pipe.World(0, 3);
             }
             // Beyond the web game: loading areas and fences at the lift terminals, then cabins drifted in.
-            w.LiftAreas = global::Ski.Sim.World.LiftAreas.Plan(w.Routes, (route, x, z, pad) => Built(w, x, z, pad) || NearOtherLift(w.Routes, route, x, z, pad), w.Trees);
+            w.LiftAreas = global::Ski.Sim.World.LiftAreas.Plan(w.Routes, (route, x, z, pad) => Built(w, x, z, pad) || NearOtherLift(w.Routes, route, x, z, pad), w.Trees, surface);
             // The bottom pads graded flat into both meshes (the drawn one and the bare one the surface reads), then painted.
             w.Drifts = new BuriedCabins.Drifts();
             global::Ski.Sim.World.LiftAreas.Grade(w.Mesh, w.LiftAreas, w.Drifts);
@@ -421,6 +421,9 @@ namespace Ski.Sim.World
             return false;
         }
 
+        /// <summary>How far round a lift terminal no crag stands (units, 15 m): the loading and unloading snow.</summary>
+        public const double Spare = 1.2;
+
         /// <summary>
         /// Beyond the web game: the rock outcrops, where the ground already shows rock (<paramref name="cover"/> is
         /// coverAtJS), clear of everything built, the lift areas and the drifts, the stages, lamps and trees.
@@ -430,6 +433,9 @@ namespace Ski.Sim.World
             bool Closed(double x, double z, double pad)
             {
                 if (Built(w, x, z, pad) || w.NearLift(x, z, pad + .15) || LiftAreas.Covers(w.LiftAreas, x, z, pad + .1)) return true;
+                // The open snow round each terminal, where skiers load and unload, stays clear (Spare units).
+                if (w.LiftAreas != null)
+                    foreach (var a in w.LiftAreas) if (JsMath.Hypot(x - a.X, z - a.Z) < Spare + pad) return true;
                 if (w.Burials != null)
                     foreach (var b in w.Burials)
                         if (JsMath.Hypot(x - b.X, z - b.Z) < Math.Max(b.HalfX, b.HalfZ) + BuriedCabins.Flat + b.Reach + pad) return true;

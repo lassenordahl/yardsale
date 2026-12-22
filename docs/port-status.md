@@ -668,3 +668,66 @@ HUD on a phone, and touch for the restart (no button yet). Nothing was run on th
   it go somewhere the mountain is gentler (off the core), or shorter than 160 m?
 - A touch button for the race restart.
 - A row of soft lighter patches shows along the shaded wall in the in-pipe capture; not chased.
+
+## Kirkwood dressing — crags, lift loading areas and fences, cabins under the snow (2026-12-21, Windows)
+
+Branch `claude/kirkwood-race-iphone`. The owner's asks, all beyond the web version (departures on purpose): more
+substantial rock coming out of the mountain with several rock types, metal fences and little loading areas at the
+lifts, cabins sometimes under the snow, and models painted like the trail maps. Reference notes and links (no images,
+most are copyrighted): `docs/kirkwood-refs.md`.
+
+- **Crags** (`Sim/World/Crags.cs`, `Game/World/CragField.cs`, `Shaders/Rock.shader`): seeded outcrops where the
+  ground already shows rock or is steep and bare (cover below 1.2%), kept off runs, catwalks, lifts, lift areas, the
+  15 m round every terminal, drifts, lamps, stages and trees. Four kinds: towers (stacked, knobbly beds narrowing up,
+  5–15 m like The Wall's pinnacles), cliff bands, fins and boulder fields; four rock types by zone: breccia (pale
+  angular clasts in a dark matrix), andesite (jointed, sheeted), rusty banded, granite (speckled, rounded, lichen).
+  Volcanic types show lahar-bed ledges with snow on them, as on the Carson Spur. Faceted, flat-shaded, cast shadows.
+  About 37 on seeds 178 and 42. They are solid as rock: the skier crashes into them with reason `rock` (chips fly).
+- **Lift areas** (`Sim/World/LiftAreas.cs`, `Sim/Paint/LiftAreaPaint.cs`): at the bottom of each lift a packed pad
+  graded flat into the slope (about 12 by 8 m, 1.5% up the line, banks easing back over 3 m), a rope maze in four switchbacks,
+  galvanised side and front rails with dark caps and a yellow sign, the blue LOAD board under the up-going chairs and
+  a red operator shack. At the top an unload ramp off the chair side, galvanised railing round the back of the
+  terminal and along the ramp's far edge, and slatted wooden snow fences. A piece is left out (never moved) when
+  something is in its way; each end is tried on both sides of the line. Snow fences across the line stand only on a
+  crest (the ground beyond rises no more than 0.5 m): one across the slope above a top station on seed 178 caught
+  the perf run's skier for 25 s, so a fence along the line was added on the far side instead.
+- **Cabins under the snow** (`Sim/World/BuriedCabins.cs`): about a third of the cabins with room stand drifted to
+  the eaves (the roof on a hump), a third wholly under (a smooth mound with the chimney and its smoke), the rest as
+  before. The drifts and the pads are snow: they are raised into both the drawn and the bare mesh, the skier rides
+  over them, and the chimney is solid. Parity checks undo them (`WorldResult.Drifts`) as they undo the pipe.
+- **Trail-map paint**: the rock shader's palette is from Kirkwood photos and the Niehues painting (dark warm rock,
+  slate-blue shade, snow lines on the ledges); the lift pieces use the painted-stroke meshes like the rest.
+
+Captures (seed 178, sun at 11, fixed camera, skier for scale; `tools/dev capture crags | crags-far | lift-bottom |
+lift-top | buried | buried-eaves`, `-ski-index` picks which one, `lift-top` here is `-ski-index 2`):
+
+![a breccia tower close by](captures/dress-crags.jpg)
+![the same from afar](captures/dress-crags-far.jpg)
+![a lift's loading area](captures/dress-lift-bottom.jpg)
+![a lift's top: ramp, railings, snow fences](captures/dress-lift-top.jpg)
+![a cabin wholly under: the chimney](captures/dress-buried.jpg)
+![a cabin drifted to the eaves](captures/dress-buried-eaves.jpg)
+
+**Perf** (`capture perf --size 2560x1440`, twice each, same machine): before p50 3.21 / 3.26 ms, p99 6.53 / 6.65 ms,
+GPU p50 2.97 / 3.00 ms; after p50 3.37 / 3.31 ms, p99 6.72 / 6.76 ms, GPU p50 3.04 / 2.96 ms. Heap growth 343–356
+KB/s after against 330–403 before, at most one collection either way. World build at load is about 0.6 s longer
+(world 5.0 → 5.6 s, resort 0.56 → 0.78 s).
+
+**Tested.** `check fast` 167 passed (new `WorldDressTests`: crags on rock and off everything else on seeds 178 and
+42, the same for a seed, closed outward-facing meshes standing out of the snow, the skier hits one as rock; every lift
+has a loading area and top railings; the pad is flat and the skier stands on it; cabins drifted in with snow to ski
+over; an under cabin's chimney shows and the skier rides over it; the summit run gets down with every fence, railing
+and crag solid). Warm EditMode 198 passed (web parity goldens unchanged), `lint`, `build`, `verify startup`, the six
+captures above (looked at) and the perf runs pass.
+
+**Not tested.** By hand: riding into the rails, fences and crags, the maze as a skier (its ropes make the skier duck,
+it does not queue). The summit-run test did not reproduce the snow-fence catch headless (its camera differs); the
+player's perf run did, and is clean now. Nothing on the Mac or an iPhone (the crag shader is new on Metal).
+
+**Needs you.**
+- The towers still read a little like tall columns with stripes from close by; the breccia clasts are dabs, not
+  chips. More or fewer crags (about 37 now), and taller?
+- Burial share (a third under, a third to the eaves) and how big the mounds are.
+- The bottom pads' earthworks (12 by 8 m, banked over 3 m) and the dark railing caps (Kirkwood's are dark green; orange instead?).
+- "Paint models like the trail map" was done for the new rock and lift pieces only; a pass over the trees, cabins
+  and terminals to the Niehues palette (`docs/kirkwood-refs.md`) is not done.

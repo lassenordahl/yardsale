@@ -87,7 +87,7 @@ namespace Ski.Sim.World
                 foreach (var tried in level == Level.Under ? new[] { Level.Under, Level.ToTheEaves } : new[] { Level.ToTheEaves })
                 {
                     b.Level = tried;
-                    b.Height = tried == Level.Under ? b.Roof + .035 : b.Roof * .5;
+                    b.Height = tried == Level.Under ? b.Roof + .035 : b.Roof * .4;
                     b.Reach = b.Height / Math.Tan(24 * Math.PI / 180) + .06;
                     if (!Blocked(b, blocked)) { burials.Add(b); break; }
                 }

@@ -8,7 +8,7 @@ namespace Ski.Sim.World
     /// areas" and "those metal fences at the top of ski mountains near a ski lift"). At the bottom: a packed pad, a rope
     /// maze in switchbacks beside the terminal, the load line under the up-going chairs just past the bullwheel, and the
     /// operator's shack on the other side. At the top: an unload ramp off the chair side, a galvanised railing with
-    /// orange caps round the back of the terminal and along the far edge of the ramp, and wooden snow fences out on
+    /// dark caps round the back of the terminal and along the far edge of the ramp, and wooden snow fences out on
     /// the windward side. Each piece is laid only where it is clear of runs, catwalks, other lifts, cabins, guards,
     /// kickers, the pipe, ponds, ice and trees; a piece that is not clear is left out, never moved onto something.
     /// </summary>
@@ -25,6 +25,10 @@ namespace Ski.Sim.World
 
         /// <summary>The bottom pad (along the line from the terminal, across toward the maze), and its banks, units.</summary>
         public const double PadS0 = -.5, PadS1 = .42, PadC0 = .0, PadC1 = .6, Bank = .25;
+        /// <summary>How much higher the ground beyond a top snow fence may rise (units, half a metre), looked at
+        /// <see cref="Beyond"/> further out along the line: any higher and skiers come down from there into it.</summary>
+        public const double Uphill = .04;
+        static readonly double[] Beyond = { .3, .6, 1, 1.5 };
         /// <summary>The pad's grade up the line: about 1.5%, as a load area is built.</summary>
         public const double PadGrade = .015;
 
@@ -52,7 +56,10 @@ namespace Ski.Sim.World
         /// <summary>Plan the areas of every route: the bottom one and the top one.</summary>
         /// <param name="closed">Where nothing may stand (runs, built things, water, ice...), pad in units.</param>
         /// <param name="trees">Tree trunks the pieces keep clear of.</param>
-        public static List<Area> Plan(List<List<LiftPoint>> routes, Func<int, double, double, double, bool> closed, IReadOnlyList<Tree> trees)
+        /// <param name="ground">The ground's height: a top area's snow fences stand only on a crest, where the
+        /// ground beyond them (away from the lift) rises no higher, never where skiers come down past the station.</param>
+        public static List<Area> Plan(List<List<LiftPoint>> routes, Func<int, double, double, double, bool> closed, IReadOnlyList<Tree> trees,
+            Func<double, double, double> ground = null)
         {
             var areas = new List<Area>();
             for (var r = 0; r < routes.Count; r++)
@@ -75,15 +82,16 @@ namespace Ski.Sim.World
                 // chairs): whichever leaves out fewer pieces, the chairs' side on a tie.
                 foreach (var (end, isBottom) in new[] { (bottom, true), (top, false) })
                 {
-                    var plain = Lay(r, isBottom, end, ux, uz, cx, cz, 1, closed, trees);
-                    var mirrored = Lay(r, isBottom, end, ux, uz, cx, cz, -1, closed, trees);
+                    var plain = Lay(r, isBottom, end, ux, uz, cx, cz, 1, closed, trees, ground);
+                    var mirrored = Lay(r, isBottom, end, ux, uz, cx, cz, -1, closed, trees, ground);
                     areas.Add(mirrored.Dropped < plain.Dropped ? mirrored : plain);
                 }
             }
             return areas;
         }
 
-        static Area Lay(int route, bool bottom, LiftPoint at, double ux, double uz, double cx, double cz, int mirror, Func<int, double, double, double, bool> closed, IReadOnlyList<Tree> trees)
+        static Area Lay(int route, bool bottom, LiftPoint at, double ux, double uz, double cx, double cz, int mirror, Func<int, double, double, double, bool> closed, IReadOnlyList<Tree> trees,
+            Func<double, double, double> ground)
         {
             var area = new Area { Route = route, Bottom = bottom, X = at.X, Y = at.Y, Z = at.Z, Ux = ux, Uz = uz, Cx = cx, Cz = cz, Mirror = mirror };
             void Add(Kind kind, double pad, params (double s, double c)[] line)
@@ -93,6 +101,13 @@ namespace Ski.Sim.World
                 foreach (var (s, c) in line) pts.Add(area.At(s, kind == Kind.LoadLine ? c : mirror * c));
                 if (kind == Kind.Ramp) pts[0] = area.At(line[0].s, line[0].c);
                 if (Blocked(route, pts, closed, trees, pad)) { area.Dropped++; return; }
+                if (!bottom && ground != null && kind == Kind.SnowFence && Across(pts, ux, uz))
+                    foreach (var (x, z) in Dense(pts, .04))
+                    {
+                        var here = ground(x, z);
+                        foreach (var d in Beyond)
+                            if (ground(x + d * ux, z + d * uz) > here + Uphill) { area.Dropped++; return; }
+                    }
                 area.Pieces.Add(new Piece { Kind = kind, Line = pts });
             }
             if (bottom)
@@ -122,8 +137,20 @@ namespace Ski.Sim.World
                 Add(Kind.SnowFence, .02, (.62, -.55), (.62, .02));
                 Add(Kind.SnowFence, .02, (.7, .14), (.7, .7));
                 Add(Kind.SnowFence, .02, (.5, -.95), (.3, -.62));
+                // One along the line on the far side, down the fall line as the lift is: it stands even where skiers
+                // come down past the station, as they ride beside it rather than into it.
+                Add(Kind.SnowFence, .02, (-.3, -.62), (.3, -.62));
             }
             return area;
+        }
+
+        /// <summary>Does the line run across the lift's line (rather than along it, down the fall line)?</summary>
+        static bool Across(List<(double x, double z)> pts, double ux, double uz)
+        {
+            var (ax, az) = pts[0];
+            var (bx, bz) = pts[pts.Count - 1];
+            var l = JsMath.Hypot(bx - ax, bz - az);
+            return l < 1e-9 || Math.Abs(((bx - ax) * ux + (bz - az) * uz) / l) < .7;
         }
 
         static bool Blocked(int route, List<(double x, double z)> pts, Func<int, double, double, double, bool> closed, IReadOnlyList<Tree> trees, double pad)
