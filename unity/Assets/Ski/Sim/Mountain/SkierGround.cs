@@ -318,7 +318,7 @@ namespace Ski.Sim.Mountain
             if (World == null) return false;
             if (Built != null && Built.Hit(p.X * M, p.Y * M, p.Z * M, r * M, out var b))
             {
-                hit = b.Soft ? new SolidHit { Kind = "rope", Soft = true, Keep = 0.97, Nx = b.Nx, Nz = b.Nz } : new SolidHit { Kind = "wall", Nx = b.Nx, Nz = b.Nz, Depth = b.Depth / M, Keep = 1 };
+                hit = b.Soft ? new SolidHit { Kind = "rope", Soft = true, Keep = 0.97, Nx = b.Nx, Nz = b.Nz } : new SolidHit { Kind = b.Rock ? "rock" : "wall", Nx = b.Nx, Nz = b.Nz, Depth = b.Depth / M, Keep = 1 };
                 return true;
             }
             long ix = (long)Math.Floor(p.X / 4), iz = (long)Math.Floor(p.Z / 4);
@@ -376,6 +376,8 @@ namespace Ski.Sim.Mountain
     {
         public double Nx, Nz, Depth;
         public bool Soft;
+        /// <summary>A crag (beyond the web game): the skier hits it as rock.</summary>
+        public bool Rock;
     }
 
     /// <summary>skier.mjs buildRunLookup: how groomed a point is, from run stations every 0.1 units.</summary>

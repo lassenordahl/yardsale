@@ -117,6 +117,8 @@ namespace Ski.Game
             }
             var chunked = DateTime.UtcNow;
             var coreAxis = grid.AxisCopy();
+            // Beyond the web game: rock outcrops where the ground shows rock (before the litter, which keeps off them).
+            Ski.Sim.World.World.PlaceCrags(world, (x, z) => SkierGround.CoverAt(coreAxis, mesh.Snow, winter, x, z));
             var (tips, litter) = Ski.Sim.World.World.Litter(world, (x, z) => SkierGround.CoverAt(coreAxis, mesh.Snow, winter, x, z), coreAxis);
             Tips = tips.ToArray();
             Litter = litter;

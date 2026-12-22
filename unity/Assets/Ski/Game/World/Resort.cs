@@ -32,6 +32,9 @@ namespace Ski.Game
 
         /// <summary>world.mjs structures.objects less its skip list: what the solids grid reads.</summary>
         public readonly List<(Painted, bool)> Solids = new();
+        /// <summary>The crags' faceted mesh (mountain units) and their columns for the solids grid.</summary>
+        public readonly Ski.Sim.World.Crags.Mesh Crags = new();
+        public readonly List<Ski.Sim.World.Crags.Column> CragColumns = new();
         /// <summary>solids.mjs, built on the worker from <see cref="Solids"/>.</summary>
         public SolidGrid Grid;
 
@@ -74,9 +77,31 @@ namespace Ski.Game
                 batch.Add(course.Mesh);
                 r.Courses.Add((course, batch));
             }
-            foreach (var c in w.Cabins)
-                foreach (var layer in Cabin.Build(surface, c[0], c[1], c[2], c.Length > 3 ? c[3] : 178))
+            // Cabins stand on the ground as it was before the drifts (beyond the web game): one all under shows only its chimney.
+            var ground = w.Unburied ?? surface;
+            for (var i = 0; i < w.Cabins.Count; i++)
+            {
+                var c = w.Cabins[i];
+                var burial = w.Burials?.Find(b => b.Cabin == i);
+                if (burial != null && burial.Level == BuriedCabins.Level.Under)
+                {
+                    r.Add(BuriedCabins.Chimney(burial, surface), solid: true);
+                    continue;
+                }
+                foreach (var layer in Cabin.Build(ground, c[0], c[1], c[2], c.Length > 3 ? c[3] : 178))
                     r.Add(layer, solid: true);
+            }
+            // Beyond the web game: the lift terminals' loading areas and fences.
+            if (w.LiftPaint != null)
+            {
+                r.Add(w.LiftPaint.Solid.Named("Lift area railings, fences and shacks"), solid: true);
+                r.Add(w.LiftPaint.Soft.Named("Lift area maze"));
+                var flat = w.LiftPaint.Flat.Named("Lift area pads and ramps");
+                flat.NoShadow = true;
+                r.Add(flat);
+            }
+            // Beyond the web game: the rock outcrops, solid as rock.
+            if (w.Crags != null) Ski.Sim.World.Crags.Build(w.Crags, surface, r.Crags, r.CragColumns);
             r.Add(w.Edging.Named("Piste netting and floodlights"), solid: true);
             r.Add(w.Roping.Named("Rope lines"));
             foreach (var park in w.ParkPaints ?? new List<ParkPaint>())
@@ -104,7 +129,7 @@ namespace Ski.Game
             r.Add(Ski.Sim.Paint.Tarns.Boulders(w.Ponds.List, w.BareSurface));
             if (w.Ramps.Count > 0) Ramps.Geometry(w.Bare, w.Ramps, true, r.RampPos, r.RampUv, r.RampWeight, r.RampIdx);
             // skier.mjs: cells of 0.4 m against a 1.7 m body.
-            r.Grid = SolidGrid.Build(r.Solids, surface, .4 * Units.Metre, 1.7 * Units.Metre);
+            r.Grid = SolidGrid.Build(r.Solids, surface, .4 * Units.Metre, 1.7 * Units.Metre, r.CragColumns);
             return r;
         }
     }
@@ -188,6 +213,7 @@ namespace Ski.Game
                 var material = new Material(Resources.Load<Shader>("Shaders/Prints")) { name = "Animal tracks" };
                 MountainMesh.Spawn(resort.transform, MountainMesh.Build("Animal tracks", build.Tracks.Pos, build.Tracks.Idx, build.Tracks.Uv, build.Tracks.Shade, normals: false), material);
             }
+            if (build.Crags.Count > 0) CragField.Create(resort.transform, build.Crags);
             Pictures(resort.transform, "ParkBanner", "Park banners", build.Banners);
             foreach (var sign in build.Signs) Pictures(resort.transform, sign.Key, sign.Key, sign.Value);
             resort.Pose();

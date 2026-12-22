@@ -13,7 +13,7 @@ namespace Ski.Sim.World
     /// </summary>
     public sealed class SolidGrid : ISolids
     {
-        public sealed class Cell { public double Lo, Hi, X, Z; public bool Soft; }
+        public sealed class Cell { public double Lo, Hi, X, Z; public bool Soft, Rock; }
 
         readonly Dictionary<long, Cell> cells = new();
         public readonly double Size, Body;
@@ -24,7 +24,9 @@ namespace Ski.Sim.World
         SolidGrid(double cell, double body) { Size = cell; Body = body; }
 
         /// <param name="objects">The painted meshes and whether each is skied through (soft).</param>
-        public static SolidGrid Build(IEnumerable<(Painted mesh, bool soft)> objects, Func<double, double, double> groundAt, double cell, double body)
+        /// <param name="rocks">Crag columns (beyond the web game): every cell inside a piece's foot, up to its top, is rock.</param>
+        public static SolidGrid Build(IEnumerable<(Painted mesh, bool soft)> objects, Func<double, double, double> groundAt, double cell, double body,
+            IEnumerable<Crags.Column> rocks = null)
         {
             var g = new SolidGrid(cell, body);
             void Mark(double x, double y, double z, bool soft)
@@ -59,6 +61,23 @@ namespace Ski.Sim.World
                         }
                 }
             }
+            if (rocks != null)
+                foreach (var col in rocks)
+                {
+                    double x0 = double.MaxValue, x1 = double.MinValue, z0 = double.MaxValue, z1 = double.MinValue;
+                    foreach (var (x, z) in col.Ring) { x0 = Math.Min(x0, x); x1 = Math.Max(x1, x); z0 = Math.Min(z0, z); z1 = Math.Max(z1, z); }
+                    for (var ix = (long)Math.Floor(x0 / cell); ix <= (long)Math.Floor(x1 / cell); ix++)
+                        for (var iz = (long)Math.Floor(z0 / cell); iz <= (long)Math.Floor(z1 / cell); iz++)
+                        {
+                            double cx = (ix + .5) * cell, cz = (iz + .5) * cell;
+                            if (!Inside(col.Ring, cx, cz)) continue;
+                            var k = Key(ix, iz);
+                            var ground = groundAt(cx, cz);
+                            if (!g.cells.TryGetValue(k, out var c)) g.cells[k] = c = new Cell { Lo = ground, Hi = col.Top };
+                            else { c.Lo = Math.Min(c.Lo, ground); c.Hi = Math.Max(c.Hi, col.Top); c.Soft = false; }
+                            c.Rock = true;
+                        }
+                }
             // Keep what stands in the way of a body: taller than a shin, and not wholly overhead.
             var drop = new List<long>();
             foreach (var pair in g.cells)
@@ -72,6 +91,19 @@ namespace Ski.Sim.World
             }
             foreach (var k in drop) g.cells.Remove(k);
             return g;
+        }
+
+        /// <summary>Is (x, z) inside the closed polygon (even-odd)?</summary>
+        static bool Inside((double x, double z)[] ring, double x, double z)
+        {
+            var inside = false;
+            for (int i = 0, j = ring.Length - 1; i < ring.Length; j = i++)
+            {
+                var (xi, zi) = ring[i];
+                var (xj, zj) = ring[j];
+                if ((zi > z) != (zj > z) && x < (xj - xi) * (z - zi) / (zj - zi) + xi) inside = !inside;
+            }
+            return inside;
         }
 
         static double Dist((double x, double y, double z) a, (double x, double y, double z) b) => JsMath.Hypot(a.x - b.x, a.y - b.y, a.z - b.z);
@@ -93,7 +125,7 @@ namespace Ski.Sim.World
                 }
             if (best == null) return false;
             var dd = bestD == 0 ? 1 : bestD;
-            hit = new BuiltHit { Soft = best.Soft, Depth = r + Size * .5 - bestD, Nx = (x - best.X) / dd, Nz = (z - best.Z) / dd };
+            hit = new BuiltHit { Soft = best.Soft, Rock = best.Rock, Depth = r + Size * .5 - bestD, Nx = (x - best.X) / dd, Nz = (z - best.Z) / dd };
             return true;
         }
 

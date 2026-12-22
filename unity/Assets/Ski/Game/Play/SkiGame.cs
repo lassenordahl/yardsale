@@ -28,6 +28,8 @@ namespace Ski.Game
         public Mountain Mountain { get; private set; }
         public SkiSession Session { get; private set; }
         public ChaseCam Chase { get; private set; }
+        /// <summary>A capture shot's fixed camera instead of the chase (eye and target, mountain units), or null.</summary>
+        public (Ski.Sim.Ride.V3 eye, Ski.Sim.Ride.V3 target)? ShotCamera;
         public bool Ready { get; private set; }
         public int Frames { get; private set; }
 
@@ -164,6 +166,12 @@ namespace Ski.Game
             camera.transform.position = SceneUnits.Point(Chase.Eye.X, Chase.Eye.Y, Chase.Eye.Z);
             camera.transform.LookAt(SceneUnits.Point(Chase.Target.X, Chase.Target.Y, Chase.Target.Z));
             if (Chase.PitchDown != 0) camera.transform.Rotate((float)(Chase.PitchDown * 180 / Math.PI), 0, 0, Space.Self);
+            if (ShotCamera is { } shot)
+            {
+                // A capture's own camera (mountain units: eye, then the point looked at).
+                camera.transform.position = SceneUnits.Point(shot.eye.X, shot.eye.Y, shot.eye.Z);
+                camera.transform.LookAt(SceneUnits.Point(shot.target.X, shot.target.Y, shot.target.Z));
+            }
             Mountain.Focus = SceneUnits.Point(wp.X, wp.Y, wp.Z);
             Mountain.Radius = Chase.StreamRadius;
             rig.SetSki(Session.Rider.Ski.Id);
