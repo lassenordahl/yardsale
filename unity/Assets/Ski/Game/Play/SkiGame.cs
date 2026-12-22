@@ -36,6 +36,9 @@ namespace Ski.Game
         Transform beaconMark;
         SkiHud hud;
         public SkiHud Hud => hud; // M9 shell
+        /// <summary>Beyond the web game: the time trial on the race courses, and its clock on the HUD.</summary>
+        public RaceClock Race { get; private set; }
+        HudRace hudRace;
 
         public static SkiGame Create(double seed)
         {
@@ -83,9 +86,23 @@ namespace Ski.Game
             hud = gameObject.AddComponent<SkiHud>();
             hud.Game = this;
             Session.OnNote += hud.Note;
+            // Beyond the web game: bouncier gates, and a clock from the first gate to the finish line.
+            if (Session.Gates != null) Session.Gates.Spring = GateSpring.Bouncy;
+            Race = new RaceClock(world.Courses, world.Runs);
+            hudRace = new HudRace(hud.Picture, Race, "G");
             Session.Drop("Summit");
             EffectsView.Attach(this, rig.transform); // M8-lights hook: spray, the skier's shadow, chevrons, N for night
             Ready = true;
+        }
+
+        /// <summary>G: just above the first gate of the course being run (or the nearest), the clock reset.</summary>
+        public void RestartRace()
+        {
+            var p = Session.S.P;
+            if (!Race.Restart(p.X * Units.Metre, p.Z * Units.Metre, out var x, out var z, out var heading)) return;
+            Session.Spawn(x, z, heading, 1.5);
+            Session.Controls.Reset();
+            Chase.Snap(Session.WorldPosition());
         }
 
         static Transform BeaconMark()
@@ -110,6 +127,8 @@ namespace Ski.Game
             var held = Input.Held();
             Session.Frame(dt, held, Chase.Angle, Chase.Cam.Orbit);
             Ragdoll.Frame(dt);
+            Race.Step(dt, Session.S.P.X * Units.Metre, Session.S.P.Z * Units.Metre);
+            hudRace.Update();
             rig.Lead = Session.ViewLead();
             Mountain.Resort?.Fold(Session.Gates);
             if (Input is ScriptedSkiInput scripted) scripted.Frame++;
@@ -119,6 +138,7 @@ namespace Ski.Game
         void Commands()
         {
             if (Input.Pressed(SkiCommand.Restart)) Session.Restart();
+            if (Input.Pressed(SkiCommand.RaceRestart)) RestartRace();
             if (Input.Pressed(SkiCommand.Beacon)) Session.PlantBeacon();
             if (Input.Pressed(SkiCommand.ClearBeacon)) Session.ClearBeacon();
             if (Input.Pressed(SkiCommand.Summit)) Session.Summit();

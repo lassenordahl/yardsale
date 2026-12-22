@@ -23,6 +23,8 @@ namespace Ski.Game
         public readonly List<float> RampPos = new(), RampUv = new(), RampWeight = new();
         public readonly List<int> RampIdx = new();
         public readonly List<double[]> Banners = new();
+        /// <summary>Beyond the web game: pictures on quads by texture (Resources/Textures), the finish and superpipe banners.</summary>
+        public readonly Dictionary<string, List<double[]>> Signs = new();
         public List<Tarns.Sheet> Tarns;
         public AnimalTracks Tracks;
         /// <summary>Each race course on its own, to be redrawn as its gates fold (gates.mjs).</summary>
@@ -83,6 +85,19 @@ namespace Ski.Game
                 r.Add(park.Soft.Named("Park rope lines"));
                 r.Add(park.Deck.Named("Park boxes"));
                 r.Banners.Add(park.Banner);
+            }
+            // Beyond the web game: each course's finish line, and the superpipe.
+            var finish = FinishPaint.Paint(w.Courses, w.Runs, surface);
+            r.Add(finish.Mesh.Named("Finish lines"));
+            r.Signs["FinishBanner"] = finish.Banners;
+            if (w.Pipe != null)
+            {
+                var pipe = PipePaint.Paint(w.Pipe);
+                var snow = pipe.Snow.Named("Superpipe");
+                snow.NoShadow = true;
+                r.Add(snow);
+                r.Add(pipe.Trim.Named("Superpipe copings and posts"));
+                r.Signs["PipeBanner"] = pipe.Banners;
             }
             r.Tracks = w.Tracks;
             r.Tarns = Ski.Sim.Paint.Tarns.Sheets(w.Ponds.List, w.BareSurface);
@@ -173,27 +188,32 @@ namespace Ski.Game
                 var material = new Material(Resources.Load<Shader>("Shaders/Prints")) { name = "Animal tracks" };
                 MountainMesh.Spawn(resort.transform, MountainMesh.Build("Animal tracks", build.Tracks.Pos, build.Tracks.Idx, build.Tracks.Uv, build.Tracks.Shade, normals: false), material);
             }
-            if (build.Banners.Count > 0)
-            {
-                var pos = new List<float>();
-                var uv = new List<float>();
-                var idx = new List<int>();
-                foreach (var q in build.Banners)
-                {
-                    var first = pos.Count / 3;
-                    foreach (var v in q) pos.Add((float)v);
-                    uv.AddRange(new[] { 0f, 0, 1, 0, 1, 1, 0, 1 });
-                    idx.AddRange(new[] { first, first + 1, first + 2, first, first + 2, first + 3 });
-                }
-                var picture = Resources.Load<Texture2D>("Textures/ParkBanner");
-                picture.anisoLevel = 4;
-                picture.wrapMode = TextureWrapMode.Clamp;
-                var material = new Material(Resources.Load<Shader>("Shaders/Banner")) { name = "Park banner" };
-                material.SetTexture("_MainTex", picture);
-                MountainMesh.Spawn(resort.transform, MountainMesh.Build("Park banners", pos, idx, uv, normals: false), material);
-            }
+            Pictures(resort.transform, "ParkBanner", "Park banners", build.Banners);
+            foreach (var sign in build.Signs) Pictures(resort.transform, sign.Key, sign.Key, sign.Value);
             resort.Pose();
             return resort;
+        }
+
+        /// <summary>Quads showing a picture from Resources/Textures (uv 0..1 across each), unlit, both sides.</summary>
+        static void Pictures(Transform parent, string texture, string name, List<double[]> quads)
+        {
+            if (quads.Count == 0) return;
+            var pos = new List<float>();
+            var uv = new List<float>();
+            var idx = new List<int>();
+            foreach (var q in quads)
+            {
+                var first = pos.Count / 3;
+                foreach (var v in q) pos.Add((float)v);
+                uv.AddRange(new[] { 0f, 0, 1, 0, 1, 1, 0, 1 });
+                idx.AddRange(new[] { first, first + 1, first + 2, first, first + 2, first + 3 });
+            }
+            var picture = Resources.Load<Texture2D>("Textures/" + texture);
+            picture.anisoLevel = 4;
+            picture.wrapMode = TextureWrapMode.Clamp;
+            var material = new Material(Resources.Load<Shader>("Shaders/Banner")) { name = name };
+            material.SetTexture("_MainTex", picture);
+            MountainMesh.Spawn(parent, MountainMesh.Build(name, pos, idx, uv, normals: false), material);
         }
 
         /// <summary>gates.mjs draw: the courses whose poles moved, rewritten from the sim's folded positions.</summary>

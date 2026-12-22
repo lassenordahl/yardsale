@@ -357,7 +357,7 @@ namespace Ski.Sim.World
             {
                 // The pipe is the snow in its footprint: the ground goes under it (the world's surface reads the mesh).
                 w.Pipe.Carve(w.Mesh);
-                w.Landmarks["Pipe"] = w.Pipe.World(0, -8);
+                w.Landmarks["Pipe"] = w.Pipe.World(0, 3);
             }
             // world.mjs build: the windrow along each groomed run but the mogul run, never across another run or a kicker's in-run.
             var cut = w.Runs.FindAll(run => run.Id != 2);

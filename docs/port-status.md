@@ -609,3 +609,62 @@ and a ragdoll that flies off after a hit. All four, measured in the player:
 Next: a few 70–200 ms stalls remain in paced play with the main thread idle (GPU or driver side); the snow-track
 upload (one staging texture applied and copied per dirty tile) is the first suspect. Measurements were noisy while
 another session ran its own player.
+
+## Beyond the web game — time trial, finish lines, rock skids, bouncier gates, a superpipe (2026-12-21, Windows)
+
+Built and checked on the Windows PC (branch `claude/kirkwood-race-iphone`), the first slice made there.
+
+**Windows tooling.** `tools/host.py` has a `WindowsHost` (the Unity CLI under `%LOCALAPPDATA%`, `.exe` names, process
+checks without signals, `taskkill` only for trees it started), and `build` makes a Windows 64-bit player
+(`SKI_BUILD_TARGET`, read by `SidePlayBuild`). `doctor`, `check fast`, `warm`, `build`, `verify startup`, `capture`
+and `lint` all pass on Windows. Set `SKI_BUILD_ROOT` to a roomy drive: the cache clone and the player are large.
+
+**What landed.** All of it is the owner's ask, beyond the web version, so each is a departure on purpose:
+
+- **Time trial** (`RaceClock`, engine-free): crossing a course's first gate starts the clock, its finish line stops it
+  (both interpolated inside the frame), the session keeps the best per course. Skiing 22 m outside the piste or a drop
+  elsewhere abandons the run. **G** (`SkiCommand.RaceRestart`, behind the input adapter, so touch can bind it later)
+  puts the skier 7 m above the first gate of the course being run, or else the nearest one, clock reset.
+  The HUD (`HudRace`) shows the course, the time (tenths running, hundredths at the finish), first time / new best /
+  best, and the key.
+- **Finish lines** (`FinishPaint`): a checkered line across the piste a little over a gate spacing past the last gate,
+  two posts and a FINISH banner (`Textures/FinishBanner.png`, `tools/assets/race_signs.py`).
+- **Bouncier gates** (`GateSpring.Bouncy`, 160/4 against the web's 190/8): a skied-through pole whips back further
+  and shivers longer, and still stands still within 6 s.
+- **Rock skids** (`RockSkid`): bare rock up to 32° is skidded down, steering cut to 15% and rubbing harder; from 40°
+  it throws as on the web. The rocky-run test now uses 45° rock (it was 15°).
+- **Superpipe** (`Superpipe`, `PipePaint`): 6.7 m walls, 20 m lip to lip, a 6.7 m-radius transition steepened to 80°
+  at the coping (a height field cannot go vertical), 160 m long at 16–20°, decks, entry and exit ramps, and a run-out.
+  Seed 178's core is 30–50° and crowded, so the pipe is cut into the slope and built up out of it (banks blend back to
+  the snow over 10 m; the core ground is carved under it, faces included), on the open core site that moves the least
+  snow (about ±16 m here). Sponsor banners on the decks and an arch at the drop-in, for **FIZZBOLT**, a made-up energy
+  drink (`Textures/PipeBanner.png`). Drop into it from the **Pipe** view. **Lock-in** (`IAirGuide`): a launch off a
+  wall is held in the pipe's vertical plane and brought down 0.7 m inside the coping it left, the skis turned to face
+  down that wall (unless the rider spins); the bottom runs out onto the slope.
+
+Captures (seed 178, fixed steps, scripted keys; `tools/dev capture race | race-finish | pipe | pipe-wide`):
+
+![the clock running on the slalom](captures/trial-race-clock.png)
+![over the finish line](captures/trial-race-finish.png)
+![off the wall, held in the pipe](captures/trial-pipe-air.png)
+![the drop-in](captures/trial-pipe-dropin.png)
+
+**Tested.** `check fast` 154 passed (new: `RaceClockTests` including both seed-178 courses run from a restart by a
+scripted line — giant slalom 0:12.81 over 165 m, slalom 0:16.70 over 253 m; `GateBounceTests`; `RockSkidTests`;
+`SuperpipeTests`: profile, surface slope, a launch held and landed on the same wall at 18 m/s, the same launch drifting
+out without the lock, a spin left alone, the run-out, seed 178's site clear of runs, lifts, floodlights and trees, and
+no ground vertex or face through the pipe). The full warm EditMode set passed (185), the web parity goldens are
+unchanged (the horizon bake is checked on the uncarved ground), `build`, `verify startup` and the captures above pass.
+The session frame on the furnished world still allocates nothing.
+
+**Not tested.** Feel: how the pipe rides by hand, whether 18 m/s into the wall is reachable from the drop-in, how
+strong the lock-in should be, the rock skid's 32–40° band and the gates' bounce are untuned by play. The time trial's
+HUD on a phone, and touch for the restart (no button yet). Nothing was run on the Mac or an iPhone.
+
+**Needs you.**
+- Ride the pipe and the courses; the knobs are `RockSkid` (degrees, steering, rub), `GateSpring.Bouncy`,
+  `Superpipe.LandIn` and the guide's rates in `Superpipe.GuideAir`.
+- The pipe's earthworks on seed 178 are big (cut and fill up to about 16 m, banks up to 50°+): fine to you, or should
+  it go somewhere the mountain is gentler (off the core), or shorter than 160 m?
+- A touch button for the race restart.
+- A row of soft lighter patches shows along the shaded wall in the in-pipe capture; not chased.

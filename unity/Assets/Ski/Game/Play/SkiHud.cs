@@ -77,6 +77,9 @@ namespace Ski.Game
 
         public bool FeelOpen => feel != null && feel.Open;
 
+        /// <summary>The picture's element, between header and footer, for HUD pieces beyond the web game (<see cref="HudRace"/>).</summary>
+        public VisualElement Picture => main;
+
         public void Note(string text)
         {
             note.text = text.ToUpperInvariant();

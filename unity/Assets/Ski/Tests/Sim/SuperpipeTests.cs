@@ -230,6 +230,7 @@ namespace Ski.Tests.Sim
             Assert.That(pipe.Pitch / DEG, Is.InRange(Superpipe.PitchMinDeg, Superpipe.PitchMaxDeg));
             Assert.That(world.Landmarks.ContainsKey("Pipe"));
             foreach (var tree in world.Trees) Assert.That(!pipe.Covers(tree.X, tree.Z), $"a tree at ({tree.X:0.00}, {tree.Z:0.00}) under the pipe");
+            foreach (var lamp in world.Lamps) Assert.That(!pipe.Covers(lamp.X, lamp.Z), $"a floodlight at ({lamp.X:0.00}, {lamp.Z:0.00}) in the pipe");
             for (var v = 0.0; v <= Superpipe.LengthM; v += 5)
                 for (var u = -Superpipe.LipHalf; u <= Superpipe.LipHalf; u += 2.5)
                 {
@@ -249,6 +250,26 @@ namespace Ski.Tests.Sim
                 under++;
             }
             Assert.That(under, Is.GreaterThan(1000), "the ground under the pipe");
+            // And between its vertices: no ground triangle's face stands out through the walls (their chords across the
+            // steep, concave transition would, if only the vertices were lowered).
+            var idx = world.Mesh.Index;
+            var faces = 0;
+            for (var t = 0; t < idx.Length; t += 3)
+            {
+                int a = idx[t], b = idx[t + 1], c = idx[t + 2];
+                pipe.Local(position[3 * a], position[3 * a + 2], out var ua, out var va);
+                if (Math.Abs(ua) > Superpipe.Edge || va < 0 || va > Superpipe.LengthM) continue;
+                faces++;
+                foreach (var (wa, wb, wc) in new[] { (1 / 3.0, 1 / 3.0, 1 / 3.0), (.5, .5, 0), (0, .5, .5), (.5, 0, .5) })
+                {
+                    double x = wa * position[3 * a] + wb * position[3 * b] + wc * position[3 * c];
+                    double y = wa * position[3 * a + 1] + wb * position[3 * b + 1] + wc * position[3 * c + 1];
+                    double z = wa * position[3 * a + 2] + wb * position[3 * b + 2] + wc * position[3 * c + 2];
+                    if (!pipe.Surface(x, z, out var top, out _, out _)) continue;
+                    Assert.That(y, Is.LessThan(top - .1 * M), $"a ground face shows through at ({x:0.000}, {z:0.000})");
+                }
+            }
+            Assert.That(faces, Is.GreaterThan(1000));
             // The skier's ground is the pipe inside it: the wall stands 6.7 m over the flat all along its middle.
             var axis = CoreGrid.FromBytes(System.IO.File.ReadAllBytes(Goldens.Web("static/tools/ski/winter.bin"))).AxisCopy();
             var g = new SkierGround(world, axis);

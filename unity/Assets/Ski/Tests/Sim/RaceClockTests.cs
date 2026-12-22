@@ -1,5 +1,7 @@
 using System;
 using NUnit.Framework;
+using Ski.Sim;
+using Ski.Sim.Mountain;
 using Ski.Sim.Paint;
 using Ski.Sim.Play;
 using Ski.Sim.World;
@@ -123,6 +125,36 @@ namespace Ski.Tests.Sim
             var into = new char[12];
             Assert.AreEqual(7, RaceClock.Format(59.999, true, into));
             Assert.AreEqual("0:59.99", new string(into, 0, 7));
+        }
+
+        [Test]
+        public void Seed178sCoursesCanBeRunAndTimedFromARestart()
+        {
+            var world = WorldParityTests.Build(178, out _);
+            var axis = CoreGrid.FromBytes(System.IO.File.ReadAllBytes(Goldens.Web("static/tools/ski/winter.bin"))).AxisCopy();
+            var session = new SkiSession(new SkierGround(world, axis));
+            var clock = new RaceClock(world.Courses, world.Runs);
+            Assert.AreEqual(2, clock.Courses.Count, "both race pistes have a course");
+            foreach (var course in clock.Courses)
+            {
+                var start = clock.Courses.IndexOf(course);
+                var c0 = course.Start;
+                Assert.That(clock.Restart(c0.X, c0.Z, out var x, out var z, out var heading));
+                Assert.AreSame(course, clock.Active, "the restart goes to the nearest course");
+                session.Spawn(x, z, heading, 1.5);
+                session.Controls.Reset();
+                var frames = 0;
+                for (; frames < 60 * 120 && clock.State != RaceClock.Phase.Finished; frames++)
+                {
+                    session.Frame(Dt, RaceLine.Keys(course, session.S), 0, 0);
+                    clock.Step(Dt, session.S.P.X * Units.Metre, session.S.P.Z * Units.Metre);
+                    if (session.WipedOut) session.StandUp();
+                }
+                Assert.AreEqual(RaceClock.Phase.Finished, clock.State, $"{course.Name}: over the finish line (abandoned {clock.Abandoned}, at {session.S.P.X * Units.Metre:0.00}, {session.S.P.Z * Units.Metre:0.00})");
+                Assert.That(clock.Elapsed, Is.InRange(10.0, 120.0), $"{course.Name}: {RaceClock.Format(clock.Elapsed)}");
+                Assert.That(clock.NewBest);
+                Console.WriteLine($"{course.Name}: {RaceClock.Format(clock.Elapsed)} over {(course.FinishS - course.StartS) / Units.Metre:0} m");
+            }
         }
     }
 }

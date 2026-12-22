@@ -170,16 +170,23 @@ namespace Ski.Sim.Play
         }
 
         /// <summary>
-        /// The restart: the course being run (or the last one, or the nearest to (x, z)), just above its first gate,
+        /// The restart: the course being run (or else the one nearest to (x, z), anywhere along it), just above its first gate,
         /// facing down the course. The clock is reset; it starts again at the first gate.
         /// </summary>
         public bool Restart(double x, double z, out double sx, out double sz, out double heading)
         {
             sx = sz = heading = 0;
-            var c = Active;
+            var c = State == Phase.Running ? Active : null;
             if (c == null)
+            {
+                var best = double.PositiveInfinity;
                 foreach (var k in Courses)
-                    if (c == null || JsMath.Hypot(k.Start.X - x, k.Start.Z - z) < JsMath.Hypot(c.Start.X - x, c.Start.Z - z)) c = k;
+                    foreach (var st in k.Stations)
+                    {
+                        var d = (st.X - x) * (st.X - x) + (st.Z - z) * (st.Z - z);
+                        if (d < best) { best = d; c = k; }
+                    }
+            }
             if (c == null) return false;
             var at = c.Run.At(Math.Max(.05, c.StartS - StartAbove));
             sx = at.X;

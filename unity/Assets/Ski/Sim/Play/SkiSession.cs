@@ -456,6 +456,7 @@ namespace Ski.Sim.Play
                 if (r != null) return (r.X - r.Dx * runIn, r.Z - r.Dz * runIn, Math.Atan2(r.Dx, r.Dz), 6.0);
             }
             if (name == "Park" && w?.ParkEntry is { } e) return (e.x, e.z, e.heading, 4.5);
+            if (name == "Pipe" && w?.Pipe is { } pipe) { var (px, pz) = pipe.World(0, 3); return (px, pz, Math.Atan2(pipe.Dx, pipe.Dz), 4.5); } // beyond the web game
             if (name == "Summit" || w == null)
             {
                 var a = 247 * Math.PI / 180;

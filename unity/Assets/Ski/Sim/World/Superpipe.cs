@@ -36,6 +36,8 @@ namespace Ski.Sim.World
         public const double LandIn = 0.7;
         /// <summary>How far the core's ground is pushed under the pipe (metres), so it never shows through.</summary>
         public const double Under = 0.5;
+        /// <summary>How far round a ground vertex the pipe is looked at when carving (metres): the core mesh's largest triangle.</summary>
+        const double Reach = 2.5;
 
         static readonly double ArcW = RadiusM * Math.Sin(MaxWallDeg * DEG);
         static readonly double ArcH = RadiusM * (1 - Math.Cos(MaxWallDeg * DEG));
@@ -217,7 +219,8 @@ namespace Ski.Sim.World
 
         /// <summary>
         /// Lower the core's ground under the pipe (positions only; the caller works its normals out after): every vertex
-        /// in the footprint goes at least <see cref="Under"/> below the pipe's surface, less toward the footprint's edge.
+        /// in the footprint goes at least <see cref="Under"/> below the lowest of the pipe's surface within <see cref="Reach"/>
+        /// of it, less toward the footprint's edge.
         /// What moved is kept (<see cref="Uncarve"/>). Returns how many vertices moved.
         /// </summary>
         public int Carve(GroundMesh mesh)
@@ -231,7 +234,14 @@ namespace Ski.Sim.World
                 if (x < MinX || x > MaxX || z < MinZ || z > MaxZ) continue;
                 Local(x, z, out var u, out var v);
                 if (!InFootprint(u, v)) continue;
-                var top = HeightAt(u, v, out var blend) - Under * M * (1 - blend);
+                // Under the lowest of the pipe round it: a ground triangle (up to about 2.4 m across) spans a lot of the
+                // steep transition, and its chord across that concave arc would stand out through the wall.
+                HeightAt(u, v, out var blend);
+                var low = double.PositiveInfinity;
+                for (var dv = -Reach; dv <= Reach; dv += Reach)
+                    for (var du = -Reach; du <= Reach + 1e-9; du += .25)
+                        if (InFootprint(u + du, v + dv)) low = Math.Min(low, HeightAt(u + du, v + dv, out _));
+                var top = low - Under * M * (1 - blend);
                 if (p[3 * i + 1] <= top) continue;
                 index.Add(i);
                 was.Add(p[3 * i + 1]);
@@ -386,7 +396,8 @@ namespace Ski.Sim.World
         }
 
         /// <summary>
-        /// Whether the footprint, banks included, is open core: nothing built, no run, lift, ice, kicker or tree on it.
+        /// Whether the footprint, banks included, is open core: nothing built, no run (or its netting), lift, floodlight,
+        /// ice, kicker or tree on it.
         /// Bare rock may go under it (the pipe is cut through it and packed snow laid on).
         /// </summary>
         static bool Clear(WorldResult w, Superpipe p, List<Tree> trees)
@@ -398,10 +409,13 @@ namespace Ski.Sim.World
                     var (x, z) = p.World(k * half / 4, v);
                     if (Math.Max(Math.Abs(x), Math.Abs(z)) > 28) return false; // on the core, where the world's surface is the snow
                     if (w.Occupied != null && w.Occupied(x, z, .05)) return false;
-                    if (w.Excluded != null && w.Excluded(x, z, .05)) return false;
+                    if (w.Excluded != null && w.Excluded(x, z, .22)) return false; // the piste's netting and masts stand just outside it
                     if (w.NearLift != null && w.NearLift(x, z, .3)) return false;
                     if (Chute.InIce(x, z, w.Chute) || (w.Ramps != null && global::Ski.Sim.World.World.OnDeck(w, x, z))) return false;
                 }
+            if (w.Lamps != null)
+                foreach (var l in w.Lamps)
+                    if (p.Covers(l.X, l.Z, .1)) return false;
             foreach (var t in trees)
                 if (t.X >= p.MinX && t.X <= p.MaxX && t.Z >= p.MinZ && t.Z <= p.MaxZ && p.Covers(t.X, t.Z, .08)) return false;
             return true;
