@@ -55,7 +55,18 @@ namespace Ski.Sim.World
         public BuriedCabins.Drifts Drifts;
         /// <summary>Beyond the web game: the rock outcrops (<see cref="World.PlaceCrags"/>), or null until placed.</summary>
         public List<Crag> Crags;
+        /// <summary>Beyond the web game: the race pistes (<see cref="KeepClear.OnCourse"/>), kept as one list for the station index.</summary>
+        public List<Run> CourseRuns;
+        /// <summary>Beyond the web game: named drops with their heading and speed (homemade jumps, cornices, gullies, the creek, the ski jumps).</summary>
+        public Dictionary<string, Drop> Drops = new();
         public Placements.Blocked Blocked, Excluded, NearLift, NearAdded, Cliffy, Reserved, Structures, Occupied;
+    }
+
+    /// <summary>A drop the world names: where the skier comes in (units), which way (radians, atan2(dx, dz)) and how fast (as view.js drops, ×1.6 m/s).</summary>
+    public readonly struct Drop
+    {
+        public readonly double X, Z, Heading, Speed;
+        public Drop(double x, double z, double heading, double speed) { X = x; Z = z; Heading = heading; Speed = speed; }
     }
 
     /// <summary>world.mjs prepareWorld: shape the core mesh and place everything on it, in the web game's order.</summary>
@@ -428,10 +439,13 @@ namespace Ski.Sim.World
         /// Beyond the web game: the rock outcrops, where the ground already shows rock (<paramref name="cover"/> is
         /// coverAtJS), clear of everything built, the lift areas and the drifts, the stages, lamps and trees.
         /// </summary>
-        public static List<Crag> PlaceCrags(WorldResult w, Func<double, double, double> cover)
+        public static List<Crag> PlaceCrags(WorldResult w, Func<double, double, double> cover, IEnumerable<(string name, double x, double z)> views = null)
         {
+            var starts = KeepClear.Starts(w, views ?? KeepClear.WebViews(w.Seed));
             bool Closed(double x, double z, double pad)
             {
+                // The race courses and the first seconds of every drop stay open snow.
+                if (KeepClear.OnCourse(w, x, z, pad) || KeepClear.InDrop(starts, x, z, pad)) return true;
                 if (Built(w, x, z, pad) || w.NearLift(x, z, pad + .15) || LiftAreas.Covers(w.LiftAreas, x, z, pad + .1)) return true;
                 // The open snow round each terminal, where skiers load and unload, stays clear (Spare units).
                 if (w.LiftAreas != null)
