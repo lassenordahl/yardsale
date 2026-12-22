@@ -313,7 +313,7 @@ namespace Ski.Game
             camera.Add(Chip("Reset camera", () =>
             {
                 var d = new CameraSettings();
-                (cam.Tilt, cam.Orbit, cam.Lens, cam.High) = (d.Tilt, d.Orbit, d.Lens, d.High);
+                (cam.Tilt, cam.Orbit, cam.Lens, cam.High, cam.Distance) = (d.Tilt, d.Orbit, d.Lens, d.High, d.Distance);
                 saveCameraAt = Time.unscaledTime + 0.5f;
             }, "small"));
             Text(footer, ShellText.Help, "help");

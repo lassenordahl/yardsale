@@ -479,5 +479,24 @@ namespace Ski.Sim.World
             var reach = Math.Min(24, Math.Min(axis[axis.Length - 1] - 1, -axis[0] - 1));
             return Debris.Sites(w.Surface, cover, Closed, reach);
         }
+
+        /// <summary>Playtest 2: the fine litter (<see cref="Debris.Fine"/>) over the core, kept off what the debris is
+        /// kept off, thickest round the core's trees and buried in deep powder (<paramref name="powderDepth"/>, metres).</summary>
+        public static List<Debris.Item> FineLitter(WorldResult w, Func<double, double, double> cover, float[] axis, Func<double, double, double> powderDepth)
+        {
+            var posts = new List<LiftPoint>();
+            foreach (var r in w.Routes) posts.AddRange(r);
+            bool Closed(double x, double z)
+            {
+                if (OnRuns(w.Runs, w.Links, x, z, .1) || OnDeck(w, x, z) || Chute.InIce(x, z, w.Chute) || w.Ponds.Inside(x, z, .1)) return true;
+                foreach (var c in w.Cabins) if (JsMath.Hypot(x - c[0], z - c[1]) < .4) return true;
+                foreach (var p in posts) if (JsMath.Hypot(x - p.X, z - p.Z) < .2) return true;
+                return false;
+            }
+            var trees = new List<(double, double)>();
+            foreach (var t in w.Trees) trees.Add((t.X, t.Z));
+            var reach = Math.Min(24, Math.Min(axis[axis.Length - 1] - 1, -axis[0] - 1));
+            return Debris.Fine(w.Surface, cover, Closed, new Debris.Woods(trees), powderDepth, reach);
+        }
     }
 }

@@ -3,12 +3,38 @@ using Ski.Sim.Ride;
 
 namespace Ski.Sim.Play
 {
-    /// <summary>The camera sliders (view.js CAMERA_DEFAULT / CAMERA_RANGE), kept between sessions.</summary>
+    /// <summary>
+    /// The camera sliders (view.js CAMERA_RANGE), kept between sessions. The defaults depart from view.js
+    /// CAMERA_DEFAULT (playtest 2): a wider lens, a flatter look and the skier a little above the middle, so more of
+    /// the hill round and ahead of the skier is in view, with the camera brought in so the skier is drawn
+    /// <see cref="SkierScale"/> of the web's size.
+    /// The skier itself is not scaled: its size is the simulation's (ragdoll, tracks, spray, shadow), so the framing does it.
+    /// </summary>
     public sealed class CameraSettings
     {
-        public double Tilt = 55.7, Orbit = 0, Lens = 32, High = 0;
-        /// <summary>Distance from the skier in mountain units (view.js SKI_DISTANCE on desktop).</summary>
-        public double Distance = 11;
+        /// <summary>view.js CAMERA_DEFAULT and SKI_DISTANCE on desktop: the faithful port's camera.</summary>
+        public const double WebTilt = 55.7, WebLens = 32, WebDistance = 11;
+        /// <summary>How big the skier is drawn against the web's camera.</summary>
+        public const double SkierScale = 0.85;
+        public const double OwnerLens = 48, OwnerTilt = 52;
+
+        /// <summary>The skier sits a little above the middle of the picture, so more of the hill ahead is in it.</summary>
+        public const double OwnerHigh = 0.3;
+
+        public double Tilt = OwnerTilt, Orbit = 0, Lens = OwnerLens, High = OwnerHigh;
+        /// <summary>Distance from the skier in mountain units.</summary>
+        public double Distance = DistanceFor(OwnerLens);
+
+        /// <summary>The distance at which a lens of <paramref name="lensDeg"/> draws the skier at <see cref="SkierScale"/>
+        /// of the web's size (on-screen size goes as 1 / (distance · tan(fov / 2))).</summary>
+        public static double DistanceFor(double lensDeg, double scale = SkierScale) =>
+            WebDistance * Math.Tan(WebLens * Math.PI / 360) / (scale * Math.Tan(lensDeg * Math.PI / 360));
+
+        /// <summary>How big the skier is drawn against the web's camera: 1 / (distance · tan(fov / 2)), relative.</summary>
+        public static double Scale(double lensDeg, double distance) =>
+            WebDistance * Math.Tan(WebLens * Math.PI / 360) / (distance * Math.Tan(lensDeg * Math.PI / 360));
+
+        public static CameraSettings Web() => new() { Tilt = WebTilt, Lens = WebLens, Distance = WebDistance, High = 0 };
 
         public static readonly (string key, double min, double max)[] Ranges =
             { ("tilt", 15, 88), ("orbit", -180, 180), ("lens", 18, 70), ("high", -1, 1), ("distance", 0.8, 14) };
@@ -40,6 +66,26 @@ namespace Ski.Sim.Play
         public double StreamRadius;
 
         public ChaseCam(CameraSettings cam) { Cam = cam; Distance = cam.Distance; }
+
+        /// <summary>
+        /// The stretch of hill in the picture, along the line through the camera and the skier: how far down the hill
+        /// from the skier (toward the camera, the way the skier is going) the bottom edge of the picture meets the snow,
+        /// and how far up it the top edge does, on a slope of <paramref name="slopeDeg"/> rising away from the camera
+        /// (it sits down the hill from the skier, on the line from the summit). Mountain units; infinity for an edge
+        /// that looks out over the hill.
+        /// </summary>
+        public static (double ahead, double behind) GroundSpan(double tiltDeg, double lensDeg, double high, double distance, double slopeDeg)
+        {
+            double tilt = tiltDeg * Math.PI / 180, half = lensDeg * Math.PI / 360;
+            var h = Math.Max(-.8, Math.Min(.8, .6 * high));
+            var pitch = Math.Atan(h * Math.Tan(half)); // view.js high: the extra look down
+            double back = distance * Math.Cos(tilt), up = distance * Math.Sin(tilt), ts = Math.Tan(slopeDeg * Math.PI / 180);
+            // Where a ray that far below the horizon meets the snow, measured up the hill from the skier.
+            double Meet(double down) => down >= Math.PI / 2 ? -back : (up - Math.Tan(down) * back) / (Math.Tan(down) + ts);
+            var bottom = tilt + half + pitch;
+            var top = tilt - half + pitch;
+            return (-Meet(Math.Min(bottom, Math.PI / 2)), Math.Tan(top) + ts <= 0 ? double.PositiveInfinity : Meet(top));
+        }
 
         static double WrapAngleDelta(double target, double current)
         {

@@ -85,10 +85,11 @@ namespace Ski.Sim.Play
         readonly List<RideEvent> events = new();
         long frames;
 
-        public SkiSession(SkierGround ground, Feel feel = null, SkiDef ski = null)
+        /// <param name="tune">The ride's departures from the web (playtest 2); the game's own by default.</param>
+        public SkiSession(SkierGround ground, Feel feel = null, SkiDef ski = null, RideTuning tune = null)
         {
             Ground = ground;
-            Rider = new Rider(ground, feel ?? Feel.Defaults(), ski ?? Skis.AllMountain);
+            Rider = new Rider(ground, feel ?? Feel.Defaults(), ski ?? Skis.AllMountain) { Tune = tune ?? RideTuning.Owner() };
             ground.Velocity = () => Rider.State.V;
             ground.TracksAt = (x, z) => { var a = Snowfield.At(x, z); return (a.Compaction, a.HeightM); };
             ground.RebuildSolids();
@@ -194,7 +195,7 @@ namespace Ski.Sim.Play
             var h = heading ?? Ground.DownhillHeadingAt(mx, mz);
             spawnPoint = (mx, mz, h);
             DistanceM = 0;
-            Place(mx, mz, h, speed * 1.6);
+            Place(mx, mz, h, speed * 1.6 * Rider.Tune.Pace);
         }
 
         /// <summary>Go down on the spot, as if the rider had crashed (captures and tests).</summary>
@@ -226,7 +227,7 @@ namespace Ski.Sim.Play
             // Out of a lake: stand up on the nearest shore.
             if (Ground.World != null && Ground.WaterAt(x, z, out _) == Ski.Sim.World.Ponds.Water.Open) (x, z) = Ground.World.Ponds.Exit(x, z);
             Place(x, z, Ground.DownhillHeadingAt(x, z), 0);
-            Rider.Hop(3.4);
+            Rider.Hop(3.4 * Rider.Tune.Pace);
         }
 
         /// <summary>
@@ -345,7 +346,7 @@ namespace Ski.Sim.Play
                 {
                     var st = S;
                     var sp = JsMath.Hypot(st.V.X, st.V.Z);
-                    if (sp > Rider.Feel.SkimSpeed && Math.Abs(st.Edge) < 0.6 && st.Slide < 0.35)
+                    if (sp > Rider.Effective.SkimSpeed && Math.Abs(st.Edge) < 0.6 && st.Slide < 0.35)
                     {
                         var keep = Math.Exp(-dt * (0.16 + 0.5 * Math.Abs(st.Edge)));
                         st.V = new V3(st.V.X * keep, st.V.Y, st.V.Z * keep);

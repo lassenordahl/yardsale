@@ -28,6 +28,9 @@ namespace Ski.Sim.Ride
         public bool Rest, WasHiking, ArmSpin, ArmFlip, Tricked, Floaty;
         // air
         public double AirTime, Pitch, SpinRate, PitchRate, SpinTotal, FlipTotal;
+        /// <summary>The loose snow depth the skis feel (m), blended along the path (<see cref="RideTuning.PowderBlend"/>).</summary>
+        public double FeltDepth;
+        public bool HasFelt;
         // surface under the skier, for whoever draws it
         public V3 N = V3.Up;
         public SnowAt Snow = new(0, 1);

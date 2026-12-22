@@ -211,13 +211,8 @@ namespace Ski.Game
                 }
                 if (built.RampIdx != null && built.RampIdx.Count > 0)
                 {
-                    if (rampMaterial == null)
-                    {
-                        var paint = Resources.Load<Texture2D>("Textures/RampPaint");
-                        paint.wrapMode = TextureWrapMode.Clamp;
-                        rampMaterial = new Material(Resources.Load<Shader>("Shaders/Ramp")) { name = "Ramp" };
-                        rampMaterial.SetTexture("_Paint", paint);
-                    }
+                    // Packed snow, drawn as the ground draws it (playtest 2: no painted face).
+                    if (rampMaterial == null) rampMaterial = new Material(Resources.Load<Shader>("Shaders/Ramp")) { name = "Ramp" };
                     tile.Ramps = MountainMesh.Spawn(tile.Go.transform.parent, MountainMesh.Build("Tile kicker", built.RampPos, built.RampIdx, built.RampUv, built.RampWeight), rampMaterial);
                 }
                 live[id] = tile;
@@ -377,12 +372,12 @@ namespace Ski.Game
                 }
                 var treeSpots = new List<(double, double, double, double)>();
                 foreach (var t in stands) treeSpots.Add((t.X, t.Y, t.Z, t.H));
-                var g = new Ski.Sim.World.GroundMesh { Position = p, Snow = tile.Snow, Index = tile.Indices };
+                var g = new Ski.Sim.World.GroundMesh { Position = p, Snow = tile.Snow, Index = tile.Indices, Groom = groom };
                 var ramps = Ski.Sim.World.Ramps.TileSites(g, treeSpots, (x, z) => (z < -30 && z > -39 && Math.Abs(x - 4.5) < 4) || Packed(x, z));
                 if (ramps.Count > 0)
                 {
                     built.RampPos = new List<float>(); built.RampUv = new List<float>(); built.RampWeight = new List<float>(); built.RampIdx = new List<int>();
-                    Ski.Sim.World.Ramps.Geometry(g, ramps, false, built.RampPos, built.RampUv, built.RampWeight, built.RampIdx);
+                    Ski.Sim.World.Ramps.Geometry(g, ramps, false, built.RampPos, built.RampUv, built.RampWeight, built.RampIdx, groomedRunIn: true);
                 }
                 built.Part = GroundMeshes.Convert("Tile", p, normals, tile.Snow, null, count, tile.Indices, tile.Indices.Length, groom);
                 System.Threading.Interlocked.Add(ref finishTicks, System.Diagnostics.Stopwatch.GetTimestamp() - started);

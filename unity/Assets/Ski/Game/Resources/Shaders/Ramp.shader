@@ -1,8 +1,12 @@
-// ramps.mjs paint(): the kicker decks and their packed in-runs, lit as the ground is, with the face art, tiller ribs
-// and a fleck. The mesh is in mountain units under a mirrored transform; light is worked out in the mountain's frame.
+// The kicker decks and their packed in-runs. Departs from ramps.mjs paint() (playtest 2): no painted art on the face.
+// A kicker is snow shaped by the cats, so it is lit and shaded exactly as the ground draws a groomed run (the same
+// sky and sun ramp, the same terrain and contact shadows worked out at the deck's own height, the same tiller
+// corduroy and fleck), and only its shape tells it from the snow round it. The mesh is in mountain units under a
+// mirrored transform; GroundCommon's vertex stage hands the fragment the mountain's frame. Vertex data: uv0 = (u, v)
+// down the deck, uv1 = (weight, across) from Ramps.Geometry.
 Shader "Ski/Ramp"
 {
-    Properties { _Paint ("Paint", 2D) = "white" {} }
+    Properties { }
     SubShader
     {
         Tags { "RenderType" = "Transparent" "RenderPipeline" = "UniversalPipeline" "Queue" = "Transparent-20" }
@@ -14,38 +18,31 @@ Shader "Ski/Ramp"
             Offset -2, -2
             Cull Off
             HLSLPROGRAM
+            #pragma target 4.5
             #pragma vertex vert
             #pragma fragment frag
-            #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Core.hlsl"
-            #include "Packages/com.unity.render-pipelines.core/ShaderLibrary/Color.hlsl"
-            TEXTURE2D(_Paint); SAMPLER(sampler_Paint);
-            struct Attributes { float4 positionOS : POSITION; float3 normalOS : NORMAL; float2 uv : TEXCOORD0; float2 weight : TEXCOORD1; };
-            struct Varyings { float4 positionCS : SV_POSITION; float2 st : TEXCOORD0; float tie : TEXCOORD1; float across : TEXCOORD2; float3 n : TEXCOORD3; };
-
-            Varyings vert(Attributes v)
-            {
-                Varyings o;
-                o.positionCS = TransformObjectToHClip(v.positionOS.xyz);
-                o.st = v.uv;
-                o.tie = v.weight.x;
-                o.across = v.weight.y;
-                o.n = v.normalOS; // the mountain's own frame
-                return o;
-            }
+            #include "GroundCommon.hlsl"
 
             half4 frag(Varyings i) : SV_Target
             {
+                float3 p = i.p;
+                float tie = i.piste.x, across = i.piste.y, along = i.attr.y;
+                float3 Ld = normalize(float3(.90, .81, -.44));
+                float contact, terrainShade;
+                staticShade(p, contact, terrainShade);
                 float3 N = normalize(i.n);
-                float key = dot(N, normalize(float3(.9, .81, -.44)));
-                float3 snow = lerp(lerp(float3(.24, .36, .56), float3(.61, .73, .88), .31 + .69 * N.y), float3(1.0, .985, .94), smoothstep(-.36, .83, key));
-                float fleck = frac(52.982 * frac(dot(i.positionCS.xy, float2(.06711, .00584)))) - .5;
-                // The art is an sRGB texture sampled to linear; the web mixes it in display values.
-                float3 pigment = LinearToSRGB(SAMPLE_TEXTURE2D(_Paint, sampler_Paint, i.st).rgb);
-                const float P = .016;
-                float rib = -.04 * cos(6.2831853 * i.across / P) * (1. - smoothstep(P * .18, P * .5, fwidth(i.across)));
-                float deckA = smoothstep(0., .67, i.tie + .07 * fleck);
-                float3 color = snow * lerp(pigment, float3(1, 1, 1), .06 + .11 * fleck) * float3(.985, .992, 1.) + rib + .035 * fleck;
-                return half4(SRGBToLinear(saturate(color)), saturate(deckA));
+                float key = dot(N, Ld);
+                float bright = smoothstep(-.36, .83, key) * (1. - .86 * terrainShade);
+                float3 shade = lerp(float3(.24, .36, .56), float3(.61, .73, .88), .31 + .69 * N.y);
+                // Packed snow, as the ground draws a groomed run, with the tiller's ribs running down the deck.
+                float lat = .6 * sign(dot(N.xz, Ld.xz) + 1e-6);
+                float marks = corduroy(across, along, .162, 7., fwidth(across), lat, 1.);
+                float3 base = lerp(lerp(shade, float3(.80, .86, .94), .4), float3(.965, .978, .99), bright) + marks;
+                float fleck = frac(52.982 * frac(dot(i.screen.xy / i.screen.w * _ScreenParams.xy, float2(.06711, .00584)))) - .5;
+                fleck *= .3;
+                float3 col = lerp(base, float3(.235, .38, .605), contact * .82 * (.55 + .38 * bright) * (1. + .44 * fleck)) + fleck * .031;
+                float deckA = smoothstep(0., .67, tie + .07 * fleck);
+                return half4(SRGBToLinear(max(col, 0.)), saturate(deckA));
             }
             ENDHLSL
         }

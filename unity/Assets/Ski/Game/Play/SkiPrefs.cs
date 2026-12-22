@@ -33,10 +33,14 @@ namespace Ski.Game
             catch (System.Exception e) { Debug.LogWarning($"[Ski] Could not save {name}.json: {e.Message}"); }
         }
 
+        /// <summary>Where the camera sliders are kept. Version 2 (playtest 2) came with new defaults (a wider lens, the
+        /// camera closer): what an install saved under the old key held the old defaults, so it is left behind.</summary>
+        const string CameraStore = "ski-camera-v2";
+
         public static CameraSettings LoadCamera()
         {
             var cam = new CameraSettings();
-            var kept = Read("ski-camera");
+            var kept = Read(CameraStore);
             if (kept == null) return cam;
             cam.Tilt = Json.Num(kept, "tilt", cam.Tilt);
             cam.Orbit = Json.Num(kept, "orbit", cam.Orbit);
@@ -52,7 +56,7 @@ namespace Ski.Game
             if (Keep) SaveCameraNow(cam);
         }
 
-        static void SaveCameraNow(CameraSettings cam) => Write("ski-camera", new Dictionary<string, object>
+        static void SaveCameraNow(CameraSettings cam) => Write(CameraStore, new Dictionary<string, object>
         {
             ["tilt"] = cam.Tilt, ["orbit"] = cam.Orbit, ["lens"] = cam.Lens, ["high"] = cam.High, ["distance"] = cam.Distance,
         });

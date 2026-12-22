@@ -97,7 +97,7 @@ namespace Ski.Sim.World
         /// <summary>The core grid as ramps.mjs reads it: bilinear-with-centre interpolation of y and snow.</summary>
         public sealed class Grid
         {
-            readonly float[] p, snow;
+            readonly float[] p, snow, groom;
             readonly int nx, nz;
             readonly bool core;
             public readonly double X0, X1, Z0, Z1;
@@ -106,6 +106,7 @@ namespace Ski.Sim.World
             {
                 p = g.Position;
                 snow = g.Snow;
+                groom = g.Groom;
                 this.core = core;
                 nx = 1;
                 while (p[3 * nx + 2] == p[2]) nx++;
@@ -129,16 +130,27 @@ namespace Ski.Sim.World
             {
                 var (i, u) = Lower(x, nx, true);
                 var (j, v) = Lower(z, nz, false);
+                return (Interpolate(p, 3, 1, i, j, u, v), Interpolate(snow, 1, 0, i, j, u, v));
+            }
+
+            double Interpolate(float[] arr, int stride, int offset, int i, int j, double u, double v)
+            {
                 var a = j * nx + i;
-                double Interpolate(float[] arr, int stride, int offset)
-                {
-                    double Get(int k) => arr[stride * k + offset];
-                    var m = core ? JsMath.Min(JsMath.Min(u, v), JsMath.Min(1 - u, 1 - v)) : 0;
-                    var b = u + v < 1 ? (1 - u - v) * Get(a) : (u + v - 1) * Get(a + nx + 1);
-                    return b + (JsMath.Min(u, 1 - v) - m) * Get(a + 1) + (JsMath.Min(v, 1 - u) - m) * Get(a + nx) +
-                           (core ? 2 * m * Get(nx * nz + j * (nx - 1) + i) : 0);
-                }
-                return (Interpolate(p, 3, 1), Interpolate(snow, 1, 0));
+                double Get(int k) => arr[stride * k + offset];
+                var m = core ? JsMath.Min(JsMath.Min(u, v), JsMath.Min(1 - u, 1 - v)) : 0;
+                var b = u + v < 1 ? (1 - u - v) * Get(a) : (u + v - 1) * Get(a + nx + 1);
+                return b + (JsMath.Min(u, 1 - v) - m) * Get(a + 1) + (JsMath.Min(v, 1 - u) - m) * Get(a + nx) +
+                       (core ? 2 * m * Get(nx * nz + j * (nx - 1) + i) : 0);
+            }
+
+            /// <summary>How groomed the ground is there (0 to 1, as the ground shader reads the groom pack), 0 with no groom.</summary>
+            public double Groomed(double x, double z)
+            {
+                if (groom == null) return 0;
+                var (i, u) = Lower(x, nx, true);
+                var (j, v) = Lower(z, nz, false);
+                var t = JsMath.Min(1, JsMath.Max(0, (Interpolate(groom, 4, 2, i, j, u, v) - .02) / .94));
+                return t * t * (3 - 2 * t);
             }
         }
 
@@ -278,8 +290,11 @@ namespace Ski.Sim.World
             return sites;
         }
 
-        /// <summary>rampGeometry: the deck mesh rows for every site (positions, uv, weight (alpha, q), indices).</summary>
-        public static void Geometry(GroundMesh g, List<RampSite> sites, bool core, List<float> pos, List<float> uv, List<float> weights, List<int> indices)
+        /// <summary>rampGeometry: the deck mesh rows for every site (positions, uv, weight (alpha, q), indices).
+        /// <paramref name="groomedRunIn"/> (playtest 2, not in ramps.mjs): where the in-run is on a groomed run its packed
+        /// lane is not drawn, so the run's own corduroy leads up to the lip.</summary>
+        public static void Geometry(GroundMesh g, List<RampSite> sites, bool core, List<float> pos, List<float> uv, List<float> weights, List<int> indices,
+            bool groomedRunIn = false)
         {
             var grid = new Grid(g, core);
             foreach (var site in sites)
@@ -290,7 +305,8 @@ namespace Ski.Sim.World
                         var (x, z) = Point(site, s, q);
                         var ground = grid.Sample(x, z).y;
                         var d = DeckOf(site, s, q, ground);
-                        var alpha = JsMath.Max(d.Blend, .42 * d.Lane);
+                        var lane = groomedRunIn ? d.Lane * (1 - grid.Groomed(x, z)) : d.Lane;
+                        var alpha = JsMath.Max(d.Blend, .42 * lane);
                         weights.Add((float)alpha); weights.Add((float)q);
                         var a = pos.Count / 3;
                         pos.Add((float)x); pos.Add((float)d.Y); pos.Add((float)z);
