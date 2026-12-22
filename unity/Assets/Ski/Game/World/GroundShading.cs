@@ -391,8 +391,8 @@ namespace Ski.Game
             return target;
         }
 
-        /// <summary>Texels across the shade bake: about 0.2 m each over the core.</summary>
-        const int ShadeSize = 4096;
+        /// <summary>Texels across the shade bake: about 0.2 m each over the core (0.4 m on a phone).</summary>
+        static readonly int ShadeSize = Ski.Sim.Play.MobileBudget.ShadeBakeSize(MobileTier.Active);
 
         /// <summary>
         /// The ground's shading that never moves (structure contact, terrain shadows and the horizon, the cover spline)

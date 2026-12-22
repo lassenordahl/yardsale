@@ -21,7 +21,8 @@ Progress, captures and what needs the owner: `docs/port-status.md`.
 | `check fast [filter]` | Compile Ski.Sim + engine-free tests with Unity's bundled .NET, run NUnit (seconds) |
 | `warm <filter>` / `warm --stop` | EditMode tests in a kept-open batch Editor (2–6 s a rerun) |
 | `test <filter>` / `test rerun --from M` | Cold EditMode run with evidence in `artifacts/tests/` |
-| `build` | macOS player in a cache clone; skipped when nothing changed |
+| `build` | The host's player (macOS, or Windows 64-bit) in a cache clone; skipped when nothing changed |
+| `build ios` | Export the iPhone's Xcode project (needs the iOS module; on the Mac, see docs/ios.md) |
 | `verify startup` | Launch the build, require `[Ski] Booted:` and a clean log |
 | `capture <shot>` | Player screenshot-and-quit into `artifacts/runs/Ski-captures/` (`perf --size 2560x1440`: trace.json) |
 | `relief` | Hillshade of the engine-free terrain (`--compare <rev>`) |
@@ -33,7 +34,7 @@ Progress, captures and what needs the owner: `docs/port-status.md`.
 - **Port faithfully first.** Keep JS file and function names traceable (`Winter.Surface` ↔ `winter.mjs surface`).
   Write the failing parity test before the port. Never change a hash to dodge a V8/.NET ulp flip; tolerate it.
 - **Rules in Sim, MonoBehaviours as adapters** (docs/development.md). `Ski.Sim` never uses UnityEngine.
-- **No per-frame GC allocations** in the game loop; input goes through the adapter (touch comes later).
+- **No per-frame GC allocations** in the game loop; input goes through the adapter (keyboard and touch: `DeviceSkiInput`).
 - **Test progressively** (docs/testing.md): `check fast`, then one `warm <filter>`, the full set once per slice.
   Run long commands with `--brief` in the background and act on the `RESULT:` line.
 - **A slice is done** when the fast lane and EditMode tests pass, `build` + `verify startup` pass for anything

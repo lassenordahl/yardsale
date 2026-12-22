@@ -126,7 +126,7 @@ namespace Ski.Game
         {
             var streamer = new GameObject("Tiles").AddComponent<TileStreamer>();
             streamer.core = core;
-            streamer.Workers = Math.Clamp(SystemInfo.processorCount - 2, 2, 4);
+            streamer.Workers = Ski.Sim.Play.MobileBudget.TileWorkers(SystemInfo.processorCount, MobileTier.Active);
             return streamer;
         }
 

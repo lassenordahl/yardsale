@@ -28,6 +28,8 @@ namespace Ski.Game
         public Mountain Mountain { get; private set; }
         public SkiSession Session { get; private set; }
         public ChaseCam Chase { get; private set; }
+        /// <summary>A capture shot's fixed camera instead of the chase (eye and target, mountain units), or null.</summary>
+        public (Ski.Sim.Ride.V3 eye, Ski.Sim.Ride.V3 target)? ShotCamera;
         public bool Ready { get; private set; }
         public int Frames { get; private set; }
 
@@ -36,6 +38,9 @@ namespace Ski.Game
         Transform beaconMark;
         SkiHud hud;
         public SkiHud Hud => hud; // M9 shell
+        /// <summary>Beyond the web game: the time trial on the race courses, and its clock on the HUD.</summary>
+        public RaceClock Race { get; private set; }
+        HudRace hudRace;
 
         public static SkiGame Create(double seed)
         {
@@ -83,9 +88,23 @@ namespace Ski.Game
             hud = gameObject.AddComponent<SkiHud>();
             hud.Game = this;
             Session.OnNote += hud.Note;
+            // Beyond the web game: bouncier gates, and a clock from the first gate to the finish line.
+            if (Session.Gates != null) Session.Gates.Spring = GateSpring.Bouncy;
+            Race = new RaceClock(world.Courses, world.Runs);
+            hudRace = new HudRace(hud.TopLeft, Race, MobileTier.Phone ? "RETRY" : "G");
             Session.Drop("Summit");
             EffectsView.Attach(this, rig.transform); // M8-lights hook: spray, the skier's shadow, chevrons, N for night
             Ready = true;
+        }
+
+        /// <summary>G: just above the first gate of the course being run (or the nearest), the clock reset.</summary>
+        public void RestartRace()
+        {
+            var p = Session.S.P;
+            if (!Race.Restart(p.X * Units.Metre, p.Z * Units.Metre, out var x, out var z, out var heading)) return;
+            Session.Spawn(x, z, heading, 1.5);
+            Session.Controls.Reset();
+            Chase.Snap(Session.WorldPosition());
         }
 
         static Transform BeaconMark()
@@ -110,6 +129,8 @@ namespace Ski.Game
             var held = Input.Held();
             Session.Frame(dt, held, Chase.Angle, Chase.Cam.Orbit);
             Ragdoll.Frame(dt);
+            Race.Step(dt, Session.S.P.X * Units.Metre, Session.S.P.Z * Units.Metre);
+            hudRace.Update();
             rig.Lead = Session.ViewLead();
             Mountain.Resort?.Fold(Session.Gates);
             if (Input is ScriptedSkiInput scripted) scripted.Frame++;
@@ -119,6 +140,7 @@ namespace Ski.Game
         void Commands()
         {
             if (Input.Pressed(SkiCommand.Restart)) Session.Restart();
+            if (Input.Pressed(SkiCommand.RaceRestart)) RestartRace();
             if (Input.Pressed(SkiCommand.Beacon)) Session.PlantBeacon();
             if (Input.Pressed(SkiCommand.ClearBeacon)) Session.ClearBeacon();
             if (Input.Pressed(SkiCommand.Summit)) Session.Summit();
@@ -127,6 +149,9 @@ namespace Ski.Game
             if (Input.Pressed(SkiCommand.Ski1)) hud.PickSki(0);
             if (Input.Pressed(SkiCommand.Ski2)) hud.PickSki(1);
             if (Input.Pressed(SkiCommand.Ski3)) hud.PickSki(2);
+            // The phone's controls: the next ski, and a view picked from the views menu.
+            if (Input.Pressed(SkiCommand.NextSki)) hud.PickSki((hud.SkiIndex + 1) % Skis.Ids.Length);
+            if (Input is ISkiDrops drops && drops.TakeDrop(out var view) && view < Session.Views.Count) Session.Drop(Session.Views[view].name);
             if (Input.Pressed(SkiCommand.Feel)) hud.ToggleFeel();
             if (Input.Pressed(SkiCommand.CameraPanel)) hud.CameraPanel = !hud.CameraPanel;
         }
@@ -144,6 +169,12 @@ namespace Ski.Game
             camera.transform.position = SceneUnits.Point(Chase.Eye.X, Chase.Eye.Y, Chase.Eye.Z);
             camera.transform.LookAt(SceneUnits.Point(Chase.Target.X, Chase.Target.Y, Chase.Target.Z));
             if (Chase.PitchDown != 0) camera.transform.Rotate((float)(Chase.PitchDown * 180 / Math.PI), 0, 0, Space.Self);
+            if (ShotCamera is { } shot)
+            {
+                // A capture's own camera (mountain units: eye, then the point looked at).
+                camera.transform.position = SceneUnits.Point(shot.eye.X, shot.eye.Y, shot.eye.Z);
+                camera.transform.LookAt(SceneUnits.Point(shot.target.X, shot.target.Y, shot.target.Z));
+            }
             Mountain.Focus = SceneUnits.Point(wp.X, wp.Y, wp.Z);
             Mountain.Radius = Chase.StreamRadius;
             rig.SetSki(Session.Rider.Ski.Id);

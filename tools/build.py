@@ -1,10 +1,16 @@
 #!/usr/bin/env python3
-"""Build the macOS player without a second Editor on unity/.
+"""Build the host's player (macOS, or Windows 64-bit on Windows) without a second Editor on unity/.
 
-The build runs in a cache clone (~/Library/Caches/ski-play/project): Assets, Packages and ProjectSettings are synced
+The build runs in a cache clone (<cache>/ski-play/project; ~/Library/Caches on a Mac, %LOCALAPPDATA% on Windows,
+SKI_BUILD_ROOT overrides): Assets, Packages and ProjectSettings are synced
 into it, tools/playable/SidePlayBuild.cs is added, and Unity builds there in batch mode, so an open Editor on unity/ is
 never touched. A fingerprint of the three source folders skips the build when nothing changed (--force builds anyway).
-The player lands at ~/Library/Caches/ski-play/player/Ski.app (tools/build.py --path prints it).
+The player lands at <cache>/ski-play/player/Ski.app, or player/Ski/Ski.exe on Windows (tools/build.py --path prints it).
+
+`--target ios` (tools/dev build ios) exports the iPhone's Xcode project instead, from its own cache clone
+(<cache>/ski-ios: switching a Library to iOS reimports everything, so the host's clone is left alone), to
+<cache>/ski-ios/xcode. It needs the Editor's iOS Build Support module (Unity Hub, Installs, Add modules); Xcode and
+the Apple signing happen on a Mac afterwards (docs/ios.md).
 """
 from __future__ import annotations
 
@@ -21,7 +27,7 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import host  # noqa: E402
 
-RECIPE = "1"
+RECIPE = "2"
 SOURCE_DIRS = ("Assets", "Packages", "ProjectSettings")
 ROOT = Path(__file__).resolve().parents[1]
 SHARED = ROOT / "unity"
@@ -47,7 +53,7 @@ def snapshot(root: Path) -> dict[str, bytes]:
 
 def fingerprint(parts: dict[str, bytes]) -> str:
     digest = hashlib.blake2b()
-    digest.update(f"recipe={RECIPE}\n".encode() + SIDE_SCRIPT.read_bytes())
+    digest.update(f"recipe={RECIPE} target={host.HOST.player_target}\n".encode() + SIDE_SCRIPT.read_bytes())
     for rel in sorted(parts):
         digest.update(rel.encode() + b"\0" + parts[rel] + b"\0")
     return digest.hexdigest()
@@ -113,14 +119,14 @@ def capture_player(argv: list[str], *, timeout: float) -> int:
         stop(process)
 
 
-def run_unity(clone: Path, log: Path, env: dict) -> int:
+def run_unity(clone: Path, log: Path, env: dict, build_target: str | None = None) -> int:
     cli = host.HOST.unity_cli()
     if cli is None:
-        raise SystemExit("Unity CLI not found (expected ~/.unity/bin/unity).")
+        raise SystemExit("Unity CLI not found (expected ~/.unity/bin/unity, or %LOCALAPPDATA%/Unity/bin/unity.exe on Windows).")
     binary = host.HOST.editor_binary(editor_version(clone))
     argv = [cli, "--non-interactive", "run", str(clone), "--editor-path", str(host.HOST.editor_path_argument(binary)),
             "--log-file", str(log), "--no-tail", "--timeout", str(TIMEOUT),
-            "--", "-executeMethod", "SidePlayBuild.Build"]
+            "--", *(["-buildTarget", build_target] if build_target else []), "-executeMethod", "SidePlayBuild.Build"]
     process = subprocess.Popen(argv, env=env, stdout=subprocess.DEVNULL, stderr=subprocess.STDOUT)
     lock = clone / "Temp/UnityLockfile"
     gone = None
@@ -146,6 +152,60 @@ def print_log_errors(log: Path) -> None:
         for line in sorted(set(lines))[:20]:
             print(line)
     print(f"See {log}")
+
+
+IOS_CACHE = host.HOST.build_root() / "ski-ios"
+
+
+def ios_support(binary: Path) -> Path | None:
+    """The Editor's iOS Build Support module, or None when it is not installed."""
+    candidates = [binary.parent / "Data/PlaybackEngines/iOSSupport",  # Windows and Linux
+                  binary.parents[3] / "PlaybackEngines/iOSSupport" if len(binary.parents) > 3 else None,  # macOS: next to Unity.app
+                  binary.parents[1] / "PlaybackEngines/iOSSupport"]
+    return next((c for c in candidates if c is not None and c.is_dir()), None)
+
+
+def build_ios(force: bool = False) -> int:
+    """Export the Xcode project for the iPhone (IL2CPP, ARM64, Metal; the settings live in ProjectSettings)."""
+    binary = host.HOST.editor_binary(editor_version(SHARED))
+    if ios_support(binary) is None:
+        print(f"No iOS Build Support module beside {binary}. Install it in Unity Hub (Installs, the gear, Add modules, "
+              "iOS Build Support) and run tools/dev build ios again. See docs/ios.md.", file=sys.stderr)
+        return 2
+    IOS_CACHE.mkdir(parents=True, exist_ok=True)
+    clone, record_path, xcode = IOS_CACHE / "project", IOS_CACHE / "record.json", IOS_CACHE / "xcode"
+    with (IOS_CACHE / "build.lock").open("w") as guard:
+        if not host.HOST.try_lock(guard):
+            print("Another build owns the iOS cache; leaving it alone.", file=sys.stderr)
+            return 2
+        snap = snapshot(SHARED)
+        digest = hashlib.blake2b()
+        digest.update(f"ios {fingerprint(snap)}".encode())
+        current = digest.hexdigest()
+        record = json.loads(record_path.read_text()) if record_path.exists() else None
+        if not force and record and record.get("fingerprint") == current and (xcode / "Unity-iPhone.xcodeproj").is_dir():
+            print(f"Xcode project is current ({current[:12]}); skipped the export. {xcode}")
+            return 0
+        changed = sync_tree(SHARED, clone, snap)
+        side = clone / SIDE_TARGET
+        side.parent.mkdir(parents=True, exist_ok=True)
+        shutil.copy2(SIDE_SCRIPT, side)
+        print(f"Synced {changed} changed file(s) into {clone}; the first export imports every asset for iOS (minutes).", flush=True)
+        log = ROOT / "artifacts/logs" / f"build-ios-{time.strftime('%Y%m%d-%H%M%S')}.log"
+        log.parent.mkdir(parents=True, exist_ok=True)
+        started = time.monotonic()
+        env = dict(os.environ, SKI_PLAYER=str(xcode), SKI_BUILD_TARGET="iOS")
+        code = run_unity(clone, log, env, build_target="iOS")
+        if code != 0 or not (xcode / "Unity-iPhone.xcodeproj").is_dir():
+            print(f"iOS export failed (exit {code}).")
+            print_log_errors(log)
+            return 1
+        record_path.write_text(json.dumps({"fingerprint": current, "builtUtc": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()),
+                                           "seconds": round(time.monotonic() - started, 1), "log": str(log)}, indent=2) + "\n")
+        print(f"Exported the Xcode project to {xcode} in {time.monotonic() - started:.0f} s.")
+        print(f"Next (docs/ios.md): open {xcode / 'Unity-iPhone.xcodeproj'}, pick your team under Signing & Capabilities, "
+              "choose the iPhone and press Run.")
+        return 0
 
 
 def build(force: bool = False) -> int:
@@ -178,7 +238,7 @@ def build(force: bool = False) -> int:
         log = ROOT / "artifacts/logs" / f"build-{time.strftime('%Y%m%d-%H%M%S')}.log"
         log.parent.mkdir(parents=True, exist_ok=True)
         started = time.monotonic()
-        env = dict(os.environ, SKI_PLAYER=str(host.HOST.player_build_output(staging)))
+        env = dict(os.environ, SKI_PLAYER=str(host.HOST.player_build_output(staging)), SKI_BUILD_TARGET=host.HOST.player_target)
         code = run_unity(clone, log, env)
         if code != 0 or not staging.exists():
             print(f"Build failed (exit {code}).")
@@ -196,7 +256,14 @@ def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("--force", action="store_true", help="Build even when the fingerprint is unchanged")
     parser.add_argument("--path", action="store_true", help="Print the player executable path and exit")
+    parser.add_argument("--target", choices=("host", "ios"), default="host",
+                        help="host: this machine's player (default); ios: the iPhone's Xcode project (needs the iOS module)")
     args = parser.parse_args()
+    if args.target == "ios":
+        if args.path:
+            print(IOS_CACHE / "xcode")
+            return 0
+        return build_ios(args.force)
     if args.path:
         print(player_path())
         return 0

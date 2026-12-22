@@ -426,7 +426,7 @@ namespace Ski.Sim.Play
                         else views.RemoveAt(i);
                     }
                 // The park and the first tarn are found on every mountain, the authored one included.
-                foreach (var (name, d) in new[] { ("Slalom", 6.0), ("Park", 5.0), ("Pond", 4.5) })
+                foreach (var (name, d) in new[] { ("Slalom", 6.0), ("Park", 5.0), ("Pond", 4.5), ("Pipe", 4.5) })
                 {
                     if (!w.Landmarks.TryGetValue(name, out var p) || p is not { } q) continue;
                     var at = views.FindIndex(v => v.name == name);
@@ -456,6 +456,7 @@ namespace Ski.Sim.Play
                 if (r != null) return (r.X - r.Dx * runIn, r.Z - r.Dz * runIn, Math.Atan2(r.Dx, r.Dz), 6.0);
             }
             if (name == "Park" && w?.ParkEntry is { } e) return (e.x, e.z, e.heading, 4.5);
+            if (name == "Pipe" && w?.Pipe is { } pipe) { var (px, pz) = pipe.World(0, 3); return (px, pz, Math.Atan2(pipe.Dx, pipe.Dz), 4.5); } // beyond the web game
             if (name == "Summit" || w == null)
             {
                 var a = 247 * Math.PI / 180;

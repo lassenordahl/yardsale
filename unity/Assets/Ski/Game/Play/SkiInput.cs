@@ -3,14 +3,22 @@ using UnityEngine.InputSystem;
 
 namespace Ski.Game
 {
-    /// <summary>The one-shot commands of view.js's key handler.</summary>
-    public enum SkiCommand { Restart, Beacon, ClearBeacon, Summit, Feel, Night, Ski1, Ski2, Ski3, StandUp, CameraPanel }
+    /// <summary>The one-shot commands of view.js's key handler (and, beyond it, RaceRestart: back to the course's start;
+    /// NextSki: the phone's ski button).</summary>
+    public enum SkiCommand { Restart, Beacon, ClearBeacon, Summit, Feel, Night, Ski1, Ski2, Ski3, StandUp, CameraPanel, RaceRestart, NextSki }
 
     /// <summary>Input behind an adapter: the game asks for held keys and commands (keyboard, touch: DeviceSkiInput; scripted).</summary>
     public interface ISkiInput
     {
         HeldKeys Held();
         bool Pressed(SkiCommand command);
+    }
+
+    /// <summary>An input that can pick a view to drop at (the phone's views menu; the keyboard's are the footer's chips).</summary>
+    public interface ISkiDrops
+    {
+        /// <summary>A view (index into the session's views) picked since last asked.</summary>
+        bool TakeDrop(out int view);
     }
 
     /// <summary>The keyboard, through the Input System (view.js keydown / keyup).</summary>
@@ -49,6 +57,7 @@ namespace Ski.Game
                 SkiCommand.Ski3 => k.digit3Key.wasPressedThisFrame,
                 SkiCommand.StandUp => k.spaceKey.wasPressedThisFrame,
                 SkiCommand.CameraPanel => k.cKey.wasPressedThisFrame,
+                SkiCommand.RaceRestart => k.gKey.wasPressedThisFrame,
                 _ => false,
             };
         }
