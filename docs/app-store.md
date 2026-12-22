@@ -5,9 +5,12 @@ time. Listing text: `docs/store/listing.md`. Running on your own iPhone and what
 
 ## Lasse's list
 
-Steps 1 and 2 can run side by side. Apple's approval in step 1 can take days, so start it first.
+Apple's approval in step 1 can take days, so start it a week or so before you want to publish.
 
 ### 1. Developer account
+Waits until Lasse is ready to publish (his decision, 2026-12-22). Until then a free Apple Account signs the game for his own
+iPhone: it runs for 7 days per install, with no TestFlight and no upload.
+
 - [ ] Turn on two-factor authentication for your Apple Account.
 - [ ] Enroll at <https://developer.apple.com/programs/enroll/>: 99 USD a year. As an **individual**, your legal name shows as
       the seller. As an **organization**, you need a legal entity and a D-U-N-S number first.
@@ -16,8 +19,8 @@ Steps 1 and 2 can run side by side. Apple's approval in step 1 can take days, so
 
 ### 2. This Mac
 - [x] Update macOS (27.3.1 since 2026-12-22, 63 GB free).
-- [ ] Update Xcode to 27.3 or later from the App Store (15.4 is still installed). Open it once, accept the license and
-      install the iOS platform.
+- [x] Xcode 27.3, license accepted. The whole app builds with it, unsigned (2026-12-22, 134 MB, no errors). It warns that
+      libc++ no longer supports iOS 15; raise the minimum version if that becomes an error.
 - [ ] Xcode, Settings, Accounts: sign in with the enrolled Apple Account.
 
 Xcode 26 is no way back: Apple lists it for macOS 26 at most. If Unity's project does not compile in Xcode 27, update Unity
