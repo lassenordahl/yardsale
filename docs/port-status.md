@@ -1036,7 +1036,9 @@ Lasse's ask: everything for the App Store that can be done before the developer 
 - **Store**: `docs/store/` has the listing text, privacy policy and five screenshots at two iPhone sizes.
 
 **Tested.** On the Mac for the first time: the iOS export, and the ARM64 compile and link of all the game's native code
-(IL2CPP and Burst, `UnityFramework` target, Xcode 15.4, unsigned). TESTRESULT
+(IL2CPP and Burst, `UnityFramework` target, Xcode 15.4, unsigned; compiled just before main's
+last merge, exported again after it). `check fast` 197 passed, EditMode 253 passed, `lint`, `build`, `verify startup`,
+and the captures (loading screen, menu, tips, store set) looked at.
 
 **Not tested.** The whole app target (Xcode 15.4 here has no iOS platform), signing, archive and upload (they need the account
 and Xcode 26 or later), and anything on an iPhone.
