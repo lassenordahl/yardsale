@@ -126,24 +126,61 @@
 .top-left .hud { position: relative; top: 0; left: 0; }
 .top-left .race { position: relative; top: 0; left: 0; margin-top: 6px; }
 
-/* Beyond the web game: the phone layout (MobileTier.Phone). Units are about 0.18 mm there (HudScale), so 11px type is
-   about 2 mm tall. The chrome starts hidden (MENU shows it, Done puts it away); the picker card shows only when the
-   ski changes; the on-screen controls (TouchPadView) replace the carve hints. */
+/* Beyond the web game: the phone layout (MobileTier.Phone), held upright. Units are about 0.18 mm there (HudScale), so
+   11px type is about 2 mm tall. No visible controls: the picture's gestures ski. The menu icon sits at the top left of
+   the safe area with the HUD column beside it (SkiHud.Phone); the chrome (SETTINGS) starts hidden, Done puts it away;
+   the picker card shows only when the ski changes; the first-run how-to fades. */
 .phone .hud { max-width: 100%; white-space: normal; }
-.phone .skis { display: none; top: 56px; width: 220px; }
+.phone .skis { display: none; top: auto; bottom: 14%; right: auto; left: 50%; translate: -50% 0; width: 240px; }
 .phone .skis.peek { display: flex; }
+.phone .ski-chips { display: none; }
 .phone .touch-hint { display: none; }
-.phone .card { bottom: auto; top: 34%; }
-.phone .howto { bottom: auto; top: 30%; }
-.phone .hike { bottom: auto; top: 26%; }
-.pad { position: absolute; left: 0; top: 0; right: 0; bottom: 0; }
-.pad-key { position: absolute; background-color: rgba(12, 18, 28, 0.70); border-width: 1px; border-color: rgba(255, 255, 255, 0.85);
-           align-items: center; justify-content: center; }
-.pad-key Label { font-size: 11px; letter-spacing: 0.5px; -unity-text-align: middle-center; white-space: nowrap; }
-.pad-hold Label { font-size: 13px; -unity-font-style: bold; letter-spacing: 1px; }
-.pad-key.on { background-color: rgba(255, 210, 63, 0.80); border-color: rgb(255, 210, 63); }
-.pad-arrow { position: absolute; left: 0; top: 0; right: 0; bottom: 0; }
-.pad-view { font-size: 11px; -unity-text-align: middle-center; color: rgb(255, 255, 255); background-color: rgba(12, 18, 28, 0.92); }
-.views-open .guide { display: none; }
+.phone .card { bottom: auto; top: 40%; }
+.phone .howto { bottom: auto; top: 48%; left: 50%; translate: -50% 0; width: 280px; white-space: normal; opacity: 1;
+                transition-property: opacity; transition-duration: 0.7s; }
+.phone .howto Label { white-space: normal; }
+.phone .howto.gone { opacity: 0; }
+.phone .hike { bottom: auto; top: 30%; white-space: normal; max-width: 90%; -unity-text-align: middle-center; }
+.phone .note { top: 18%; white-space: normal; max-width: 90%; -unity-text-align: middle-center; }
+.phone .trick { top: 24%; }
 .phone .race { max-width: 100%; min-width: 0; }
 .phone .race .course { white-space: normal; }
+.phone .top-left .race { margin-top: 4px; }
+
+/* The settings (the page chrome) on an upright phone: rows wrap, the views live in the menu instead. */
+.phone .header { flex-wrap: wrap; }
+.phone .dials { flex-wrap: wrap; margin: 6px 0; max-width: none; flex-basis: 100%; }
+.phone .nav, .phone .help { display: none; }
+.phone .row { flex-wrap: wrap; }
+/* Each dial a line of its own: name, slider, value. */
+.phone .dials Label, .phone .row Label { width: 24%; margin: 4px 0; }
+.phone .dials .range, .phone .row .range { width: 50%; min-width: 0; flex-grow: 0; margin: 4px 0; }
+.phone .dials .value, .phone .row .value { width: 26%; min-width: 0; margin: 4px 0; padding-left: 8px; }
+.phone .row .chip { margin-top: 4px; }
+
+/* The menu (PhoneMenuView): boxes in screen pixels over the panel's scale. */
+.menu { position: absolute; left: 0; top: 0; width: 0; height: 0; overflow: visible; }
+.menu-icon { position: absolute; background-color: rgba(12, 18, 28, 0.70); border-width: 1px; border-color: rgba(255, 255, 255, 0.85);
+             border-radius: 6px; justify-content: center; align-items: center; padding: 0 9px; }
+.menu-icon.on { background-color: rgb(255, 255, 255); }
+.menu-bar { height: 2.5px; width: 100%; background-color: rgb(255, 255, 255); margin: 2.5px 0; border-radius: 1px; }
+.menu-icon.on .menu-bar { background-color: rgb(12, 18, 28); }
+.menu-panel { position: absolute; background-color: rgb(12, 18, 28); border-width: 1px; border-color: rgba(255, 255, 255, 0.35);
+              border-radius: 4px; }
+.menu-head { position: absolute; font-size: 9.5px; letter-spacing: 1.2px; opacity: 0.6; -unity-text-align: lower-left; }
+.menu-item { position: absolute; border-width: 1px; border-color: rgba(255, 255, 255, 0.85); background-color: rgb(0, 0, 0);
+             -unity-text-align: middle-center; font-size: 11px; letter-spacing: 0.4px; white-space: nowrap; }
+.menu-action { -unity-font-style: bold; letter-spacing: 0.8px; }
+.menu-ski { flex-direction: row; align-items: center; padding: 0 10px; }
+.menu-ski-name { -unity-font-style: bold; letter-spacing: 0.8px; width: 104px; margin-right: 8px; -unity-text-align: middle-left; flex-shrink: 0; }
+.menu-ski-model { opacity: 0.7; font-size: 10px; flex-grow: 1; flex-shrink: 1; min-width: 0; overflow: hidden; -unity-text-align: middle-left;
+                  white-space: nowrap; text-overflow: ellipsis; }
+.menu-ski.on { background-color: rgb(255, 255, 255); }
+.menu-ski.on Label { color: rgb(0, 0, 0); }
+.menu-open .guide, .menu-open .card, .menu-open .hike, .menu-open .note, .menu-open .skis { display: none; }
+.menu-ski.compact { justify-content: center; padding: 0; }
+.menu-ski.compact .menu-ski-name { width: auto; margin-right: 0; -unity-text-align: middle-center; font-size: 9.5px; letter-spacing: 0; }
+.menu-ski.compact .menu-ski-model { display: none; }
+.ski-peek .guide { display: none; }
+.howto-on .guide { display: none; }
+.phone .chrome-open .top-left, .phone .chrome-open .guide { display: none; }

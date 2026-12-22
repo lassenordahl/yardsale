@@ -3,19 +3,19 @@ using System;
 namespace Ski.Sim.Play
 {
     /// <summary>
-    /// view.js's touch reading (canvas pointer handlers and the touch half of readSkiInput), as a stub that speaks the
-    /// keyboard's <see cref="HeldKeys"/> so it goes through the same <see cref="SkiControls"/>:
-    /// hold a side of the screen to turn toward it; drag that thumb down to slide (and, in the air, flip forward); push
-    /// it up to tuck (from a standstill: hike; in the air: flip back); both thumbs held is the crouch, let go to pop;
-    /// both swept down when slow is a pole push (↓ alone). A flick up (42 px inside 140 ms) is a quick crouch and release.
-    /// Distances are CSS pixels: the adapter gives the device's pixels per CSS pixel.
-    /// Not yet the web's: the flick's power and one-legged side (RideInput.Jump), and the analogue slide depth.
+    /// view.js's touch reading (canvas pointer handlers and the touch half of readSkiInput), engine-free, speaking the
+    /// keyboard's <see cref="HeldKeys"/> plus the touch-only fields so it goes through the same <see cref="SkiControls"/>:
+    /// hold a side of the screen to turn toward it; drag that thumb down to slide (further is harder; in the air, flip
+    /// forward); push it up to tuck (from a standstill: hike; in the air: flip back); both thumbs held is the crouch, let
+    /// go to pop; both swept down when slow is a pole push. Flick a thumb up (42 px inside 140 ms) to jump: harder flicks
+    /// jump higher; both thumbs (within 70 ms) is a two-legged pop, one thumb a push off one leg that starts a spin.
+    /// Distances are CSS pixels: the adapter gives the device's pixels per CSS pixel. No garbage after construction.
     /// </summary>
     public sealed class ShellTouch
     {
         public const int Max = 10;
-        /// <summary>How long a flick holds the crouch before letting go (s).</summary>
-        public const double FlickCrouch = .22;
+        /// <summary>How long a flick waits for the other thumb (s; view.js 70 ms).</summary>
+        public const double FlickWait = .07;
 
         sealed class Finger
         {
@@ -39,7 +39,13 @@ namespace Ski.Sim.Play
         const int Trail = 32;
         readonly Finger[] fingers = new Finger[Max];
         readonly double pxPerCss;
-        double flickUntil = double.NegativeInfinity;
+
+        /// <summary>Device pixels per CSS pixel.</summary>
+        public double PixelsPerCss => pxPerCss;
+        // Flicks waiting to see if the other thumb joins (view.js flicks): count, first time, sides seen, strongest.
+        int flickCount;
+        double flickAt, flickPower;
+        bool flickLeft, flickRight, flickFirstLeft;
         bool tapped;
 
         /// <param name="pixelsPerCss">Device pixels per CSS pixel (the thresholds are the web's CSS pixels).</param>
@@ -87,14 +93,14 @@ namespace Ski.Sim.Play
                 var f = fingers[i];
                 if (!f.Live || f.Id != id) continue;
                 f.Y = y;
-                // A flick: the thumb travels up fast. 42 px inside 140 ms.
+                // A flick: the thumb travels up fast. 42 px inside 140 ms; harder flicks jump higher.
                 f.Push(t, y);
                 while (f.Count > 1 && t - f.TrailT[f.Head] > .14) { f.Head = (f.Head + 1) % Trail; f.Count--; }
                 var rise = (f.TrailY[f.Head] - y) / pxPerCss;
                 if (!f.Flicked && rise > 42)
                 {
                     f.Flicked = true;
-                    flickUntil = t + FlickCrouch;
+                    NoteFlick(f.Left, Math.Min(1, .55 + rise / 160), t);
                     f.Y0 = f.Y; // the flick is spent: it is not also a tuck or a flip
                     f.Head = f.Count = 0;
                     f.Push(t, y);
@@ -102,6 +108,14 @@ namespace Ski.Sim.Play
                 else if (f.Flicked && rise < 8) f.Y0 = Math.Min(f.Y0, f.Y);
                 return;
             }
+        }
+
+        void NoteFlick(bool left, double power, double t)
+        {
+            if (flickCount == 0) { flickAt = t; flickFirstLeft = left; flickPower = 0; flickLeft = flickRight = false; }
+            flickCount++;
+            flickPower = Math.Max(flickPower, power);
+            if (left) flickLeft = true; else flickRight = true;
         }
 
         public void End(int id)
@@ -113,7 +127,7 @@ namespace Ski.Sim.Play
         public void Clear()
         {
             for (var i = 0; i < Max; i++) fingers[i].Live = false;
-            flickUntil = double.NegativeInfinity;
+            flickCount = 0;
         }
 
         /// <summary>A finger came down since the last call (stand up from a wipeout).</summary>
@@ -124,32 +138,42 @@ namespace Ski.Sim.Play
             return t;
         }
 
-        /// <summary>The keys these fingers stand for at time <paramref name="t"/>.</summary>
+        /// <summary>The keys these fingers stand for at time <paramref name="t"/>; a waiting flick is let go here once
+        /// (read once a frame).</summary>
         public HeldKeys Held(double t)
         {
-            bool left = false, right = false, down = false, up = false;
+            bool left = false, right = false, up = false;
             var downs = 0;
+            double slide = 0;
+            var flip = 0;
             for (var i = 0; i < Max; i++)
             {
                 var f = fingers[i];
                 if (!f.Live) continue;
                 if (f.Left) left = true; else right = true;
                 var dy = (f.Y - f.Y0) / pxPerCss;
-                if (dy > 30) { down = true; downs++; }
+                slide = Math.Max(slide, Math.Min(1, Math.Max(0, (dy - 14) / 70)));
+                if (Math.Abs(dy) > 34) flip = dy > 0 ? 1 : -1;
                 if (dy < -34) up = true;
+                if (dy > 30) downs++;
             }
             var both = left && right;
             var sweep = downs >= 2;
             HeldLeft = left && !both;
             HeldRight = right && !both;
-            return new HeldKeys
+            var k = new HeldKeys
             {
-                Left = HeldLeft,
-                Right = HeldRight,
-                Up = up,
-                Down = down,
-                Space = (both && !sweep) || t < flickUntil,
+                Left = HeldLeft, Right = HeldRight, Up = up, Space = both && !sweep,
+                Slide = slide, Flip = flip, Sweep = sweep,
             };
+            // Flicks: wait a moment for the other thumb, then jump.
+            if (flickCount > 0 && ((flickLeft && flickRight) || t - flickAt > FlickWait))
+            {
+                k.JumpPower = flickPower;
+                k.JumpSide = flickLeft && flickRight ? 0 : flickFirstLeft ? -1 : 1;
+                flickCount = 0;
+            }
+            return k;
         }
     }
 }

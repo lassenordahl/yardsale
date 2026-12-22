@@ -46,16 +46,17 @@ namespace Ski.Game
         readonly List<Ski.Sim.Mountain.Wild.Feature> wild = new();
         View view;
         TouchSkiInput touch;
-        // The phone layout: on-screen controls, the HUD at a phone's scale inside the safe area (MobileTier.Phone).
+        // The phone layout: held upright, no visible controls (the picture's gestures), a menu at the top left, the HUD
+        // at a phone's scale inside the safe area (MobileTier.Phone).
         readonly bool phone = MobileTier.Phone;
         PanelSettings panelSettings;
-        TouchPadInput pad;
-        TouchPadView padView;
+        PhoneMenuInput menu;
+        PhoneMenuView menuView;
         int scaledWidth, scaledHeight;
-        float insetsShown = -1, skisPeekUntil;
-        /// <summary>On the phone, the lowest each side's signpost may sit (over's units), above that side's thumb controls.</summary>
-        readonly float[] guideFloor = { float.PositiveInfinity, float.PositiveInfinity };
-        bool viewsShown;
+        float insetsShown = -1, skisPeekUntil, menuLaid = -1;
+        /// <summary>On the phone, the highest a signpost may sit (over's units): under the menu icon and the HUD column.</summary>
+        float guideCeiling = float.NegativeInfinity;
+        bool menuShown, howtoFading;
 
         int topShown = -1, hikeShown = -1, trickShown = -1, cardShown = -1, guidesShown = -1;
         float guideAt = float.NegativeInfinity, noteUntil, saveCameraAt, saveFeelAt, saveSizeAt, howtoUntil, surveyedAt;
@@ -79,6 +80,7 @@ namespace Ski.Game
                 chrome = value;
                 header?.EnableInClassList("hidden", !value);
                 footer?.EnableInClassList("hidden", !value);
+                main?.EnableInClassList("chrome-open", value);
             }
         }
 
@@ -93,8 +95,12 @@ namespace Ski.Game
         /// <summary>The column under the HUD line, top left, for HUD pieces beyond the web game (<see cref="HudRace"/>).</summary>
         public VisualElement TopLeft => topLeft;
 
-        /// <summary>The phone's on-screen controls (null off the phone layout).</summary>
-        public TouchPadInput Pad => pad;
+        /// <summary>The phone's menu (null off the phone layout).</summary>
+        public PhoneMenuInput Menu => menu;
+
+        /// <summary>On the phone, the game stops while the menu, the settings or the feel panel are up (a desktop never
+        /// pauses: its chrome sits round the picture).</summary>
+        public bool Paused => phone && built && (menu != null && menu.Menu.Open || Chrome || FeelOpen);
 
         /// <summary>The ski on, as an index into <see cref="Skis.Ids"/>.</summary>
         public int SkiIndex => Math.Max(0, Array.IndexOf(Skis.Ids, ski));
@@ -131,8 +137,8 @@ namespace Ski.Game
             ski = id;
             Game.Session.Rider.Ski = Skis.Get(id);
             PaintPicker();
-            // On the phone the picker card is put away; it shows for a moment when the ski changes.
-            if (phone) { skis.AddToClassList("peek"); skisPeekUntil = Time.unscaledTime + 2.5f; }
+            // On the phone the picker card is put away; it shows for a moment when the ski changes (picked in the menu).
+            if (phone) { skis.AddToClassList("peek"); main.AddToClassList("ski-peek"); skisPeekUntil = Time.unscaledTime + 2.5f; }
             saveFeelAt = Time.unscaledTime + 0.5f;
         }
 
@@ -210,12 +216,12 @@ namespace Ski.Game
             wipeTitle = Text(wipeoutCard, "", "strong");
             wipeText = Text(wipeoutCard, "");
             var wipeButtons = Add(wipeoutCard, new VisualElement(), "buttons");
-            wipeButtons.Add(Chip("Stand up here · Space", () => { if (Game.Session.WipedOut) Game.Session.StandUp(); }));
-            wipeButtons.Add(Chip("Summit · T", () => Game.Session.Summit()));
+            wipeButtons.Add(Chip(phone ? "Stand up · tap" : "Stand up here · Space", () => { if (Game.Session.WipedOut) Game.Session.StandUp(); }));
+            wipeButtons.Add(Chip(phone ? "Summit" : "Summit · T", () => Game.Session.Summit()));
             finishCard = Add(over, new VisualElement(), "card", "hidden");
             finishTitle = Text(finishCard, "", "strong");
             finishText = Text(finishCard, "");
-            Add(finishCard, new VisualElement(), "buttons").Add(Chip("Lift to the summit · T", () => Game.Session.Summit()));
+            Add(finishCard, new VisualElement(), "buttons").Add(Chip(phone ? "Lift to the summit" : "Lift to the summit · T", () => Game.Session.Summit()));
         }
 
         Guide MakeGuide(int side)
@@ -352,24 +358,29 @@ namespace Ski.Game
             {
                 touch = device.Touch;
                 touch.OverUi = OverUi;
-                pad = device.Pad;
+                menu = device.Menu;
             }
-            // A capture of the phone layout draws the controls without a finger on them.
-            if (pad == null && phone) pad = new TouchPadInput();
-            if (pad != null)
+            // A capture of the phone layout draws the menu without a finger on it.
+            if (menu == null && phone) menu = new PhoneMenuInput();
+            if (menu != null)
             {
                 var viewNames = new string[s.Views.Count];
                 for (var i = 0; i < viewNames.Length; i++) viewNames[i] = s.Views[i].name;
-                pad.Views = viewNames.Length;
-                padView = new TouchPadView(main, pad.Pad, viewNames);
-                padView.SetSki(Skis.Get(ski).Name);
+                menu.Views = viewNames.Length;
+                menuView = new PhoneMenuView(over, menu.Menu, viewNames);
+                menuView.SetSki(SkiIndex);
             }
             shell.Phone = TouchSkiInput.Present || phone;
-            if (shell.Phone)
+            // The how-to card: the web's on a touch screen every time; the phone's own (no buttons to read instead) on
+            // the first run only, until the first thumb or a while of skiing, then it fades. Captures show it on asking.
+            var showHowTo = phone ? ShotCapture.Requested ? LaunchArgs.Has("-ski-howto") : !SkiPrefs.HowToSeen() : shell.Phone;
+            if (showHowTo)
             {
                 howto = Add(main, new VisualElement(), "howto");
-                foreach (var (bold, rest) in ShellText.HowTo) Text(howto, bold.Length > 0 ? $"<b>{bold}</b>{rest}" : rest);
-                howtoUntil = Time.unscaledTime + 6;
+                howto.pickingMode = PickingMode.Ignore;
+                foreach (var (bold, rest) in phone ? ShellText.PhoneHowTo : ShellText.HowTo) Text(howto, bold.Length > 0 ? $"<b>{bold}</b>{rest}" : rest);
+                howtoUntil = Time.unscaledTime + (phone ? 12 : 6);
+                main.EnableInClassList("howto-on", phone); // the signposts wait until it goes
             }
 
             resolution = gameObject.AddComponent<HudResolution>();
@@ -424,11 +435,11 @@ namespace Ski.Game
         {
             var def = Skis.Get(ski);
             for (var i = 0; i < skiChips.Count; i++) skiChips[i].EnableInClassList("on", Skis.Ids[i] == ski);
-            padView?.SetSki(def.Name);
-            skiModel.text = def.Model;
+            skiModel.text = phone ? def.Name.ToUpperInvariant() + " · " + def.Model : def.Model; // the phone has no chips naming it
             int[] n = { def.Carve, def.Float, def.Stability, def.Playful, def.Pop };
             for (var k = 0; k < 5; k++) skiBars[k].style.width = Length.Percent(n[k] * 10);
             skiBlurb.text = ShellText.Blurb(ski);
+            menuView?.SetSki(SkiIndex);
         }
 
         /// <summary>The picture is drawn in main, between header and footer.</summary>
@@ -443,7 +454,7 @@ namespace Ski.Game
 
         bool OverUi(Vector2 screen)
         {
-            if (pad != null && pad.Captures(screen)) return true;
+            if (menu != null && menu.Captures(screen)) return true;
             if (root?.panel == null) return false;
             var p = RuntimePanelUtils.ScreenToPanel(root.panel, new Vector2(screen.x, Screen.height - screen.y));
             var picked = root.panel.Pick(p);
@@ -461,7 +472,7 @@ namespace Ski.Game
             Keep(now);
             ShowHour();
             if (now >= noteUntil) note.EnableInClassList("hidden", true);
-            if (howto != null && (now > howtoUntil || (touch != null && touch.Touch.Any))) { howto.RemoveFromHierarchy(); howto = null; }
+            if (howto != null && (now > howtoUntil || (touch != null && touch.Touch.Any))) PutHowToAway(now);
             if (phone) Phone(now);
             feel.Tick();
             Wheel();
@@ -499,7 +510,20 @@ namespace Ski.Game
             }
         }
 
-        /// <summary>The phone layout's frame: the scale and safe area when the screen changes, the controls.</summary>
+        /// <summary>The how-to goes: at once on a desktop (the web's), with a fade on the phone, and is then not shown again.</summary>
+        void PutHowToAway(float now)
+        {
+            if (!phone) { howto.RemoveFromHierarchy(); howto = null; return; }
+            if (howtoFading) { if (now > howtoUntil) { howto.RemoveFromHierarchy(); howto = null; } return; }
+            howtoFading = true;
+            howto.AddToClassList("gone");
+            main.RemoveFromClassList("howto-on");
+            howtoUntil = now + .8f;
+            SkiPrefs.SaveHowToSeen();
+        }
+
+        /// <summary>The phone layout's frame: the scale and safe area when the screen changes, the menu, the HUD column
+        /// beside its icon, the signposts kept under them.</summary>
         void Phone(float now)
         {
             if (Screen.width != scaledWidth || Screen.height != scaledHeight) ScaleForPhone();
@@ -513,28 +537,42 @@ namespace Ski.Game
                 over.style.top = t / unit;
                 over.style.right = r / unit;
                 over.style.bottom = b / unit;
+                // The settings' header and footer keep clear of the Dynamic Island and the home bar.
+                header.style.paddingTop = 10 + t / unit;
+                footer.style.paddingBottom = 10 + b / unit;
             }
-            if (skisPeekUntil > 0 && now > skisPeekUntil) { skisPeekUntil = 0; skis.RemoveFromClassList("peek"); }
-            if (pad == null) return;
-            pad.Pad.Shown = !Chrome && !FeelOpen;
-            pad.Fit();
-            padView.Update(unit);
-            var p = pad.Pad;
-            guideFloor[0] = p.Shown && unit > 0 ? (float)(p.Rects[(int)PadKey.Left].Y - t) / unit - 16 : float.PositiveInfinity;
-            guideFloor[1] = p.Shown && unit > 0 ? (float)(p.Rects[(int)PadKey.Tuck].Y - t) / unit - 16 : float.PositiveInfinity;
-            // The HUD line and the race clock wrap in the room left of the top row (narrow on a small phone).
+            if (skisPeekUntil > 0 && now > skisPeekUntil) { skisPeekUntil = 0; skis.RemoveFromClassList("peek"); main.RemoveFromClassList("ski-peek"); }
+            if (menu == null) return;
+            var m = menu.Menu;
+            m.Shown = !Chrome && !FeelOpen;
+            menu.Fit();
             if (unit > 0)
             {
-                var room = Mathf.Clamp((float)(p.Rects[(int)PadKey.Views].X - l) / unit - 12 - 8, 80, 230);
-                if (Mathf.Abs(topLeft.resolvedStyle.width - room) > .5f) topLeft.style.width = room;
+                // The menu is laid out in screen pixels; over starts at the safe area's corner.
+                menuView.Layer.style.left = -l / unit;
+                menuView.Layer.style.top = -t / unit;
+                menuView.Update(unit);
+                // The HUD line and the race clock: a column right of the icon, as wide as the rest of the row.
+                var iconRight = (float)(m.Icon.Right - l) / unit;
+                var iconTop = (float)(m.Icon.Y - t) / unit;
+                var laid = iconRight * 7 + iconTop * 131 + over.layout.width;
+                if (laid != menuLaid && over.layout.width > 0)
+                {
+                    menuLaid = laid;
+                    topLeft.style.left = iconRight + 8;
+                    topLeft.style.top = iconTop;
+                    topLeft.style.width = Mathf.Max(80, over.layout.width - iconRight - 8 - 8);
+                }
+                var column = topLeft.layout;
+                guideCeiling = float.IsNaN(column.yMax) ? float.NegativeInfinity : Mathf.Max(column.yMax, (float)(m.Icon.Bottom - t) / unit) + 22;
             }
-            if (p.ViewsOpen != viewsShown)
+            if (m.Open != menuShown)
             {
-                // The views menu covers the signposts and the how-to.
-                viewsShown = p.ViewsOpen;
-                main.EnableInClassList("views-open", viewsShown);
+                // The menu covers the signposts, the cards and the how-to.
+                menuShown = m.Open;
+                main.EnableInClassList("menu-open", menuShown);
             }
-            if (howto != null && (p.Any || p.ViewsOpen)) { howto.RemoveFromHierarchy(); howto = null; }
+            if (howto != null && m.Open) PutHowToAway(now);
         }
 
         /// <summary>Screen pixels per panel unit (0 before the first layout).</summary>
@@ -616,7 +654,7 @@ namespace Ski.Game
                 var g = guides[k];
                 g.Element.EnableInClassList("hidden", !pick.Shown);
                 if (!pick.Shown) continue;
-                g.Element.style.top = Math.Min((float)pick.Top, guideFloor[k]);
+                g.Element.style.top = Math.Max((float)pick.Top, guideCeiling);
                 g.Arrow.style.rotate = new Rotate(new Angle((float)pick.Angle, AngleUnit.Radian));
                 g.Kind.text = signposts.KindName(pick.Kind).ToUpperInvariant();
                 g.Metres.text = pick.Metres + " m";

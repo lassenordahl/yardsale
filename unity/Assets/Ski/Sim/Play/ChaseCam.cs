@@ -38,6 +38,10 @@ namespace Ski.Sim.Play
         public double PitchDown;
         /// <summary>How far round the skier the tiles must be in (view.js streamRadius).</summary>
         public double StreamRadius;
+        /// <summary>The camera's vertical field of view, degrees: the lens on a wide screen; on a tall one (a phone held
+        /// upright) the lens spans the short side, the width, so the skier is drawn as big and the extra height shows
+        /// slope (beyond the web game, which is landscape).</summary>
+        public double Fov = 32;
 
         public ChaseCam(CameraSettings cam) { Cam = cam; Distance = cam.Distance; }
 
@@ -82,7 +86,30 @@ namespace Ski.Sim.Play
             Eye = new V3(wp.X + offset * Math.Sin(around), CamY + Distance * Math.Sin(tilt), wp.Z + offset * Math.Cos(around));
             Target = new V3(wp.X, CamY, wp.Z);
             var high = Math.Max(-.8, Math.Min(.8, .6 * Cam.High));
-            PitchDown = high != 0 ? Math.Atan(high * Math.Tan(Cam.Lens * Math.PI / 360)) : 0;
+            Fov = Portrait.Fov(Cam.Lens, aspect);
+            // Upright, the skier sits higher up the screen so more of the slope coming toward the camera shows.
+            high = Math.Max(-.8, Math.Min(.8, high + Portrait.Lift(aspect)));
+            PitchDown = high != 0 ? Math.Atan(high * Math.Tan(Fov * Math.PI / 360)) : 0;
         }
+    }
+
+    /// <summary>The chase camera on a screen taller than it is wide (beyond the web game).</summary>
+    public static class Portrait
+    {
+        /// <summary>How far up the screen the skier is lifted at full portrait (a fraction of the half height).</summary>
+        public const double MaxLift = .3;
+
+        /// <summary>The vertical field of view (degrees) for a lens on a screen of this aspect (width / height): the
+        /// lens itself when wide, else the angle that puts the lens across the width.</summary>
+        public static double Fov(double lensDeg, double aspect)
+        {
+            if (!(aspect > 0) || aspect >= 1) return lensDeg;
+            return 2 * Math.Atan(Math.Tan(lensDeg * Math.PI / 360) / aspect) * 180 / Math.PI;
+        }
+
+        /// <summary>The extra "high" (screen fractions of the half height) that lifts the skier up a tall screen: none
+        /// when square or wide, <see cref="MaxLift"/> at 9:19.5 and taller.</summary>
+        public static double Lift(double aspect) =>
+            !(aspect > 0) || aspect >= 1 ? 0 : MaxLift * Math.Min(1, (1 - aspect) / (1 - 9 / 19.5));
     }
 }

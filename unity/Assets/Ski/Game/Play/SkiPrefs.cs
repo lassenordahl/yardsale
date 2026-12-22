@@ -35,7 +35,8 @@ namespace Ski.Game
 
         public static CameraSettings LoadCamera()
         {
-            var cam = new CameraSettings();
+            // view.js SKI_DISTANCE: a phone is held closer (5.5, not 11) until the person chooses otherwise.
+            var cam = new CameraSettings { Distance = MobileTier.Phone ? 5.5 : 11 };
             var kept = Read("ski-camera");
             if (kept == null) return cam;
             cam.Tilt = Json.Num(kept, "tilt", cam.Tilt);
@@ -89,6 +90,14 @@ namespace Ski.Game
         public static void SaveSize(double pct)
         {
             if (Keep) Write("ski-size", new Dictionary<string, object> { ["pct"] = pct });
+        }
+
+        /// <summary>The phone's gesture card has been shown and put away once (it shows on the first run only).</summary>
+        public static bool HowToSeen() => Read("ski-howto") != null;
+
+        public static void SaveHowToSeen()
+        {
+            if (Keep) Write("ski-howto", new Dictionary<string, object> { ["seen"] = 1.0 });
         }
 
         public static V3? LoadBeacon(double seed)
