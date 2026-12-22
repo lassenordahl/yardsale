@@ -27,7 +27,7 @@ namespace Ski.Game
 
         public SkiGame Game;
 
-        VisualElement root, header, footer, main, wipeoutCard, finishCard, skis, skiCard, howto;
+        VisualElement root, header, footer, main, over, topLeft, wipeoutCard, finishCard, skis, skiCard, howto;
         Label hudLine, trick, hike, note, wipeTitle, wipeText, finishTitle, finishText, sizeValue, distanceValue, hintLeft, hintRight;
         Label skiModel, skiBlurb;
         readonly Label[] cameraValues = new Label[4];
@@ -46,12 +46,19 @@ namespace Ski.Game
         readonly List<Ski.Sim.Mountain.Wild.Feature> wild = new();
         View view;
         TouchSkiInput touch;
+        // The phone layout: on-screen controls, the HUD at a phone's scale inside the safe area (MobileTier.Phone).
+        readonly bool phone = MobileTier.Phone;
+        PanelSettings panelSettings;
+        TouchPadInput pad;
+        TouchPadView padView;
+        int scaledWidth, scaledHeight;
+        float insetsShown = -1, skisPeekUntil;
 
         int topShown = -1, hikeShown = -1, trickShown = -1, cardShown = -1, guidesShown = -1;
         float guideAt = float.NegativeInfinity, noteUntil, saveCameraAt, saveFeelAt, saveSizeAt, howtoUntil, surveyedAt;
         double distanceShown = double.NaN;
         readonly double[] cameraShown = { double.NaN, double.NaN, double.NaN, double.NaN };
-        bool built, chrome = !ShotCapture.Requested;
+        bool built, chrome = !ShotCapture.Requested && !MobileTier.Phone;
         string ski = Skis.DefaultSki;
 
         sealed class Guide
@@ -77,8 +84,14 @@ namespace Ski.Game
 
         public bool FeelOpen => feel != null && feel.Open;
 
-        /// <summary>The picture's element, between header and footer, for HUD pieces beyond the web game (<see cref="HudRace"/>).</summary>
+        /// <summary>The picture's element, between header and footer.</summary>
         public VisualElement Picture => main;
+
+        /// <summary>The column under the HUD line, top left, for HUD pieces beyond the web game (<see cref="HudRace"/>).</summary>
+        public VisualElement TopLeft => topLeft;
+
+        /// <summary>The ski on, as an index into <see cref="Skis.Ids"/>.</summary>
+        public int SkiIndex => Math.Max(0, Array.IndexOf(Skis.Ids, ski));
 
         public void Note(string text)
         {
@@ -112,6 +125,8 @@ namespace Ski.Game
             ski = id;
             Game.Session.Rider.Ski = Skis.Get(id);
             PaintPicker();
+            // On the phone the picker card is put away; it shows for a moment when the ski changes.
+            if (phone) { skis.AddToClassList("peek"); skisPeekUntil = Time.unscaledTime + 2.5f; }
             saveFeelAt = Time.unscaledTime + 0.5f;
         }
 
@@ -153,13 +168,15 @@ namespace Ski.Game
         void Awake()
         {
             var document = gameObject.AddComponent<UIDocument>();
-            document.panelSettings = Panel();
+            document.panelSettings = panelSettings = Panel();
             root = document.rootVisualElement;
             root.styleSheets.Add(Resources.Load<StyleSheet>("UI/SkiHud"));
             root.pickingMode = PickingMode.Ignore;
             Font(root);
             var page = Add(root, new VisualElement(), "shell");
             page.pickingMode = PickingMode.Ignore;
+            page.EnableInClassList("phone", phone);
+            if (phone) ScaleForPhone();
 
             header = Add(page, new VisualElement(), "chrome", "header");
             footer = Add(page, new VisualElement(), "chrome", "footer");
@@ -170,22 +187,26 @@ namespace Ski.Game
             main.RegisterCallback<GeometryChangedEvent>(_ => FitCamera());
             Chrome = chrome;
 
-            // On the picture.
-            hudLine = Text(main, "", "box", "hud");
-            skis = Add(main, new VisualElement(), "skis");
-            trick = Text(main, "", "trick", "hidden");
-            hike = Text(main, "", "box", "hike", "hidden");
-            note = Text(main, "", "note", "hidden");
+            // On the picture, inside the safe area (the whole picture on a desktop).
+            over = Add(main, new VisualElement(), "over");
+            over.pickingMode = PickingMode.Ignore;
+            topLeft = Add(over, new VisualElement(), "top-left");
+            topLeft.pickingMode = PickingMode.Ignore;
+            hudLine = Text(topLeft, "", "box", "hud");
+            skis = Add(over, new VisualElement(), "skis");
+            trick = Text(over, "", "trick", "hidden");
+            hike = Text(over, "", "box", "hike", "hidden");
+            note = Text(over, "", "note", "hidden");
             for (var k = 0; k < 2; k++) guides[k] = MakeGuide(k);
-            hintLeft = Text(main, "← CARVE", "touch-hint", "hint-left");
-            hintRight = Text(main, "CARVE →", "touch-hint", "hint-right");
-            wipeoutCard = Add(main, new VisualElement(), "card", "hidden");
+            hintLeft = Text(over, "← CARVE", "touch-hint", "hint-left");
+            hintRight = Text(over, "CARVE →", "touch-hint", "hint-right");
+            wipeoutCard = Add(over, new VisualElement(), "card", "hidden");
             wipeTitle = Text(wipeoutCard, "", "strong");
             wipeText = Text(wipeoutCard, "");
             var wipeButtons = Add(wipeoutCard, new VisualElement(), "buttons");
             wipeButtons.Add(Chip("Stand up here · Space", () => { if (Game.Session.WipedOut) Game.Session.StandUp(); }));
             wipeButtons.Add(Chip("Summit · T", () => Game.Session.Summit()));
-            finishCard = Add(main, new VisualElement(), "card", "hidden");
+            finishCard = Add(over, new VisualElement(), "card", "hidden");
             finishTitle = Text(finishCard, "", "strong");
             finishText = Text(finishCard, "");
             Add(finishCard, new VisualElement(), "buttons").Add(Chip("Lift to the summit · T", () => Game.Session.Summit()));
@@ -193,7 +214,7 @@ namespace Ski.Game
 
         Guide MakeGuide(int side)
         {
-            var g = new Guide { Element = Add(main, new VisualElement(), "guide", side == 0 ? "left" : "right", "hidden") };
+            var g = new Guide { Element = Add(over, new VisualElement(), "guide", side == 0 ? "left" : "right", "hidden") };
             g.Element.pickingMode = PickingMode.Ignore;
             g.Arrow = Add(g.Element, new VisualElement(), "arrow");
             // A CSS triangle: border-left 16px solid #ffd23f over 8px transparent above and below.
@@ -249,6 +270,8 @@ namespace Ski.Game
             feelChip = Chip("Feel", ToggleFeel);
             feelChip.tooltip = "Every number behind how the skier feels (F)";
             actions.Add(feelChip);
+            // The phone has no C key: Done puts the menu (and the feel panel) away.
+            if (phone) actions.Add(Chip("Done", () => { if (FeelOpen) ToggleFeel(); Chrome = false; }));
 
             // Footer: the landmarks, the distance, the camera, the help line.
             var nav = Add(footer, new VisualElement(), "nav");
@@ -312,7 +335,7 @@ namespace Ski.Game
             skiBlurb = Text(skiCard, "", "ski-blurb");
             PaintPicker();
 
-            feel = new HudFeel(main, () => Game.Session.Rider.Feel, () => ski, () => saveFeelAt = Time.unscaledTime + 0.5f);
+            feel = new HudFeel(over, () => Game.Session.Rider.Feel, () => ski, () => saveFeelAt = Time.unscaledTime + 0.5f);
 
             // Signposts: the places of the prepared world; a view of the picture to aim them.
             if (s.Ground.World != null) signposts.AddWorld(s.Ground.World);
@@ -323,8 +346,19 @@ namespace Ski.Game
             {
                 touch = device.Touch;
                 touch.OverUi = OverUi;
+                pad = device.Pad;
             }
-            shell.Phone = TouchSkiInput.Present;
+            // A capture of the phone layout draws the controls without a finger on them.
+            if (pad == null && phone) pad = new TouchPadInput();
+            if (pad != null)
+            {
+                var viewNames = new string[s.Views.Count];
+                for (var i = 0; i < viewNames.Length; i++) viewNames[i] = s.Views[i].name;
+                pad.Views = viewNames.Length;
+                padView = new TouchPadView(main, pad.Pad, viewNames);
+                padView.SetSki(Skis.Get(ski).Name);
+            }
+            shell.Phone = TouchSkiInput.Present || phone;
             if (shell.Phone)
             {
                 howto = Add(main, new VisualElement(), "howto");
@@ -384,6 +418,7 @@ namespace Ski.Game
         {
             var def = Skis.Get(ski);
             for (var i = 0; i < skiChips.Count; i++) skiChips[i].EnableInClassList("on", Skis.Ids[i] == ski);
+            padView?.SetSki(def.Name);
             skiModel.text = def.Model;
             int[] n = { def.Carve, def.Float, def.Stability, def.Playful, def.Pop };
             for (var k = 0; k < 5; k++) skiBars[k].style.width = Length.Percent(n[k] * 10);
@@ -402,6 +437,7 @@ namespace Ski.Game
 
         bool OverUi(Vector2 screen)
         {
+            if (pad != null && pad.Captures(screen)) return true;
             if (root?.panel == null) return false;
             var p = RuntimePanelUtils.ScreenToPanel(root.panel, new Vector2(screen.x, Screen.height - screen.y));
             var picked = root.panel.Pick(p);
@@ -419,7 +455,8 @@ namespace Ski.Game
             Keep(now);
             ShowHour();
             if (now >= noteUntil) note.EnableInClassList("hidden", true);
-            if (howto != null && (now > howtoUntil || (touch != null && touch.Touch.Any))) { howto.RemoveFromHierarchy(); howto = null; }
+            if (howto != null && (now > howtoUntil || (touch != null && touch.Touch.Any) || (pad != null && pad.Pad.Held().Space))) { howto.RemoveFromHierarchy(); howto = null; }
+            if (phone) Phone(now);
             feel.Tick();
             Wheel();
             Sliders();
@@ -449,11 +486,48 @@ namespace Ski.Game
                 }
             }
             Guides(now, s);
-            if (touch != null)
+            if (touch != null && !phone)
             {
                 hintLeft.EnableInClassList("on", touch.Touch.HeldLeft);
                 hintRight.EnableInClassList("on", touch.Touch.HeldRight);
             }
+        }
+
+        /// <summary>The phone layout's frame: the scale and safe area when the screen changes, the controls.</summary>
+        void Phone(float now)
+        {
+            if (Screen.width != scaledWidth || Screen.height != scaledHeight) ScaleForPhone();
+            var (l, t, r, b) = MobileTier.Insets;
+            var unit = UnitPixels();
+            var key = l * 7 + t * 131 + r * 1031 + b * 7919 + unit;
+            if (key != insetsShown && unit > 0)
+            {
+                insetsShown = key;
+                over.style.left = l / unit;
+                over.style.top = t / unit;
+                over.style.right = r / unit;
+                over.style.bottom = b / unit;
+            }
+            if (skisPeekUntil > 0 && now > skisPeekUntil) { skisPeekUntil = 0; skis.RemoveFromClassList("peek"); }
+            if (pad == null) return;
+            pad.Pad.Shown = !Chrome && !FeelOpen;
+            pad.Fit();
+            padView.Update(unit);
+        }
+
+        /// <summary>Screen pixels per panel unit (0 before the first layout).</summary>
+        float UnitPixels()
+        {
+            var w = root.layout.width;
+            return w > 0 && !float.IsNaN(w) ? Screen.width / w : 0;
+        }
+
+        /// <summary>The shell's units at a phone's size: about 0.18 mm each, so its 11-unit type reads at arm's length.</summary>
+        void ScaleForPhone()
+        {
+            (scaledWidth, scaledHeight) = (Screen.width, Screen.height);
+            panelSettings.scaleMode = PanelScaleMode.ConstantPixelSize;
+            panelSettings.scale = (float)HudScale.PhonePixelsPerUnit(MobileTier.Dpi);
         }
 
         /// <summary>Saved a moment after the last change, not on every drag step.</summary>

@@ -48,7 +48,7 @@ namespace Ski.Game
             // The web's 1500-pixel cap is for phones and browsers: on a desktop's Retina screen it halves the picture and
             // stretches it soft, so there the picture starts at every pixel and only the pace takes them away.
             // There, too, the pace may not go below 70% (FSR keeps that crisp): under half, as the web allows, is soft again.
-            var handheld = Application.isMobilePlatform;
+            var handheld = MobileTier.Active; // a phone, or a desktop standing in for one (-ski-phone, -ski-mobile)
             var cap = handheld ? ShellPace.PixelCap(width, height) : 1;
             Scale = paced ? Mathf.Clamp((float)(Pace.Scale * cap), handheld ? 0.1f : 0.7f, 1f) : 1f;
             if (!Mathf.Approximately(asset.renderScale, Scale)) asset.renderScale = Scale;

@@ -15,6 +15,8 @@ namespace Ski.Game
         public readonly ShellTouch Touch;
         /// <summary>Is this screen point (pixels, origin bottom left) over the shell's own controls?</summary>
         public Func<Vector2, bool> OverUi;
+        /// <summary>Has another reader (the phone's on-screen controls) taken this finger?</summary>
+        public Func<int, bool> Claimed;
 
         readonly int[] tracked = new int[ShellTouch.Max];
         int trackedCount;
@@ -27,12 +29,13 @@ namespace Ski.Game
 
         public static bool Present => Touchscreen.current != null;
 
-        int polledFrame = -1;
+        uint polled = uint.MaxValue;
 
         void Poll()
         {
-            if (polledFrame == Time.frameCount) return;
-            polledFrame = Time.frameCount;
+            // Once per Input System update (a frame in play; a scripted update in tests).
+            if (polled == UnityEngine.InputSystem.LowLevel.InputState.updateCount) return;
+            polled = UnityEngine.InputSystem.LowLevel.InputState.updateCount;
             var screen = Touchscreen.current;
             if (screen == null)
             {
@@ -63,7 +66,7 @@ namespace Ski.Game
                 var known = false;
                 for (var k = 0; k < trackedCount; k++) if (tracked[k] == id) { known = true; break; }
                 if (known) { Touch.Move(id, y, now); continue; }
-                if (trackedCount == tracked.Length || (OverUi != null && OverUi(p))) continue;
+                if (trackedCount == tracked.Length || (OverUi != null && OverUi(p)) || (Claimed != null && Claimed(id))) continue;
                 tracked[trackedCount++] = id;
                 Touch.Begin(id, p.x, y, Screen.width, now);
             }
@@ -83,25 +86,51 @@ namespace Ski.Game
         }
     }
 
-    /// <summary>The keyboard and, where there is one, the touch screen: either can ski.</summary>
-    public sealed class DeviceSkiInput : ISkiInput
+    /// <summary>The keyboard and, where there is one, the touch screen (the picture's gestures, and on the phone layout
+    /// the on-screen controls): any of them can ski.</summary>
+    public sealed class DeviceSkiInput : ISkiInput, ISkiDrops
     {
         public readonly KeyboardSkiInput Keyboard = new();
         public readonly TouchSkiInput Touch = new();
+        /// <summary>The on-screen controls, on the phone layout only (<see cref="MobileTier.Phone"/>); else null.</summary>
+        public readonly TouchPadInput Pad;
+
+        public DeviceSkiInput() : this(MobileTier.Phone ? new TouchPadInput() : null) { }
+
+        /// <param name="pad">The on-screen controls, or null for none.</param>
+        public DeviceSkiInput(TouchPadInput pad)
+        {
+            Pad = pad;
+            if (Pad != null) Touch.Claimed = Pad.Claims;
+        }
 
         public HeldKeys Held()
         {
             var k = Keyboard.Held();
             if (!TouchSkiInput.Present) return k;
+            var p = Pad?.Held() ?? default; // the controls first: the picture leaves their fingers alone
             var t = Touch.Held();
             return new HeldKeys
             {
-                Left = k.Left || t.Left, Right = k.Right || t.Right, Up = k.Up || t.Up, Down = k.Down || t.Down,
-                Shift = k.Shift || t.Shift, Space = k.Space || t.Space,
+                Left = k.Left || t.Left || p.Left, Right = k.Right || t.Right || p.Right, Up = k.Up || t.Up || p.Up,
+                Down = k.Down || t.Down || p.Down, Shift = k.Shift || t.Shift || p.Shift, Space = k.Space || t.Space || p.Space,
             };
         }
 
-        public bool Pressed(SkiCommand command) =>
-            Keyboard.Pressed(command) || (TouchSkiInput.Present && Touch.Pressed(command));
+        public bool Pressed(SkiCommand command)
+        {
+            var any = Keyboard.Pressed(command);
+            if (!TouchSkiInput.Present) return any;
+            // Every reader is asked (the controls first), so none keeps a tap for a later frame.
+            if (Pad != null && Pad.Pressed(command)) any = true;
+            if (Touch.Pressed(command)) any = true;
+            return any;
+        }
+
+        public bool TakeDrop(out int view)
+        {
+            view = -1;
+            return Pad != null && TouchSkiInput.Present && Pad.TakeDrop(out view);
+        }
     }
 }
