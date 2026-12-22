@@ -134,6 +134,8 @@ namespace Ski.Sim.Ride
             public string Ski = Skis.DefaultSki;
             public double X, Z, Yaw, Speed;
             public UntilFn Until;
+            /// <summary>The ride's departures from the web (null: the web's own).</summary>
+            public RideTuning Tune;
             /// <summary>Called after every frame, before the stop checks (for traces).</summary>
             public Action<Rider, RunLog> Frame;
         }
@@ -150,6 +152,7 @@ namespace Ski.Sim.Ride
         public static RunResult Run(IRideTerrain terrain, RunOptions o)
         {
             var rider = new Rider(terrain, o.Feel ?? Feel.Defaults(), Skis.Get(o.Ski ?? Skis.DefaultSki));
+            if (o.Tune != null) rider.Tune = o.Tune;
             rider.Reset(o.X, o.Z, o.Yaw, o.Speed);
             const double dt = 1.0 / 60;
             var log = new RunLog();

@@ -10,10 +10,14 @@ namespace Ski.Sim.World
     /// </summary>
     public static class Debris
     {
-        public enum Kind { Stick, Shrub, Log }
-        public struct Item { public Kind Kind; public int Variant; public double X, Y, Z, Dx, Dz, Yaw, Scale; }
-        public static readonly int[] Variants = { 5, 4, 3 };
-        static readonly string[] Names = { "stick", "shrub", "log" };
+        /// <summary>debris.mjs's three kinds, then the fine litter (playtest 2, not in the web): twigs, sprigs of brush
+        /// and dark specks of needles and bark, drawn only.</summary>
+        public enum Kind { Stick, Shrub, Log, Twig, Sprig, Speck }
+        /// <summary>Fine: one of the fine litter, which throws no wash.</summary>
+        public struct Item { public Kind Kind; public int Variant; public double X, Y, Z, Dx, Dz, Yaw, Scale; public bool Fine; }
+        public static readonly int[] Variants = { 5, 4, 3, 3, 3, 3 };
+        static readonly string[] Names = { "stick", "shrub", "log", "twig", "sprig", "speck" };
+        static readonly uint[] Needles = { 0x2e3328, 0x3a3a2a, 0x2a2622, 0x463a2c };
 
         static readonly uint[] Bark = { 0x4b3832, 0x5c4334, 0x6b4c36, 0x43363a };
         static readonly uint[] Willow = { 0x8a4a2e, 0xa35a34, 0x70402c, 0x94503a };
@@ -64,9 +68,152 @@ namespace Ski.Sim.World
             return (tips, items);
         }
 
+        static double Smooth(double a, double b, double x) { var t = Math.Min(1, Math.Max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t); }
+
+        /// <summary>How treed the ground round each point is (0 open, 1 in the forest), from the trees on a half-unit grid.</summary>
+        public sealed class Woods
+        {
+            const double Cell = .5;
+            readonly Dictionary<long, int> count = new();
+            static long Key(long i, long j) => (i << 32) ^ (j & 0xffffffffL);
+
+            public Woods(IEnumerable<(double x, double z)> trees)
+            {
+                foreach (var (x, z) in trees)
+                {
+                    var k = Key((long)Math.Floor(x / Cell), (long)Math.Floor(z / Cell));
+                    count[k] = count.TryGetValue(k, out var c) ? c + 1 : 1;
+                }
+            }
+
+            public double At(double x, double z)
+            {
+                long ci = (long)Math.Floor(x / Cell), cj = (long)Math.Floor(z / Cell);
+                double n = 0;
+                for (var dj = -2; dj <= 2; dj++)
+                    for (var di = -2; di <= 2; di++)
+                        if (count.TryGetValue(Key(ci + di, cj + dj), out var c)) n += c * (Math.Abs(di) + Math.Abs(dj) <= 2 ? 1 : .5);
+                return Smooth(1, 9, n);
+            }
+        }
+
+        /// <summary>
+        /// The fine litter (playtest 2): twigs, sprigs and dark specks, thick under and round the trees and sparse in the
+        /// open, kept off deep powder (it is buried there) and off whatever <paramref name="closed"/> says. Seeded by the
+        /// lattice, so the same mountain always has the same litter. None of it is ever solid: it is only drawn.
+        /// </summary>
+        public static List<Item> Fine(Func<double, double, double> surface, Func<double, double, double> cover, Func<double, double, bool> closed,
+            Woods woods, Func<double, double, double> powderDepth, double reach = 24, double cell = .11)
+        {
+            var items = new List<Item>();
+            var n = (int)Math.Floor(reach / cell);
+            for (var j = -n; j < n; j++)
+                for (var i = -n; i < n; i++)
+                {
+                    double x = (i + .1 + .8 * Hash(i, j, 21)) * cell, z = (j + .1 + .8 * Hash(i, j, 22)) * cell;
+                    if (JsMath.Hypot(x, z) < 1.4) continue;
+                    var forest = woods.At(x, z);
+                    var chance = .018 + .42 * forest;
+                    if (powderDepth != null) chance *= 1 - .92 * Smooth(.42, .62, powderDepth(x, z));
+                    var roll = Hash(i, j, 23);
+                    if (roll > chance) continue;
+                    if (cover(x, z) < .03 || closed(x, z)) continue;
+                    const double e = .05;
+                    var y = surface(x, z);
+                    double dx = (surface(x + e, z) - surface(x - e, z)) / (2 * e), dz = (surface(x, z + e) - surface(x, z - e)) / (2 * e);
+                    if (JsMath.Hypot(dx, dz) > 1.15) continue;
+                    double pick = Hash(i, j, 24), u = Hash(i, j, 25);
+                    // Under the trees it is mostly needles and twigs; out in the open, the odd sprig of brush.
+                    var kind = pick < .3 + .2 * forest ? Kind.Speck : pick < .62 + .15 * forest ? Kind.Twig : Kind.Sprig;
+                    items.Add(new Item
+                    {
+                        Kind = kind, Variant = (int)Math.Floor(Hash(i, j, 26) * Variants[(int)kind]), X = x, Y = y, Z = z, Dx = dx, Dz = dz,
+                        Yaw = 2 * Math.PI * Hash(i, j, 27), Scale = .7 + .6 * u, Fine = true,
+                    });
+                }
+            return items;
+        }
+
+        /// <summary>A fine piece by hand, a few triangles each (seen from the chase camera they are a few pixels).</summary>
+        static Painted FinePiece(Kind kind, int variant)
+        {
+            var mesh = new Painted { Name = "debris/" + Names[(int)kind] + "/" + variant };
+            var seed = 7000 * (variant + 1) + (int)kind;
+            double Rand() => (uint)(seed = JsMath.Imul(seed, 1664525) + 1013904223) / 4294967296.0;
+            uint Choose(uint[] a) => a[(int)Math.Floor(Rand() * a.Length)];
+            int Vertex(double x, double y, double z, uint ink)
+            {
+                var (r, g, b) = ThreeColor.Hex(ink);
+                mesh.Pos.Add((float)x); mesh.Pos.Add((float)y); mesh.Pos.Add((float)z);
+                mesh.Rgb.Add((float)r); mesh.Rgb.Add((float)g); mesh.Rgb.Add((float)b);
+                return mesh.Count - 1;
+            }
+            void Tri(int a, int b, int c) { mesh.Idx.Add(a); mesh.Idx.Add(b); mesh.Idx.Add(c); }
+            // A thin three-sided rod from a to b, tapering, its foot under the snow.
+            void Rod(double ax, double ay, double az, double bx, double by, double bz, double w, uint ink)
+            {
+                double lx = bx - ax, lz = bz - az, l = Math.Max(1e-6, JsMath.Hypot(lx, lz));
+                double sx = -lz / l * w, sz = lx / l * w;
+                int a0 = Vertex(ax + sx, ay, az + sz, ink), a1 = Vertex(ax - sx, ay, az - sz, ink), a2 = Vertex(ax, ay + w * 1.4, az, ink);
+                int b0 = Vertex(bx + sx * .4, by, bz + sz * .4, ink), b1 = Vertex(bx - sx * .4, by, bz - sz * .4, ink), b2 = Vertex(bx, by + w * .6, bz, ink);
+                Tri(a0, b0, a2); Tri(b0, b2, a2); Tri(a1, a2, b1); Tri(b1, a2, b2); Tri(a0, a1, b0); Tri(a1, b1, b0);
+            }
+            switch (kind)
+            {
+                case Kind.Twig:
+                {
+                    var l = .018 + .016 * Rand();
+                    var ink = Choose(Bark);
+                    Rod(-l, -.002, 0, l, .005 + .005 * Rand(), (2 * Rand() - 1) * .006, .0022, ink);
+                    var t = (2 * Rand() - 1) * l * .5;
+                    Rod(t, .001, 0, t + (2 * Rand() - 1) * .009, .006 + .005 * Rand(), .011 * (Rand() < .5 ? -1 : 1), .0014, Choose(Bark));
+                    break;
+                }
+                case Kind.Sprig:
+                {
+                    var blades = 4 + (int)Math.Floor(Rand() * 3);
+                    for (var k = 0; k < blades; k++)
+                    {
+                        double a = 2 * Math.PI * (k + Rand() * .5) / blades, r = .006 + .01 * Rand(), h = .018 + .017 * Rand();
+                        double c = Math.Cos(a), s = Math.Sin(a);
+                        var ink = Choose(Willow);
+                        int b0 = Vertex(-s * .0022, -.003, c * .0022, ink), b1 = Vertex(s * .0022, -.003, -c * .0022, ink);
+                        int tip = Vertex(r * c, h, r * s, ink);
+                        Tri(b0, b1, tip);
+                    }
+                    break;
+                }
+                default: // a speck: a few dark flakes of needles and bark lying on the snow
+                {
+                    var flakes = 2 + (int)Math.Floor(Rand() * 3);
+                    for (var k = 0; k < flakes; k++)
+                    {
+                        double cx = (2 * Rand() - 1) * .012, cz = (2 * Rand() - 1) * .012, r = .004 + .004 * Rand(), a0 = Rand() * Math.PI;
+                        var ink = Choose(Needles);
+                        var centre = Vertex(cx, .0008, cz, ink);
+                        var first = -1;
+                        var prev = -1;
+                        for (var q = 0; q < 5; q++)
+                        {
+                            var a = a0 + q * 2 * Math.PI / 5;
+                            var rr = r * (.6 + .4 * Rand()) * (q % 2 == 0 ? 1 : .55);
+                            var v = Vertex(cx + rr * Math.Cos(a), .0006, cz + rr * 1.6 * Math.Sin(a), ink);
+                            if (prev >= 0) Tri(centre, prev, v);
+                            else first = v;
+                            prev = v;
+                        }
+                        Tri(centre, prev, first);
+                    }
+                    break;
+                }
+            }
+            return mesh;
+        }
+
         /// <summary>The painted piece for a kind and variant, in its own frame (debris.mjs stick, shrub, log).</summary>
         public static Painted Piece(Kind kind, int variant)
         {
+            if (kind >= Kind.Twig) return FinePiece(kind, variant);
             var mesh = new Painted { Name = "debris/" + Names[(int)kind] + "/" + variant };
             var seed = 1000 * (variant + 1) + Names[(int)kind].Length;
             double Rand() => (uint)(seed = JsMath.Imul(seed, 1664525) + 1013904223) / 4294967296.0;

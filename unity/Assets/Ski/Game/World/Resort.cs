@@ -87,7 +87,7 @@ namespace Ski.Game
             r.Tracks = w.Tracks;
             r.Tarns = Ski.Sim.Paint.Tarns.Sheets(w.Ponds.List, w.BareSurface);
             r.Add(Ski.Sim.Paint.Tarns.Boulders(w.Ponds.List, w.BareSurface));
-            if (w.Ramps.Count > 0) Ramps.Geometry(w.Bare, w.Ramps, true, r.RampPos, r.RampUv, r.RampWeight, r.RampIdx);
+            if (w.Ramps.Count > 0) Ramps.Geometry(w.Bare, w.Ramps, true, r.RampPos, r.RampUv, r.RampWeight, r.RampIdx, groomedRunIn: true);
             // skier.mjs: cells of 0.4 m against a 1.7 m body.
             r.Grid = SolidGrid.Build(r.Solids, surface, .4 * Units.Metre, 1.7 * Units.Metre);
             return r;
@@ -145,11 +145,8 @@ namespace Ski.Game
             }
             if (build.RampIdx.Count > 0)
             {
-                var paint = Resources.Load<Texture2D>("Textures/RampPaint");
-                paint.wrapMode = TextureWrapMode.Clamp;
-                paint.anisoLevel = 4;
+                // Packed snow, drawn as the ground draws it (playtest 2: no painted face).
                 var material = new Material(Resources.Load<Shader>("Shaders/Ramp")) { name = "Ramp" };
-                material.SetTexture("_Paint", paint);
                 MountainMesh.Spawn(resort.transform, MountainMesh.Build("Kickers", build.RampPos, build.RampIdx, build.RampUv, build.RampWeight), material);
             }
             var tarnShader = Resources.Load<Shader>("Shaders/Tarn");

@@ -642,6 +642,12 @@ namespace Ski.Game
                         drag += Ragdoll.BodyInSnow(snow, oy + live.HeightAt(lx, lz), live.NormalAt(lx, lz), c, vel, seg.DragArea, attachedFoot, seg.Mass, dt);
                     }
                 }
+                // Open water (playtest 2): the patch's bottom is under it, and the water slows the body as it goes in.
+                {
+                    var c = R(rb.worldCenterOfMass);
+                    var wy = live.WaterAt(c.X - ox, c.Z - oz);
+                    if (!double.IsNaN(wy)) drag += Ragdoll.InWater(oy + wy - c.Y, vel, seg.Mass, session.Rider.Feel.RagdollGravity);
+                }
                 if (drag.LengthSq > 0) rb.AddForce(S(drag), ForceMode.Force);
             }
             Physics.Simulate((float)dt);
@@ -702,6 +708,8 @@ namespace Ski.Game
         {
             var c = body.worldCenterOfMass;
             double mx = c.x * M, mz = -c.z * M;
+            // Gone into open water: nothing to dent.
+            if (session.Ground.WaterAt(mx, mz, out _) == Ski.Sim.World.Ponds.Water.Open) return;
             var depthM = (session.Ground.SurfaceY(mx, mz) - c.y * M) / M + radiusM;
             session.Snowfield.StampBody(key, mx, mz, radiusM * 1.1, System.Math.Min(depthM, radiusM * 1.6), depthM > 0.01);
             var spray = session.Spray;

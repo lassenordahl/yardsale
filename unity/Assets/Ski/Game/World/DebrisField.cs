@@ -7,7 +7,8 @@ namespace Ski.Game
 {
     /// <summary>
     /// debris.mjs debrisMeshes: sticks, brush and logs lying in the open snow, one instanced draw per painted variant,
-    /// and a soft blue wash under each thrown away from the sun. Static: the matrices are worked out once and drawn
+    /// and a soft blue wash under each thrown away from the sun. The fine litter (playtest 2: twigs, sprigs, specks; a
+    /// few triangles each) is drawn the same way, without the wash. Static: the matrices are worked out once and drawn
     /// every frame with no garbage.
     /// </summary>
     public sealed class DebrisField : MonoBehaviour
@@ -33,7 +34,7 @@ namespace Ski.Game
                 return scene * local;
             }
             var paintParams = new RenderParams(PaintedMeshes.Material) { shadowCastingMode = ShadowCastingMode.Off, receiveShadows = false, worldBounds = bounds };
-            for (var kind = 0; kind < 3; kind++)
+            for (var kind = 0; kind < Debris.Variants.Length; kind++)
                 for (var v = 0; v < Debris.Variants[kind]; v++)
                 {
                     var list = new List<Matrix4x4>();
@@ -44,12 +45,14 @@ namespace Ski.Game
                     batch.Add(Debris.Piece((Debris.Kind)kind, v), local: true);
                     field.sets.Add(new Set { Mesh = PaintedMeshes.Upload(batch), Matrices = list.ToArray(), Params = paintParams });
                 }
-            if (items.Count > 0)
+            var washed = new List<Debris.Item>();
+            foreach (var it in items) if (!it.Fine) washed.Add(it); // the fine litter is too small to throw one
+            if (washed.Count > 0)
             {
                 // The wash keeps its direction (yaw .46): only its size follows the piece.
-                var shadows = new Matrix4x4[items.Count];
-                for (var k = 0; k < items.Count; k++)
-                    shadows[k] = Placed(items[k], .46, items[k].Scale * (items[k].Kind == Debris.Kind.Log ? 1.5 : 1));
+                var shadows = new Matrix4x4[washed.Count];
+                for (var k = 0; k < washed.Count; k++)
+                    shadows[k] = Placed(washed[k], .46, washed[k].Scale * (washed[k].Kind == Debris.Kind.Log ? 1.5 : 1));
                 var material = new Material(Resources.Load<Shader>("Shaders/Blob")) { name = "Debris shadow", enableInstancing = true };
                 field.sets.Add(new Set
                 {

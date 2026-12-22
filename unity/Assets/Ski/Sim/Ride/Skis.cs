@@ -8,6 +8,10 @@ namespace Ski.Sim.Ride
         public double Grip = 1, GroomGrip = 1, GroomDrive = 1, EdgeMax = 1, EdgeQuick = 1, Stability = 1, Pivot = 1, Swing = 1,
             Float = 1, Pop = 1, Spin = 1;
         public bool SwitchOk;
+        /// <summary>Not in skis.mjs (playtest 2, applied only under <see cref="RideTuning.RaceHook"/>): how much of the
+        /// carve's turn is held back once the skis are coming round past the fall line (0 none), and how much quicker
+        /// the edge is let go at the end of a turn.</summary>
+        public double Hook, Release = 1;
     }
 
     /// <summary>skis.mjs: a pair as the rider sees it. Shape numbers come from the geometry preset (ski/presets.mjs).</summary>
@@ -36,6 +40,7 @@ namespace Ski.Sim.Ride
             {
                 Grip = 1.3, GroomGrip = 1.35, GroomDrive = 1.6, EdgeMax = 1.34, EdgeQuick = 1.7, Stability = 1.25, Pivot = 0.7,
                 Swing = 0.68, Float = 0.22, Pop = 0.85, Spin = 0.9, SwitchOk = false,
+                Hook = 0.55, Release = 1.7,
             },
         };
 

@@ -333,6 +333,26 @@ namespace Ski.Sim.Play
             return n * bearing - vel * drag;
         }
 
+        // --- open water (playtest 2: not in skier.mjs, where a body lies on the lake as on ice) ---
+
+        /// <summary>How far under the surface of open water the bottom is, for a body (metres).</summary>
+        public const double LakeDepth = 1.6;
+        /// <summary>A body is a little denser than water: what of its weight the water holds up once it is under.</summary>
+        const double Afloat = 0.85;
+        /// <summary>Water's hold on a moving body, per second: slow enough sinking, quickly stopped sliding.</summary>
+        const double WaterDamp = 3.2;
+
+        /// <summary>
+        /// A part <paramref name="under"/> metres below the surface of open water (negative: above it): held up by most of
+        /// its weight once under (so it sinks, slowly) and its motion damped. Returns the force, newtons.
+        /// </summary>
+        public static Vec InWater(double under, Vec vel, double mass, double gravity)
+        {
+            if (!(under > -0.1)) return Vec.Zero;
+            var wet = Math.Min(1, Math.Max(0, (under + 0.1) / 0.3));
+            return new Vec(0, Afloat * mass * gravity * wet, 0) - vel * (WaterDamp * mass * wet);
+        }
+
         // --- loose gear after a yardsale (skier.mjs GEAR) ---
 
         public sealed class Gear { public string Name; public bool Hat; public Vec Half; public double Mass, Radius; }
@@ -365,6 +385,9 @@ namespace Ski.Sim.Play
         public const double RecenterDist = 26;
 
         public readonly float[] Height = new float[N * N], Firm = new float[N * N], Ice = new float[N * N], Depth = new float[N * N];
+        /// <summary>Over open water: the water's surface above OY (metres); NaN elsewhere. The ground there is the lake's
+        /// bottom, <see cref="Ragdoll.LakeDepth"/> under it, so a body goes in rather than lying on the water.</summary>
+        public readonly float[] Water = new float[N * N];
         public double OX, OY, OZ;
         public int Rows { get; private set; } = N;
         public bool Ready => Rows >= N;
@@ -395,7 +418,11 @@ namespace Ski.Sim.Play
                     Firm[k] = (float)s.Firm;
                     Ice[k] = (float)s.Ice;
                     Depth[k] = (float)Ragdoll.LooseDepth(s);
-                    Height[k] = (float)((ground.SurfaceY(mx, mz) - OY) / M - Depth[k]);
+                    var y = (ground.SurfaceY(mx, mz) - OY) / M;
+                    // Frozen lakes and the ice round an open one hold a body up as before; open water does not.
+                    var open = ground.World != null && ground.WaterAt(mx, mz, out _) == Ski.Sim.World.Ponds.Water.Open;
+                    Water[k] = open ? (float)y : float.NaN;
+                    Height[k] = (float)(open ? y - Ragdoll.LakeDepth : y - Depth[k]);
                 }
             }
             return Ready;
@@ -410,6 +437,14 @@ namespace Ski.Sim.Play
             var row = j * N + i;
             double a = g[row] + (g[row + 1] - g[row]) * fu, b = g[row + N] + (g[row + N + 1] - g[row + N]) * fu;
             return a + (b - a) * fv;
+        }
+
+        /// <summary>The surface of open water at (lx, lz) above OY in metres, or NaN when there is none (nearest sample).</summary>
+        public double WaterAt(double lx, double lz)
+        {
+            var i = (int)Math.Round(Math.Min(N - 1, Math.Max(0, (lx + Half) / Step)));
+            var j = (int)Math.Round(Math.Min(N - 1, Math.Max(0, (lz + Half) / Step)));
+            return Water[j * N + i];
         }
 
         /// <summary>The firm base at (lx, lz), metres from the centre, height above OY in metres.</summary>

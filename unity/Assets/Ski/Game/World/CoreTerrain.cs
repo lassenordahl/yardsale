@@ -43,6 +43,8 @@ namespace Ski.Game
         /// <summary>Buried spruce tops and what lies in the open snow (debris.mjs).</summary>
         public Ski.Sim.World.Tree[] Tips { get; private set; }
         public List<Ski.Sim.World.Debris.Item> Litter { get; private set; }
+        /// <summary>The loose snow depth over the core (powder.mjs), shared with the skier's ground.</summary>
+        public Ski.Sim.Mountain.Powder Powder { get; private set; }
 
         IEnumerator Start()
         {
@@ -119,12 +121,16 @@ namespace Ski.Game
             var coreAxis = grid.AxisCopy();
             var (tips, litter) = Ski.Sim.World.World.Litter(world, (x, z) => SkierGround.CoverAt(coreAxis, mesh.Snow, winter, x, z), coreAxis);
             Tips = tips.ToArray();
+            // The skier's powder map, baked here once: the fine litter is buried in deep powder, and the skier's ground reuses it.
+            double lo = coreAxis[0], hi = coreAxis[coreAxis.Length - 1];
+            Powder = new Ski.Sim.Mountain.Powder((x, z) => x >= lo && x < hi && z >= lo && z < hi ? world.Surface(x, z) : winter.Surface(x, z), lo, hi, (int)seed);
+            litter.AddRange(Ski.Sim.World.World.FineLitter(world, (x, z) => SkierGround.CoverAt(coreAxis, mesh.Snow, winter, x, z), coreAxis, Powder.DepthAt));
             Litter = litter;
             var resort = ResortBuild.Build(world);
             PrepareMs = (DateTime.UtcNow - started).TotalMilliseconds;
             Debug.Log($"[Ski] Core seed {seed}: terrain {RegenerateMs + (generated - started).TotalMilliseconds:0} ms, world {(prepared - generated).TotalMilliseconds:0} ms, " +
                       $"normals {(normalsDone - prepared).TotalMilliseconds:0} ms, chunks {(chunked - normalsDone).TotalMilliseconds:0} ms, " +
-                      $"resort {(DateTime.UtcNow - chunked).TotalMilliseconds:0} ms; {parts.Count} chunks, {world.Trees.Count} trees.");
+                      $"resort {(DateTime.UtcNow - chunked).TotalMilliseconds:0} ms; {parts.Count} chunks, {world.Trees.Count} trees, {litter.Count} pieces of litter.");
             return (grid, world, parts, resort);
         }
 

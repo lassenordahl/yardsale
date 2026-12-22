@@ -59,7 +59,8 @@ namespace Ski.Game
             var axis = Mountain.Core.Axis;
             var groves = Mountain.Groves;
             var solids = Mountain.Core.Resort.Grid;
-            var work = Task.Run(() => new SkierGround(world, axis, groves) { Built = solids });
+            var powder = Mountain.Core.Powder;
+            var work = Task.Run(() => new SkierGround(world, axis, groves, powder) { Built = solids });
             while (!work.IsCompleted) yield return null;
             if (work.IsFaulted)
             {

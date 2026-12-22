@@ -39,11 +39,19 @@ namespace Ski.Sim.Ride
         public Rider(IRideTerrain terrain, Feel feel = null, SkiDef ski = null)
         {
             this.terrain = terrain;
-            F = feel ?? Feel.Defaults();
+            F = U = feel ?? Feel.Defaults();
             K = ski ?? Skis.AllMountain;
         }
 
-        public Feel Feel { get => F; set => F = value; }
+        // Playtest 2: the feel panel edits U; the rider rides F, which is U itself under the web tuning and U paced
+        // (RideTuning.Apply, into a kept instance) otherwise.
+        Feel U;
+        readonly Feel paced = new();
+        public RideTuning Tune = RideTuning.Web;
+        /// <summary>The feel numbers as set (the feel panel's); <see cref="Effective"/> is what is ridden.</summary>
+        public Feel Feel { get => U; set => F = U = value; }
+        public Feel Effective => F;
+        bool Tuned => !ReferenceEquals(Tune, RideTuning.Web);
         public SkiDef Ski { get => K; set => K = value; }
 
         double Footprint(double x, double z, double yaw)
@@ -75,6 +83,33 @@ namespace Ski.Sim.Ride
             if (h > 0) eased = s.NEase = Lerp(s.NEase, across, 1 - Math.Exp(-h / tau));
             else eased = s.NEase;
             return V3.Unit(new V3(tx * along + tz * eased, raw.Y, tz * along - tx * eased));
+        }
+
+        // Playtest 2: deep snow deeper, and its depth felt along the path over Tune.PowderBlend metres, so riding from
+        // packed snow into powder (or out) sinks and slows over a few metres instead of in one step.
+        SnowAt Felt(SnowAt snow, double h)
+        {
+            var target = Tune.Deepen(snow.Depth);
+            if (Tune.PowderBlend > 0 && s.HasFelt)
+            {
+                var go = Math.Max(1, JsMath.Hypot(s.V.X, s.V.Z)) * h;
+                s.FeltDepth += (target - s.FeltDepth) * (1 - Math.Exp(-go / Tune.PowderBlend));
+            }
+            else { s.FeltDepth = target; s.HasFelt = true; }
+            snow.Depth = s.FeltDepth;
+            return snow;
+        }
+
+        // Playtest 2, race ski: once a carve is taking the skis round past the fall line, hold some of its turn back,
+        // so the end of the turn does not hook on across the hill. Turning toward the fall line (initiation) is untouched.
+        double HookDamp(V3 n, double wCarve)
+        {
+            if (!Tune.RaceHook || K.Ride.Hook <= 0) return 1;
+            var slope = JsMath.Hypot(n.X, n.Z);
+            if (slope < 0.03) return 1;
+            var off = Wrap(Math.Atan2(n.X, n.Z) - s.Yaw);
+            if (wCarve * off >= 0) return 1;
+            return 1 - K.Ride.Hook * Smooth(50 * DEG, 95 * DEG, Math.Abs(off)) * Smooth(0.03, 0.15, slope);
         }
 
         public void Crash(string reason) => Crash(reason, null);
@@ -152,6 +187,7 @@ namespace Ski.Sim.Ride
             var n = EasedNormal(terrain.Normal(x, z), h);
             SlopeFrame(n, s.Yaw, out var f, out var l);
             var snow = terrain.Snow(x, z);
+            if (Tuned) snow = Felt(snow, h);
             s.N = n;
             s.Snow = snow;
             // Bare rock grabs the bases: at any real speed that is the end of the run.
@@ -236,7 +272,7 @@ namespace Ski.Sim.Ride
             // Asked for the other edge while still on this one: on firm snow the skis are thrown across under
             // the body in one move (the faster the tighter the last arc was), not eased flat and then rolled over.
             var crossing = edgeTarget * s.Edge < 0 ? snow.Firm * Math.Min(1, Math.Abs(edgeTarget)) : 0;
-            s.Edge = Toward(s.Edge, edgeTarget, h, Lerp(rolling ? F.EdgeIn / K.Ride.EdgeQuick : F.EdgeOut, F.EdgeCross / K.Ride.EdgeQuick, crossing));
+            s.Edge = Toward(s.Edge, edgeTarget, h, Lerp(rolling ? F.EdgeIn / K.Ride.EdgeQuick : F.EdgeOut / (Tune.RaceHook ? K.Ride.Release : 1), F.EdgeCross / K.Ride.EdgeQuick, crossing));
             var engage = Smooth(0.04, 0.3, Math.Abs(s.Edge));
             // On rails: a ski laid on its edge on packed snow, not being slid. Its sidecut alone decides the arc,
             // it does not drift off its line, and it answers at once.
@@ -258,6 +294,7 @@ namespace Ski.Sim.Ride
             var gripSnow = snow.Ice != 0 ? 0.45 : Lerp(0.82, 1, snow.Firm);
             var capCarve = Lerp(F.GripFlat, F.GripCarve * K.Ride.Grip * gripSnow * Lerp(1, K.Ride.GroomGrip, snow.Firm), engage);
             var wCarve = -Sign(s.Edge) * engage * Math.Max(0, vf) / radius;
+            if (Tuned) wCarve *= HookDamp(n, wCarve);
 
             var pf = speed / F.PivotFade;
             var wPivot = -s.Steer * control * F.PivotRate * K.Ride.Pivot * (1 - 0.45 * softness * (1 - 0.6 * K.Ride.Float))
@@ -602,6 +639,7 @@ namespace Ski.Sim.Ride
             s.YawRate = s.SpinRate * 0.3;
             s.N = n;
             s.HasNEase = false;
+            s.HasFelt = false;
             var land = new RideEvent
             {
                 Type = RideEvent.Land, Quality = quality, AirTime = s.AirTime, Switch = sw, Impact = impact,
@@ -670,6 +708,8 @@ namespace Ski.Sim.Ride
         public void Step(in RideInput input, double dt)
         {
             acc += Math.Min(dt, 0.1);
+            if (Tuned) { Tune.Apply(U, paced); F = paced; }
+            else F = U;
             var n = 0;
             while (acc >= RideDt && n++ < 14)
             {
@@ -689,7 +729,7 @@ namespace Ski.Sim.Ride
             s.Steer = 0; s.Slide = 0; s.Tuck = 0; s.Edge = 0; s.Skid = 0; s.Beta = 0; s.Speed = speed; s.Load = 1; s.Sink = 0;
             s.Pushing = 0; s.Hiking = 0; s.Wobble = 0; s.Stumble = 0; s.LockT = 0; s.HasNEase = false; s.Backseat = 0; s.CrouchTime = 0;
             s.RockT = 0; s.PoleT = 0; s.Poling = 0; s.SpinMomentum = 0; s.Rest = false; s.WasHiking = false; s.LandT = 9; s.RevertT = 0;
-            s.SpinOutT = 0; s.StallT = 0;
+            s.SpinOutT = 0; s.StallT = 0; s.HasFelt = false;
             s.AirTime = 0; s.Pitch = 0; s.SpinRate = 0; s.PitchRate = 0; s.SpinTotal = 0; s.FlipTotal = 0; s.N = n;
             acc = 0;
             events.Clear();

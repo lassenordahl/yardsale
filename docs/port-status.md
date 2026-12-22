@@ -609,3 +609,98 @@ and a ragdoll that flies off after a hit. All four, measured in the player:
 Next: a few 70–200 ms stalls remain in paced play with the main thread idle (GPU or driver side); the snow-track
 upload (one staging texture applied and copied per dirty tile) is the first suspect. Measurements were noisy while
 another session ran its own player.
+
+## Playtest feedback 2 — slower, wider, softer (2026-12-21)
+
+Lasse's second play on the Mac build: seven notes. Every one is a deliberate departure from the web game. The faithful
+port is still there and still pinned by the parity goldens; the departures sit on top of it.
+
+- **Rider:** `RideTuning` (`Sim/Ride/RideTuning.cs`). `RideTuning.Web` changes nothing, and the parity traces,
+  `RideTests` and `Strips` ride it. `SkiSession` rides `RideTuning.Owner()`.
+- **Camera:** `CameraSettings.Web()`.
+- **Kickers:** `Ramps.Geometry(..., groomedRunIn: false)`.
+
+`PlaytestTwoTests` (fast lane) checks each departure against the web version it replaces.
+
+1. **The skier 15% smaller, a wider view.** I did this with the camera alone, not by scaling the drawn skier. The
+   skier's size is the simulation's: the PhysX ragdoll's masses and joints, the trench and pile widths, the spray, the
+   shadow and the rope-ducking height all assume it. A drawn-only scale would pull those apart, and a real scale would
+   change the physics.
+   - On-screen size goes as 1 / (distance · tan(fov/2)). The defaults are now: lens 32° → 48°, tilt 55.7° → 52°,
+     distance 11 → 8.33 units. `CameraSettings.DistanceFor` works the distance out so that the skier is exactly 0.85
+     of the web size.
+   - The skier also sits a little above the middle of the picture (`High` 0 → 0.3), so more of the way ahead (the
+     bottom of the picture, the camera being down the hill) is in view. `ChaseCam.GroundSpan` measures the stretch of
+     hill in the picture: on a 20° slope, 2.85 → 3.81 units ahead of the skier and 3.30 → 3.28 behind; 1/0.85 as wide
+     across at the skier. The stream radius goes 11.8 → 14.6 units at 16:9, past both.
+     Seen in a 1080p capture (seed 178, mid-run): the skier is small but readable and far more of the hill shows.
+   - The saved sliders moved to `ski-camera-v2`, so an install that saved the old camera gets the new defaults.
+     "Reset camera" now resets the distance too.
+2. **30% slower, same lines.** Speeds scale by p = 0.7. The accelerations that make them scale by p²: gravity, the
+   grip, slide and brake caps, the carve's drive and the skate push. Glide friction already goes with gravity, and
+   quadratic air drag gives the same lines at any pace. So terminal speeds are 0.7 of the web's, and a held carve
+   draws the same radius (within 12%).
+   - Edge timings, swing and spin rates are left alone, so the controls answer as fast as before.
+   - Crash, chatter, skim and planing speeds scale by p. The grip time constant scales by 1/p.
+   - In the air, gravity scales by p^1.5 rather than p². Off the test kicker that gives 15.0 → 10.4 m/s at takeoff,
+     1.93 → 2.35 s of air, and a clean landing. With p² the air would be slow motion; with no scaling the landings
+     would be short and flat.
+   - Cruise at 22°: 18.3 → 12.7 m/s. In a tuck: 25.1 → 17.4 m/s.
+   - The feel panel still edits the web's numbers. The rider rides them paced, copied into a kept `Feel`, so nothing
+     is allocated.
+3. **The race ski's hook.** Once a carve takes the skis round past about 50° off the fall line, up to 55% of the
+   carve's turn is held back, ramping in up to 95° (`SkiRide.Hook`). The race ski also comes off its edge 1.7 times
+   faster when the turn is let go (`SkiRide.Release`).
+   - Turning toward the fall line is not touched, so the time to dive in from a traverse is identical.
+   - A turn held 0.9 s from the fall line at 9 m/s on 20° reaches at most 119° off it on the web, 103° paced without
+     the damping, and 88° now.
+4. **Kickers packed into the snow.**
+   - `Ramp.shader` no longer paints the face art. It shades the deck the way the ground shades a groomed run: the same
+     sky and sun ramp, terrain and contact shadows worked out at the deck's own height (`staticShade`), the same
+     corduroy and fleck. Only the kicker's shape tells it from the snow round it. The deck geometry already blends
+     into the terrain height at its edges and foot.
+   - Where the in-run lies on a groomed run, its packed lane is not drawn, so the run's own corduroy leads up to the
+     lip (`Ramps.Grid.Groomed` reads the groom pack, for the core and the tiles). On seed 178, 3523 in-run vertices go.
+   - Removing the art also drops the "Red Bull" lettering from the picture. The `RampPaint` texture is still in the
+     repo, unused.
+5. **Open water takes a fallen skier.**
+   - Frozen and unfrozen come from `Ponds.At`: frozen lakes, the hole in a half-frozen one, and the open centre
+     (shore distance under 0.86) of an open one.
+   - Over open water the ragdoll's ground patch now has its bottom `Ragdoll.LakeDepth` (1.6 m) under the surface.
+   - `Ragdoll.InWater` holds up 85% of each part's weight once it is under and damps its motion. A body goes in and
+     sinks at about 0.3 m/s, and the transparent water sheet draws over it.
+   - Dents and spray stop on open water. Frozen lakes and the ice round an open one are unchanged.
+6. **Fine litter.** About 12,800 seeded pieces over the core of seed 178 (3,618 twigs, 3,193 sprigs of brush, 6,007
+   dark specks of needles and bark; `Debris.Fine`, `World.FineLitter`).
+   - Each piece is a few hand-made triangles (6 to 30 vertices, twigs up to 0.5 m), drawn instanced with the debris
+     (`DebrisField`, no wash, no garbage).
+   - Density follows how treed the ground is (`Debris.Woods`): 0.98 pieces a cell under the trees against 0.048 in
+     the open, 20 times as thick.
+   - The litter is kept off runs, decks, ice, lakes and cabins, and thins out to 8% where the powder is deep (0.42 to
+     0.62 m): 171 pieces where it is over 0.6 m, which is 12% of the core.
+   - None of it is solid: it is never put into the groves or the solid grid. `NothingInTheFineLitterIsSolid` probes
+     every piece away from the trees.
+   - The powder map is now baked once in `CoreTerrain` and shared with the skier's ground.
+   - In a close 1080p capture the pieces were hard to make out at the default camera; they may want to be bigger or
+     darker once the owner has seen them (the sizes are in `Debris.FinePiece`).
+7. **Deeper powder, smooth edges.** The powder fields are unchanged on the mountain. Deep snow (past 0.12 m) rides
+   1.3 times deeper. floatMax is 0.9 of the web's, and the drag of skis in the snow is 1.1 times the web's, on top of
+   the pace.
+   - On 25° deep powder: sink 0.365 → 0.555 m, speed 13.1 → 7.2 m/s (0.55 of the web, against 0.7 on packed snow).
+   - The trench and the plume follow the sink, so they are deeper and bigger too.
+   - The jolt at the edge came from the depth arriving in one step. Going in, the underdamped sink spring was kicked;
+     coming out, the sink was clamped to the new depth at once and the skier popped up by the whole sink.
+   - The depth the skis feel now follows the snow over 4 m of travel (`RiderState.FeltDepth`), reset on landing.
+   - Across a hard step in the snow, the largest change of sink in one frame: going in, 0.033 → 0.018 m; coming out,
+     0.375 → 0.013 m.
+
+**Feel departures, the owner's call:** all of the above.
+
+**Verified:** `check fast` 150/150 (16 in `PlaytestTwoTests`), lint. Before the last litter and camera tweaks: build,
+`verify startup` and 1080p `midrun` captures (camera framing, a kicker area, powder by the trees), looked at. Not run:
+EditMode tests (`Ramp.shader` compiled in the player build), a perf capture at 1440p with the wider stream radius and
+the litter, and a capture after the last tweaks.
+
+**Next:** perf at 1440p; the owner to look at the camera, the kickers and the litter in play. `Resources/RampPaint` is
+no longer used. `LookTests.SprayStepsWithoutGarbage` failed once (6560 bytes) in one full fast run and passed on every
+rerun; it looks like a JIT warm-up allocation, not this change.
