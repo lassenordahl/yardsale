@@ -6,7 +6,9 @@
   tools/dev release ios --upload   the same, and send it to App Store Connect (TestFlight sees it after processing)
 
 Signing is Xcode's automatic signing with the Apple account signed in under Xcode's Settings, Accounts. The team id is
-read from SKI_APPLE_TEAM_ID or ~/.config/yardsale/apple-team-id, never from this public repo.
+read from SKI_APPLE_TEAM_ID or ~/.config/yardsale/apple-team-id, never from this public repo. With an App Store Connect
+API key in ~/.config/yardsale (AuthKey_<key id>.p8, and the issuer id in apple-issuer-id) Xcode uses that instead of the
+signed-in account, so an upload needs nobody at the Mac.
 """
 from __future__ import annotations
 
@@ -30,6 +32,7 @@ ROOT = build.ROOT
 ASSETS = ROOT / "unity/Assets"
 ICON = ASSETS / "Ski/Settings/AppIcon.png"
 TEAM_FILE = Path.home() / ".config/yardsale/apple-team-id"
+ISSUER_FILE = TEAM_FILE.with_name("apple-issuer-id")
 XCODE = Path("/Applications/Xcode.app/Contents/Developer")
 MIN_SDK = 26  # App Store Connect, since April 28, 2026
 FREE_GB = 15
@@ -58,6 +61,15 @@ def team_id() -> str:
     if not value and TEAM_FILE.is_file():
         value = TEAM_FILE.read_text()
     return value.strip()
+
+
+def key_arguments() -> list[str]:
+    """xcodebuild's sign-in by API key, or none to use the account in Xcode. Only the key's path is passed on."""
+    keys = sorted(TEAM_FILE.parent.glob("AuthKey_*.p8"))
+    if not keys or not ISSUER_FILE.is_file():
+        return []
+    return ["-authenticationKeyPath", str(keys[-1]), "-authenticationKeyID", keys[-1].stem.removeprefix("AuthKey_"),
+            "-authenticationKeyIssuerID", ISSUER_FILE.read_text().strip()]
 
 
 def branded() -> list[str]:
@@ -130,6 +142,8 @@ def report(rows: list[tuple[str, bool, str]]) -> bool:
     for what, ready, fix in rows:
         print(f"  ok       {what}" if ready else f"  MISSING  {what}: {fix}")
     missing = sum(not ready for _, ready, _ in rows)
+    print("  Signs in with the App Store Connect API key." if key_arguments() else
+          "  Signs in with the account in Xcode (no API key in ~/.config/yardsale).")
     print("Ready to archive." if not missing else f"{missing} thing(s) missing. docs/app-store.md has the steps.")
     return not missing
 
@@ -157,7 +171,7 @@ def release(upload: bool) -> int:
     shutil.rmtree(archive, ignore_errors=True)
     print(f"Archiving build {number}; IL2CPP compiles for a while.", flush=True)
     if run(["xcodebuild", "-project", str(xcode / "Unity-iPhone.xcodeproj"), "-scheme", "Unity-iPhone", "-configuration", "Release",
-            "-destination", "generic/platform=iOS", "-archivePath", str(archive), "-allowProvisioningUpdates",
+            "-destination", "generic/platform=iOS", "-archivePath", str(archive), "-allowProvisioningUpdates", *key_arguments(),
             f"DEVELOPMENT_TEAM={team}", "archive"], logs / f"archive-ios-{number}.log"):
         return 1
     options = build.IOS_CACHE / "ExportOptions.plist"
@@ -165,7 +179,7 @@ def release(upload: bool) -> int:
                                         "signingStyle": "automatic", "uploadSymbols": True, "manageAppVersionAndBuildNumber": False}))
     shutil.rmtree(ipa, ignore_errors=True)
     if run(["xcodebuild", "-exportArchive", "-archivePath", str(archive), "-exportPath", str(ipa), "-exportOptionsPlist", str(options),
-            "-allowProvisioningUpdates"], logs / f"export-ios-{number}.log"):
+            "-allowProvisioningUpdates", *key_arguments()], logs / f"export-ios-{number}.log"):
         return 1
     print(f"Uploaded build {number}. App Store Connect, TestFlight shows it once processed." if upload
           else f"Signed build {number} in {ipa}. Add --upload to send it.")

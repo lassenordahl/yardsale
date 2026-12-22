@@ -68,7 +68,9 @@ If something goes wrong in Xcode, the Unity part of the log is in Xcode's consol
 
 `tools/dev build ios --simulator` exports a second project to `~/Library/Caches/ski-ios/xcode-simulator`; a phone's build does
 not run in the Simulator. Build it with `xcodebuild -scheme Unity-iPhone -sdk iphonesimulator ARCHS=arm64
-CODE_SIGNING_ALLOWED=NO`. It shows crashes, layout and touch; it says nothing about an iPhone's speed, memory or heat.
+CODE_SIGNING_ALLOWED=NO`. First run 2026-12-22 (iPhone 18 Pro Max, iOS 27.3): it loads, skis and takes
+touches. The Simulator links Unity's development engine, so it shows a red console and has no 32-bit depth texture (the baked
+sun shadows are missing there). Take pictures with `xcrun simctl io booted screenshot`. It shows crashes, layout and touch; it says nothing about an iPhone's speed, memory or heat.
 
 ## Trying the phone layout without a phone
 

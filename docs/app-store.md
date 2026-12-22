@@ -54,6 +54,19 @@ to a later 6000.3 release instead.
 - [ ] Install the build from TestFlight and play it once more.
 - [ ] Pick the build on the version page, **Add for Review**, **Submit**.
 
+## TestFlight, and updates without Lasse at the Mac
+
+TestFlight needs step 1 (paid), the Team ID, and the app created in step 6 (the listing and screenshots can wait).
+
+- [ ] App Store Connect, Users and Access, Integrations: request API access (Account Holder), then Team Keys, Generate API
+      Key with the **Admin** role. Apple does not document whether a lesser role can sign from the command line.
+- [ ] The key downloads once. Move `AuthKey_<key id>.p8` into `~/.config/yardsale/` and write the Issuer ID from the same
+      page into `~/.config/yardsale/apple-issuer-id`. Never commit either or paste the key into a chat: it controls the account.
+- [ ] TestFlight, Internal Testing, +: a group with **Enable automatic distribution**, with yourself in it.
+- [ ] Install Apple's TestFlight app on the iPhone.
+
+Then `tools/dev release ios --upload` archives, signs and uploads. The Mac must be on, awake and online. A build expires after 90 days.
+
 ## Already done
 
 - iPhone only, landscape, iOS 15 or later, version 1.0. The build number is the UTC time of the upload, so it always rises.

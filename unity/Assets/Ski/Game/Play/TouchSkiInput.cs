@@ -12,7 +12,10 @@ namespace Ski.Game
     /// </summary>
     public sealed class TouchSkiInput : ISkiInput
     {
-        public readonly ShellTouch Touch;
+        ShellTouch touch;
+        /// <summary>Made on first use: <see cref="SkiGame"/> builds its input in a field initializer, where iOS refuses
+        /// Screen.dpi. The web's thresholds are CSS pixels; a phone's CSS pixel is about a 160-dpi pixel.</summary>
+        public ShellTouch Touch => touch ??= new ShellTouch(Math.Max(1, Screen.dpi > 0 ? Screen.dpi / 160.0 : 1));
         /// <summary>Is this screen point (pixels, origin bottom left) over the shell's own controls?</summary>
         public Func<Vector2, bool> OverUi;
         /// <summary>Has another reader (the phone's on-screen controls) taken this finger?</summary>
@@ -20,12 +23,6 @@ namespace Ski.Game
 
         readonly int[] tracked = new int[ShellTouch.Max];
         int trackedCount;
-
-        public TouchSkiInput()
-        {
-            // The web's thresholds are CSS pixels; a phone's CSS pixel is about a 160-dpi pixel.
-            Touch = new ShellTouch(Math.Max(1, Screen.dpi > 0 ? Screen.dpi / 160.0 : 1));
-        }
 
         public static bool Present => Touchscreen.current != null;
 
