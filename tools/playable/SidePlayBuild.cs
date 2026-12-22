@@ -28,12 +28,19 @@ public static class SidePlayBuild
         {
             scenes = new[] { "Assets/Ski/Scenes/Boot.unity" },
             locationPathName = output,
-            target = BuildTarget.StandaloneOSX,
+            target = Target(),
             options = Environment.GetEnvironmentVariable("SKI_PLAYER_DEVELOPMENT") == "1" ? BuildOptions.Development : BuildOptions.None,
         });
 
         var summary = report.summary;
         Debug.Log($"Side play build {summary.result} at {output} ({summary.totalErrors} errors)");
         EditorApplication.Exit(summary.result == BuildResult.Succeeded ? 0 : 1);
+    }
+
+    // tools/build.py names the host's player target (host.py player_target); a Mac build when it is unset.
+    static BuildTarget Target()
+    {
+        var named = Environment.GetEnvironmentVariable("SKI_BUILD_TARGET");
+        return !string.IsNullOrEmpty(named) && Enum.TryParse(named, out BuildTarget target) ? target : BuildTarget.StandaloneOSX;
     }
 }

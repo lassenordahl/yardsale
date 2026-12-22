@@ -21,7 +21,7 @@ Progress, captures and what needs the owner: `docs/port-status.md`.
 | `check fast [filter]` | Compile Ski.Sim + engine-free tests with Unity's bundled .NET, run NUnit (seconds) |
 | `warm <filter>` / `warm --stop` | EditMode tests in a kept-open batch Editor (2–6 s a rerun) |
 | `test <filter>` / `test rerun --from M` | Cold EditMode run with evidence in `artifacts/tests/` |
-| `build` | macOS player in a cache clone; skipped when nothing changed |
+| `build` | The host's player (macOS, or Windows 64-bit) in a cache clone; skipped when nothing changed |
 | `verify startup` | Launch the build, require `[Ski] Booted:` and a clean log |
 | `capture <shot>` | Player screenshot-and-quit into `artifacts/runs/Ski-captures/` (`perf --size 2560x1440`: trace.json) |
 | `relief` | Hillshade of the engine-free terrain (`--compare <rev>`) |

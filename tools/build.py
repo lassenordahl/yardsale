@@ -1,10 +1,11 @@
 #!/usr/bin/env python3
-"""Build the macOS player without a second Editor on unity/.
+"""Build the host's player (macOS, or Windows 64-bit on Windows) without a second Editor on unity/.
 
-The build runs in a cache clone (~/Library/Caches/ski-play/project): Assets, Packages and ProjectSettings are synced
+The build runs in a cache clone (<cache>/ski-play/project; ~/Library/Caches on a Mac, %LOCALAPPDATA% on Windows,
+SKI_BUILD_ROOT overrides): Assets, Packages and ProjectSettings are synced
 into it, tools/playable/SidePlayBuild.cs is added, and Unity builds there in batch mode, so an open Editor on unity/ is
 never touched. A fingerprint of the three source folders skips the build when nothing changed (--force builds anyway).
-The player lands at ~/Library/Caches/ski-play/player/Ski.app (tools/build.py --path prints it).
+The player lands at <cache>/ski-play/player/Ski.app, or player/Ski/Ski.exe on Windows (tools/build.py --path prints it).
 """
 from __future__ import annotations
 
@@ -21,7 +22,7 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import host  # noqa: E402
 
-RECIPE = "1"
+RECIPE = "2"
 SOURCE_DIRS = ("Assets", "Packages", "ProjectSettings")
 ROOT = Path(__file__).resolve().parents[1]
 SHARED = ROOT / "unity"
@@ -47,7 +48,7 @@ def snapshot(root: Path) -> dict[str, bytes]:
 
 def fingerprint(parts: dict[str, bytes]) -> str:
     digest = hashlib.blake2b()
-    digest.update(f"recipe={RECIPE}\n".encode() + SIDE_SCRIPT.read_bytes())
+    digest.update(f"recipe={RECIPE} target={host.HOST.player_target}\n".encode() + SIDE_SCRIPT.read_bytes())
     for rel in sorted(parts):
         digest.update(rel.encode() + b"\0" + parts[rel] + b"\0")
     return digest.hexdigest()
@@ -116,7 +117,7 @@ def capture_player(argv: list[str], *, timeout: float) -> int:
 def run_unity(clone: Path, log: Path, env: dict) -> int:
     cli = host.HOST.unity_cli()
     if cli is None:
-        raise SystemExit("Unity CLI not found (expected ~/.unity/bin/unity).")
+        raise SystemExit("Unity CLI not found (expected ~/.unity/bin/unity, or %LOCALAPPDATA%/Unity/bin/unity.exe on Windows).")
     binary = host.HOST.editor_binary(editor_version(clone))
     argv = [cli, "--non-interactive", "run", str(clone), "--editor-path", str(host.HOST.editor_path_argument(binary)),
             "--log-file", str(log), "--no-tail", "--timeout", str(TIMEOUT),
@@ -178,7 +179,7 @@ def build(force: bool = False) -> int:
         log = ROOT / "artifacts/logs" / f"build-{time.strftime('%Y%m%d-%H%M%S')}.log"
         log.parent.mkdir(parents=True, exist_ok=True)
         started = time.monotonic()
-        env = dict(os.environ, SKI_PLAYER=str(host.HOST.player_build_output(staging)))
+        env = dict(os.environ, SKI_PLAYER=str(host.HOST.player_build_output(staging)), SKI_BUILD_TARGET=host.HOST.player_target)
         code = run_unity(clone, log, env)
         if code != 0 or not staging.exists():
             print(f"Build failed (exit {code}).")
