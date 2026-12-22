@@ -22,6 +22,7 @@ namespace Ski.Game
             ShotCapture.Shots["feel"] = _ => Hud(true);
             ShotCapture.Shots["finish"] = _ => Finish();
             ShotCapture.Shots["wipeout"] = _ => Wipeout();
+            ShotCapture.Shots["phone"] = _ => Phone();
         }
 
         static readonly Func<int, HeldKeys> LinkedTurns = f => (f / 90) % 2 == 0 ? new HeldKeys { Left = true } : new HeldKeys { Right = true };
@@ -36,7 +37,7 @@ namespace Ski.Game
             while (!game.Ready && Time.realtimeSinceStartup - start < 60) yield return null;
             if (!game.Ready) yield break;
             yield return null; // the shell builds on its first frame
-            game.Hud.Chrome = true;
+            game.Hud.Chrome = !MobileTier.Phone; // the phone layout starts with the menu put away
             game.Chase.Cam.Distance = LaunchArgs.Float("-ski-cam-dist", 2.5f);
             ready(game);
         }
@@ -67,6 +68,47 @@ namespace Ski.Game
             yield return Settle(game);
             var s = game.Session;
             Debug.Log($"[Ski] HUD shot: {s.S.Speed:0.0} m/s, {s.SnowType()}, {s.DistanceM:0} m, feel open {game.Hud.FeelOpen}.");
+        }
+
+        /// <summary>
+        /// The phone layout (run it with <c>-ski-phone</c> at a phone's size, e.g. 2556x1179): mid-run on the giant
+        /// slalom with the on-screen controls, a thumb on ◀ and one on JUMP; <c>-ski-views</c> opens the views menu.
+        /// </summary>
+        static IEnumerator Phone()
+        {
+            SkiGame game = null;
+            yield return Start(LinkedTurns, g =>
+            {
+                game = g;
+                g.Session.Drop("Course");
+            });
+            if (game == null) yield break;
+            var frames = (int)LaunchArgs.Float("-ski-frames", 240);
+            while (game.Frames < frames) yield return null;
+            yield return Settle(game);
+            var pad = game.Hud.Pad?.Pad;
+            if (pad == null)
+            {
+                Debug.LogError("[Ski] Phone shot: no on-screen controls (run with -ski-phone).");
+                yield break;
+            }
+            static (double, double) Centre(PadRect r) => (r.X + r.W / 2, r.Y + r.H / 2);
+            if (LaunchArgs.Has("-ski-views"))
+            {
+                var (vx, vy) = Centre(pad.Rects[(int)PadKey.Views]);
+                pad.Begin(90, vx, vy);
+                pad.End(90);
+            }
+            else
+            {
+                var (lx, ly) = Centre(pad.Rects[(int)PadKey.Left]);
+                var (jx, jy) = Centre(pad.Rects[(int)PadKey.Jump]);
+                pad.Begin(91, lx, ly);
+                pad.Begin(92, jx, jy);
+            }
+            for (var i = 0; i < 5; i++) yield return null;
+            Debug.Log($"[Ski] Phone shot: {Screen.width}x{Screen.height}, {MobileTier.Dpi:0} dpi, insets {MobileTier.Insets}, " +
+                      $"quality {QualitySettings.names[QualitySettings.GetQualityLevel()]}, views open {pad.ViewsOpen}.");
         }
 
         static IEnumerator Finish()

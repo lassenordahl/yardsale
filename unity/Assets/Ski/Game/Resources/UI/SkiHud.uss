@@ -129,7 +129,7 @@
 /* Beyond the web game: the phone layout (MobileTier.Phone). Units are about 0.18 mm there (HudScale), so 11px type is
    about 2 mm tall. The chrome starts hidden (MENU shows it, Done puts it away); the picker card shows only when the
    ski changes; the on-screen controls (TouchPadView) replace the carve hints. */
-.phone .hud { max-width: 210px; white-space: normal; }
+.phone .hud { max-width: 100%; white-space: normal; }
 .phone .skis { display: none; top: 56px; width: 220px; }
 .phone .skis.peek { display: flex; }
 .phone .touch-hint { display: none; }
@@ -144,3 +144,6 @@
 .pad-key.on { background-color: rgba(255, 210, 63, 0.80); border-color: rgb(255, 210, 63); }
 .pad-arrow { position: absolute; left: 0; top: 0; right: 0; bottom: 0; }
 .pad-view { font-size: 11px; -unity-text-align: middle-center; color: rgb(255, 255, 255); background-color: rgba(12, 18, 28, 0.92); }
+.views-open .guide { display: none; }
+.phone .race { max-width: 100%; min-width: 0; }
+.phone .race .course { white-space: normal; }

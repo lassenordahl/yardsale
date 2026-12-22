@@ -24,11 +24,27 @@ public static class SidePlayBuild
         PlayerSettings.resizableWindow = true;
         PlayerSettings.macRetinaSupport = true;
 
+        var target = Target();
+        if (target == BuildTarget.iOS)
+        {
+            // The Xcode project: the iOS settings are the project's own (ProjectSettings: IL2CPP, ARM64, Metal,
+            // landscape, automatic signing with no team). Make sure of the two that matter most.
+            PlayerSettings.SetScriptingBackend(UnityEditor.Build.NamedBuildTarget.iOS, ScriptingImplementation.IL2CPP);
+            PlayerSettings.SetArchitecture(UnityEditor.Build.NamedBuildTarget.iOS, 1);
+            if (EditorUserBuildSettings.activeBuildTarget != BuildTarget.iOS
+                && !EditorUserBuildSettings.SwitchActiveBuildTarget(BuildTargetGroup.iOS, BuildTarget.iOS))
+            {
+                Debug.LogError("Could not switch to iOS: is the iOS Build Support module installed?");
+                EditorApplication.Exit(1);
+                return;
+            }
+        }
+
         var report = BuildPipeline.BuildPlayer(new BuildPlayerOptions
         {
             scenes = new[] { "Assets/Ski/Scenes/Boot.unity" },
             locationPathName = output,
-            target = Target(),
+            target = target,
             options = Environment.GetEnvironmentVariable("SKI_PLAYER_DEVELOPMENT") == "1" ? BuildOptions.Development : BuildOptions.None,
         });
 

@@ -250,6 +250,16 @@ namespace Ski.Sim.Play
             pickedView = -1;
         }
 
+        /// <summary>Is any finger on the controls?</summary>
+        public bool Any
+        {
+            get
+            {
+                for (var i = 0; i < Max; i++) if (fingers[i].Live) return true;
+                return false;
+            }
+        }
+
         /// <summary>Is a finger holding this control?</summary>
         public bool Down(PadKey key)
         {

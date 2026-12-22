@@ -35,6 +35,8 @@ COMMANDS = [
     Command("warm", "Run EditMode tests in a warm batch Editor kept open between runs (2-6 s a rerun)", "tools/verify-unity.py", ("warm",),
             notes="tools/dev warm <filter>; tools/dev warm --stop closes it."),
     Command("build", "Build the host's player (macOS or Windows) in a cache clone (skipped when Assets/Packages/ProjectSettings are unchanged)", "tools/build.py"),
+    Command("build ios", "Export the iPhone's Xcode project (IL2CPP, Metal) from its own cache clone; needs the iOS module (docs/ios.md)",
+            "tools/build.py", ("--target", "ios")),
     Command("verify startup", "Launch the built player windowed; require the [Ski] Booted: marker and a clean log", "tools/verify-player-startup.py"),
     Command("capture", "Run the built player with a capture flag and collect its screenshots", "tools/capture.py",
             notes="tools/dev capture <shot> [--size 720p] [--output DIR]; tools/dev capture --list"),
@@ -45,7 +47,7 @@ COMMANDS = [
     Command("lint", "Repo rules: tests on game time, seeded randomness, an engine-free Sim, .meta parity", "tools/lint.py"),
 ]
 
-LONG = frozenset({"test", "warm", "build", "verify startup", "capture", "check fast", "relief", "golden"})
+LONG = frozenset({"test", "warm", "build", "build ios", "verify startup", "capture", "check fast", "relief", "golden"})
 NOTABLE = re.compile(r"error|fail|exception|traceback|refus|timed out|evidence:|passed", re.IGNORECASE)
 TAIL_LINES = 15
 PASS_LINES = 6

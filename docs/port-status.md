@@ -731,3 +731,84 @@ player's perf run did, and is clean now. Nothing on the Mac or an iPhone (the cr
 - The bottom pads' earthworks (12 by 8 m, banked over 3 m) and the dark railing caps (Kirkwood's are dark green; orange instead?).
 - "Paint models like the trail map" was done for the new rock and lift pieces only; a pass over the trees, cabins
   and terminals to the Niehues palette (`docs/kirkwood-refs.md`) is not done.
+
+## iPhone prep — touch controls, phone HUD, iOS settings, a mobile tier, `build ios` (2026-12-21, Windows)
+
+Branch `claude/kirkwood-race-iphone`. The owner's ask: prepare the game to run on an iPhone. This PC has no iOS
+Build Support module, so everything up to the Xcode export was done and checked here; the export, Xcode, Metal on an
+Apple GPU and the device itself were **not** run. Steps for the Mac and what to check: `docs/ios.md`.
+
+- **Touch controls** (beyond the web game, whose touch is gestures only; a departure on purpose). `TouchPad`
+  (engine-free) lays out thumb-sized controls in millimetres inside the safe area and turns fingers into the
+  keyboard's `HeldKeys` and one-shot taps: ◀ ▶ (17 mm), JUMP (20 mm round; Space, and stand up), TUCK and SLIDE
+  (14 mm; ↑ and ↓, so tricks in the air work as on the keys), and a top row VIEWS / ski / RETRY (G) / LIFT (T) /
+  MENU (C). VIEWS opens the landmark drops as chips (Pipe included) over the thumb controls. Multi-touch; a thumb may
+  slide to the other control of its cluster and keeps holding when it wanders. `TouchPadInput` reads the Input
+  System's touch screen behind `ISkiInput` (plus `ISkiDrops` for a picked view, `SkiCommand.NextSki`);
+  `DeviceSkiInput` merges it with the keyboard and the web's picture gestures, and the controls claim their fingers
+  first so the picture never sees them. `TouchPadView` draws them (retained, no garbage). The owner's
+  `SkiControls.cs` and `SkiSession.cs` are untouched.
+- **Phone HUD.** On the phone layout the shell is scaled to about 0.18 mm a unit (`HudScale`: 11-unit type about
+  2 mm, from `Screen.dpi`), overlays sit inside `Screen.safeArea` (`.over`), the chrome starts hidden (MENU shows it,
+  Done hides it), the HUD line and race clock wrap in the room left of the top row, the ski card shows for a moment
+  when the ski changes, signposts stay above the thumb controls, cards move up the screen.
+- **iOS settings.** `com.lassenordahl.yardsale` (placeholder; it was `com.lassenordahl.ski`), landscape left/right
+  only, Metal only, IL2CPP ARM64 (Release), iOS 15.0 minimum, automatic signing with no team, no camera/microphone,
+  no accelerometer. `MobileTier.Apply` sets 60 fps, landscape autorotation and no screen sleep on a handheld.
+- **Mobile tier.** Quality level `Mobile` (iPhone and Android default) on `SkiURPMobile` / `SkiRendererMobile`: MSAA
+  2×, no HDR, shadows 1024² over 2 cascades to 160 m (400 m, 4 cascades, 2048² on desktop), no depth texture (no
+  shader of ours reads it), no lens flares, intermediate texture only when needed, FSR 1 for the paced render scale
+  (phones keep the web's 1500-pixel cap). Budgets (`MobileBudget`): shade bake 2048² (16 MB, not 64), tile workers
+  half the cores (1–3; desktop stays 2–4 from `SystemInfo.processorCount`). A desktop run that stood in for a phone
+  no longer leaves the next run on the mobile tier (players keep their quality level in prefs).
+- **Metal.** Every shader of ours (20) compiles for Metal, every pass, vertex and fragment (`PhoneTests`, with the
+  macOS Metal compiler since the iOS one is not installed). None uses geometry or tessellation stages; they use
+  StructuredBuffers in vertex programs and the ground's conservative depth (target 4.5), which Metal on A-series has.
+- **Tooling.** `tools/dev build ios` (`tools/build.py --target ios`) exports the Xcode project from its own cache
+  clone (`<cache>/ski-ios`, so the host's Library is never switched) with `-buildTarget iOS`; it stops with a clear
+  message when the iOS module is missing (as here). `SidePlayBuild` switches to iOS and pins IL2CPP/ARM64.
+- **Simulating a phone on a desktop.** `-ski-phone` (mouse as touch, 6.1-inch density, an iPhone 15's insets, the
+  mobile tier), `-ski-mobile` (tier only), `-ski-dpi`, `-ski-safe l,t,r,b`; capture shot `phone` (`-ski-views`).
+
+`tools/dev capture phone --size 2556x1179 --args=-ski-phone` (an iPhone 15 Pro on its side, thumbs on ◀ and JUMP);
+with `-ski-views`; and an iPhone SE (1334×750, 326 dpi, no insets):
+
+![phone controls](captures/phone-controls.jpg)
+![views menu](captures/phone-views.jpg)
+![iPhone SE](captures/phone-se.jpg)
+
+**Perf on Windows as a rough proxy** (RTX 2080, 16 cores, D3D12, `capture perf --size 2556x1179`; a desktop GPU
+says little about an Apple one): desktop tier frame p50 3.21 / 3.62 ms, p99 6.90 / 6.83 ms, GPU p50 2.87 / 3.36 ms;
+mobile tier at every pixel p50 2.41 ms, p99 4.85 ms, GPU 2.01 ms; mobile tier paced with the phone cap (render scale
+0.59, FSR) p50 1.58 ms, p99 3.42 ms, GPU 1.43 ms ([trace](captures/phone-mobile-tier-perf-trace.json)). Main thread
+about 1.1 ms either way. World build 5.7–5.8 s. Peak working set 1.06 GB (private 1.64 GB, D3D counts driver memory
+there), managed heap 361 MB.
+
+**Risks for the device, estimated:**
+- *Load time.* The world is built on worker threads (Burst jobs, `Task.Run`) while frames keep coming, so iOS's
+  launch watchdog is not at risk, but the screen shows only sky for roughly 8–15 s (two fast cores instead of
+  sixteen). A loading box is still not ported.
+- *Memory.* About 1.1 GB on Windows; within an iPhone with 6 GB (about 3 GB for an app), tight on 4 GB devices
+  (about 2 GB). The 361 MB managed heap and the 4096² tree-contact map (16 MB plus mips) are the next things to trim.
+- *Thermal.* Burst tile generation on 3 workers plus 60 fps; iOS drops to 30/15 fps when hot (already set).
+- *Burst/IL2CPP on ARM64*: standard, but this code has never been AOT-compiled for iOS.
+
+**Tested.** `check fast` 175 passed (new `TouchPadTests`: every control inside the safe area, apart and at least
+7.5 mm (thumb controls 14 mm and up) on five iPhones; held keys and multi-touch; sliding between controls; taps once;
+the views menu; a hidden pad; no garbage; scale and budgets). Warm EditMode 231 passed (new `PhoneTests`: scripted
+touches on an Input System touch screen through `TouchPadInput` and `DeviceSkiInput` — steer + jump + pop, slide to
+▶, tuck; every button one command; a picked view drops; the pad's fingers kept from the picture; all shaders for
+Metal; the iOS player settings; the Mobile tier and its asset). `lint`, `build`, `verify startup`, the captures above
+(looked at; the HUD/race box overlap with the top row on the SE and signposts under the thumbs were fixed after
+looking) and the desktop `hud` shot (layout unchanged).
+
+**Not tested.** Anything on an iPhone or a Mac: the iOS export (no module here), Xcode, signing, IL2CPP/Burst for
+ARM64, Metal on an Apple GPU, real `Screen.dpi` and `Screen.safeArea`, multi-touch on glass, frame rate, memory and
+heat. On Windows the touch path was tested with scripted Input System touches and the mouse-as-finger simulation,
+not real fingers. Feel of the controls (sizes, slide-over, JUMP for standing up) is untuned by play.
+
+**Needs you.**
+- On the Mac: the steps in `docs/ios.md` (install iOS Build Support, sign in to Xcode, pick your team, run).
+- The bundle id `com.lassenordahl.yardsale` is a placeholder; Xcode will ask for a unique one if it is taken.
+- Controls layout and sizes, and whether the web's picture gestures should stay on alongside the buttons.
+- Installing the iOS module on this PC needs an admin click (then `tools/dev build ios` can export here too).

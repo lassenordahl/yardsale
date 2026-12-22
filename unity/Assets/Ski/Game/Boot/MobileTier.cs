@@ -71,10 +71,17 @@ namespace Ski.Game
         /// <summary>Before anything is built: the tier, the frame rate, the orientation, a simulated touch screen.</summary>
         public static void Apply()
         {
+            var level = System.Array.IndexOf(QualitySettings.names, QualityName);
             if (Active)
             {
-                var level = System.Array.IndexOf(QualitySettings.names, QualityName);
                 if (level >= 0 && QualitySettings.GetQualityLevel() != level) QualitySettings.SetQualityLevel(level, true);
+            }
+            else if (level >= 0 && QualitySettings.GetQualityLevel() == level)
+            {
+                // A desktop player keeps the last quality level in its prefs: a -ski-mobile run must not leave the
+                // next plain run on the phone tier. Back to the desktop default (Ultra).
+                var desktop = System.Array.IndexOf(QualitySettings.names, "Ultra");
+                if (desktop >= 0) QualitySettings.SetQualityLevel(desktop, true);
             }
             if (Handheld)
             {

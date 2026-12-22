@@ -53,6 +53,9 @@ namespace Ski.Game
         TouchPadView padView;
         int scaledWidth, scaledHeight;
         float insetsShown = -1, skisPeekUntil;
+        /// <summary>On the phone, the lowest each side's signpost may sit (over's units), above that side's thumb controls.</summary>
+        readonly float[] guideFloor = { float.PositiveInfinity, float.PositiveInfinity };
+        bool viewsShown;
 
         int topShown = -1, hikeShown = -1, trickShown = -1, cardShown = -1, guidesShown = -1;
         float guideAt = float.NegativeInfinity, noteUntil, saveCameraAt, saveFeelAt, saveSizeAt, howtoUntil, surveyedAt;
@@ -89,6 +92,9 @@ namespace Ski.Game
 
         /// <summary>The column under the HUD line, top left, for HUD pieces beyond the web game (<see cref="HudRace"/>).</summary>
         public VisualElement TopLeft => topLeft;
+
+        /// <summary>The phone's on-screen controls (null off the phone layout).</summary>
+        public TouchPadInput Pad => pad;
 
         /// <summary>The ski on, as an index into <see cref="Skis.Ids"/>.</summary>
         public int SkiIndex => Math.Max(0, Array.IndexOf(Skis.Ids, ski));
@@ -455,7 +461,7 @@ namespace Ski.Game
             Keep(now);
             ShowHour();
             if (now >= noteUntil) note.EnableInClassList("hidden", true);
-            if (howto != null && (now > howtoUntil || (touch != null && touch.Touch.Any) || (pad != null && pad.Pad.Held().Space))) { howto.RemoveFromHierarchy(); howto = null; }
+            if (howto != null && (now > howtoUntil || (touch != null && touch.Touch.Any))) { howto.RemoveFromHierarchy(); howto = null; }
             if (phone) Phone(now);
             feel.Tick();
             Wheel();
@@ -513,6 +519,22 @@ namespace Ski.Game
             pad.Pad.Shown = !Chrome && !FeelOpen;
             pad.Fit();
             padView.Update(unit);
+            var p = pad.Pad;
+            guideFloor[0] = p.Shown && unit > 0 ? (float)(p.Rects[(int)PadKey.Left].Y - t) / unit - 16 : float.PositiveInfinity;
+            guideFloor[1] = p.Shown && unit > 0 ? (float)(p.Rects[(int)PadKey.Tuck].Y - t) / unit - 16 : float.PositiveInfinity;
+            // The HUD line and the race clock wrap in the room left of the top row (narrow on a small phone).
+            if (unit > 0)
+            {
+                var room = Mathf.Clamp((float)(p.Rects[(int)PadKey.Views].X - l) / unit - 12 - 8, 80, 230);
+                if (Mathf.Abs(topLeft.resolvedStyle.width - room) > .5f) topLeft.style.width = room;
+            }
+            if (p.ViewsOpen != viewsShown)
+            {
+                // The views menu covers the signposts and the how-to.
+                viewsShown = p.ViewsOpen;
+                main.EnableInClassList("views-open", viewsShown);
+            }
+            if (howto != null && (p.Any || p.ViewsOpen)) { howto.RemoveFromHierarchy(); howto = null; }
         }
 
         /// <summary>Screen pixels per panel unit (0 before the first layout).</summary>
@@ -594,7 +616,7 @@ namespace Ski.Game
                 var g = guides[k];
                 g.Element.EnableInClassList("hidden", !pick.Shown);
                 if (!pick.Shown) continue;
-                g.Element.style.top = (float)pick.Top;
+                g.Element.style.top = Math.Min((float)pick.Top, guideFloor[k]);
                 g.Arrow.style.rotate = new Rotate(new Angle((float)pick.Angle, AngleUnit.Radian));
                 g.Kind.text = signposts.KindName(pick.Kind).ToUpperInvariant();
                 g.Metres.text = pick.Metres + " m";
