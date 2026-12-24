@@ -27,7 +27,7 @@ Xcode 26 is no way back: Apple lists it for macOS 26 at most. If Unity's project
 to a later 6000.3 release instead.
 
 ### 3. Decide
-- [ ] **The name.** "Yardsale: Backcountry Ski" is the proposal. A name must be unique in the store, and App Store Connect only
+- [ ] **The name.** "Yardsale: Backcountry Skiing" (Lasse's pick, 2026-12-24). A name must be unique in the store, and App Store Connect only
       tells you when you create the app.
 - [ ] **The bundle id.** `com.lassenordahl.yardsale`. It can never change after the first upload.
 - [ ] **The price.** Free needs nothing more. A paid app also needs the Paid Apps agreement, bank details and tax forms.

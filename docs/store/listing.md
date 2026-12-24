@@ -4,7 +4,7 @@ Paste these into App Store Connect. `tools/store_listing.py` checks the lengths.
 
 ## Name
 
-Yardsale: Backcountry Ski
+Yardsale: Backcountry Skiing
 
 ## Subtitle
 
