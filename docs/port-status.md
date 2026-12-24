@@ -1141,3 +1141,41 @@ upright, holding a side, tap to stand up, the menu, a drop into the pipe, SETTIN
 
 **Needs you.** The Course drop skied straight (or in the captures' turns) meets the mountain's own rock within about
 5 s on seed 178. It is the web's terrain, not a crag, so it was left. Thumb feel and speed on a real iPhone.
+
+## Playtest 3 — resort signs, painted rock, new trees, quicker turns (2026-12-24, Mac)
+
+The first run on a real iPhone. All of this is the owner's call (quoted); the web's values stay in the code.
+
+- **A shell of its own** (the phone only; the desktop keeps the web's). Real trail maps paint the mountain and print the
+  signs, so the menus are signs over a painted map of this mountain: flat colour, a thin line inside the edge, plain
+  capitals, set down the middle. Three sign styles after the maps the owner named, each with its own faces, colours and map
+  (`MenuTheme`): **Carson** (after Kirkwood: Futura, teal, orange), **Sierra** (after Palisades Tahoe: condensed capitals,
+  navy, burgundy), **Wasatch** (after Park City: wide light capitals, navy, brick). The faces are the iPhone's own; none
+  is shipped. `Paintwork` prints any element in the style that is on; `Yardsale.uss` lays out; `MenuFlow` says which
+  screen is up. A new screen needs only the last two.
+- **Screens, cut to what they are for.** Title (Drop in), pause, trail map (thirteen numbered drops, easiest first), skis,
+  settings (camera, light, signs), how to ski, feel. Gone from the phone: mountain size, the camera sliders, the ski
+  statistics, the snow's name and the progress line. While skiing: speed and metres to go, and pause.
+- **Rock** ("they're like these repeating textures"). Crags are blocks cut from flat planes (`Crags.Cuts`), and they, the
+  bare ground and the blue ice are painted with one brush (`RockPaint.hlsl`): wide strokes, shorter ones in the gaps,
+  dabs, flecks, wandering cracks, each stroke its own colour and lit by its own facing. Nothing tiles. The strokes cost
+  about 2.6 ms of a 12.7 ms GPU frame on this Mac (`-ski-rock-plain` leaves them out).
+- **Snow in the air** ("too hard to see, it should trail a bit more behind"): `SkierSpray.Trail`. A plume off the tails at
+  any speed, left behind instead of carried along, with a clear blue shade. 0 is the web's, and the goldens hold it there.
+- **Trees** painted with the cabins' brush, in three styles (`PaintedTrees`; `-ski-trees 0|1|2`, 3 the web's). Boughs is on.
+- **Not sluggish**: `RideTuning` Quick 1.6 and TurnRadius 0.75, and touch answers sooner. **Not zoomed out**: the skier is
+  drawn 2.5 times as big as on the web's phone (Close 3.4, Far 1.7). **The diagonal lines** were the web's per-pixel
+  fleck, sharpened by the phone's upscaling: off on a phone (`_FleckOff`).
+
+![the screens](captures/playtest3-screens.jpg)
+![the three sign styles](captures/playtest3-signs.jpg)
+![rock](captures/playtest3-rocks.jpg)
+
+Pictures are painted by `tools/assets/{logos,trail_map,rock_strokes}.py`; `capture screens` takes every screen in every
+style in one run.
+
+**Tested.** `check fast` 219, all EditMode tests, `build`, `verify startup`, every screen looked at in a 6.1-inch and an
+SE's shape.
+
+**Needs you.** Which sign style and which trees. Whether the turns are quick enough. Speed and heat with the painted rock
+on the iPhone. The store screenshots show the old HUD.

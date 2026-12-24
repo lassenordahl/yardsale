@@ -21,6 +21,7 @@ Shader "Ski/Spray"
             #pragma target 4.5
             #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Core.hlsl"
             #include "Packages/com.unity.render-pipelines.core/ShaderLibrary/Color.hlsl"
+            float _FleckOff; // the web's per-pixel fleck: off on a phone, where upscaling turns it into diagonal lines (MobileTier)
             #define METRE 0.075
             StructuredBuffer<float> _SprayPos, _SprayInfo, _SprayTint;
 
@@ -65,13 +66,15 @@ Shader "Ski/Spray"
                 clip(body - .02);
                 // Lit from the upper right, as the mountain is; two flat tones and a thin rim.
                 float lit = smoothstep(-.08 - .3 * mist, .16 + .3 * mist, -c.y * .8 + c.x * .45 + .1 * sin(a * 2. + seed) + .16 * mist);
-                float3 snow = lerp(lerp(float3(.62, .75, .92), float3(.79, .87, .97), mist), float3(1., .992, .965), lit);
-                snow = lerp(snow, float3(.80, .87, .96), smoothstep(.45, .62, r) * .5 * (1. - mist));
+                // Painted snow on snow (playtest 3): the shaded half is a clear blue, as the map paints a drift, or it is
+                // white on white and nobody sees it. (The web's: .62 .75 .92 to .79 .87 .97, rim .80 .87 .96 at half.)
+                float3 snow = lerp(lerp(float3(.45, .60, .87), float3(.60, .73, .93), mist), float3(1., .992, .965), lit);
+                snow = lerp(snow, float3(.50, .64, .88), smoothstep(.45, .66, r) * .65 * (1. - mist) * (1. - .6 * lit));
                 // A crystal: white, and now and then it turns its face to the sun.
                 float glint = pow(.5 + .5 * sin(i.look.x * (30. + seed) + seed * 9.), 6.);
                 snow = lerp(snow, lerp(float3(.66, .76, .93), float3(.97, .98, 1.), step(.45, frac(seed * .37))) + .35 * glint, grain);
                 float3 rock = lerp(float3(.2, .24, .31), float3(.6, .57, .53), lit) * (.6 + grey);
-                float fleck = frac(52.982 * frac(dot(i.positionCS.xy, float2(.06711, .00584)))) - .5;
+                float fleck = (frac(52.982 * frac(dot(i.positionCS.xy, float2(.06711, .00584)))) - .5) * (1. - _FleckOff);
                 // Fades in at once, thins out over the last half of its life.
                 float fade = smoothstep(0., .5, i.look.x) * (1. - smoothstep(.93, 1., i.look.x));
                 // grey 2: not snow at all but the shade a cloud of it lays on the snow below.

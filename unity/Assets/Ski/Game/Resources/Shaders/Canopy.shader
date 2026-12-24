@@ -5,18 +5,20 @@
 // sRGB canvas, so it is converted to linear here for URP's sRGB target to turn back.
 Shader "Ski/Canopy"
 {
-    Properties { _Larch ("Larch", Float) = 0 }
+    Properties { _Larch ("Larch", Float) = 0 _Painted ("Painted strokes", Float) = 0 _CullMode ("Cull", Float) = 2 }
     SubShader
     {
         Tags { "RenderType" = "Opaque" "RenderPipeline" = "UniversalPipeline" "Queue" = "Geometry" }
+        Cull [_CullMode] // strokes are drawn both sides, as Painted.shader draws the cabins
         HLSLINCLUDE
         #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Core.hlsl"
         #include "Packages/com.unity.render-pipelines.core/ShaderLibrary/Color.hlsl"
+            float _FleckOff; // the web's per-pixel fleck: off on a phone, where upscaling turns it into diagonal lines (MobileTier)
         static const float Metre = 0.075;
         struct Tree { float4 a; float4 b; };
         StructuredBuffer<Tree> _Trees;
         CBUFFER_START(UnityPerMaterial)
-            float _Larch;
+            float _Larch, _Painted, _CullMode;
         CBUFFER_END
 
         struct Attributes
@@ -46,7 +48,7 @@ Shader "Ski/Canopy"
             #pragma vertex vert
             #pragma fragment frag
             #pragma target 4.5
-            struct Varyings { float4 positionCS : SV_POSITION; float3 wash : TEXCOORD0; float3 n : TEXCOORD1; float3 p : TEXCOORD2; float lit : TEXCOORD3; };
+            struct Varyings { float4 positionCS : SV_POSITION; float3 wash : TEXCOORD0; float3 n : TEXCOORD1; float3 p : TEXCOORD2; float lit : TEXCOORD3; float3 world : TEXCOORD4; };
 
             Varyings vert(Attributes v)
             {
@@ -66,6 +68,7 @@ Shader "Ski/Canopy"
                 float3 nq = axis * float3(t.b.y, 1, t.b.y);
                 o.n = float3(nq.x * c + nq.z * s, nq.y, -nq.x * s + nq.z * c);
                 o.lit = t.b.z;
+                o.world = world;
                 return o;
             }
 
@@ -74,10 +77,27 @@ Shader "Ski/Canopy"
                 float3 sun = normalize(float3(.90, .81, -.44));
                 float3 wash = i.wash;
                 float3 p = i.p;
+                [branch] if (_Painted > .5)
+                {
+                    // Playtest 3's trees (PaintedTrees): strokes of colour, lit as the cabins are (Painted.shader's map
+                    // grade), each facet by its own lie. The side of the tree away from the sun, and a tree standing in
+                    // the hill's shade, go the map's blue-violet.
+                    float3 eye = float3(_WorldSpaceCameraPos.xy, -_WorldSpaceCameraPos.z) * Metre;
+                    float3 facet = normalize(cross(ddy(i.world), ddx(i.world)));
+                    facet *= dot(facet, eye - i.world) < 0. ? -1. : 1.;
+                    float side = dot(normalize(float3(p.x, .10, p.z)), sun);
+                    float sunlit = smoothstep(-.25, .45, .62 * dot(facet, sun) + .5 * side) * lerp(.22, 1., i.lit);
+                    float3 c = wash;
+                    c = lerp(dot(c, float3(.2126, .7152, .0722)).xxx * float3(1.08, 1., .88), c, .86);
+                    c *= lerp(float3(.42, .53, .80), float3(1.05, 1.01, .94), sunlit);
+                    // Snow light comes up under the skirts.
+                    c = lerp(c, lerp(float3(.16, .27, .50), float3(.55, .66, .80), sunlit), .22 * (1. - smoothstep(.02, .26, p.y)));
+                    return half4(saturate(c), 1);
+                }
                 float diffuse = dot(normalize(i.n), sun);
                 float key = dot(normalize(float3(p.x, .032, p.z)), sun);
                 float stroke = sin(540. * p.x + 128. * p.y + 630. * p.z + 2. * sin(160. * p.y + 200. * p.z)) * sin(336. * p.x - 420. * p.z - 41. * p.y);
-                float fleck = frac(52.982 * frac(dot(i.positionCS.xy, float2(.06711, .00584)))) - .5;
+                float fleck = (frac(52.982 * frac(dot(i.positionCS.xy, float2(.06711, .00584)))) - .5) * (1. - _FleckOff);
                 float light = smoothstep(-.30, .91, .59 * diffuse + .41 * key + stroke * .054 + fleck * .11);
                 // Beyond the web game (the owner's ask: trail-map paint): the firs' lit green moved from the web's cyan
                 // (.055 .54 .54) toward the deep blue-green of Niehues's forests, and their shade a little deeper.

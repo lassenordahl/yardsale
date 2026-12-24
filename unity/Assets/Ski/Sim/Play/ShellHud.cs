@@ -25,6 +25,13 @@ namespace Ski.Sim.Play
         /// <summary>When the card came up (view.js wipeoutShownAt / finishedAt), seconds.</summary>
         public double CardAt { get; private set; }
 
+        /// <summary>The line's parts, for a HUD that draws them its own way (the phone's): km/h, the snow (SnowName), tuck 1
+        /// and air 2 and so on, and metres to the bottom.</summary>
+        public long Kmh => kmh;
+        public int Snow => snowKind;
+        public int Tags => tags;
+        public long Left => left;
+
         /// <summary>Bumped whenever the text above changes.</summary>
         public int TopVersion { get; private set; }
         public int HikeVersion { get; private set; }

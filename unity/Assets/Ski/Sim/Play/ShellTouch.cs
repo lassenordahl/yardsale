@@ -17,6 +17,12 @@ namespace Ski.Sim.Play
         /// <summary>How long a flick waits for the other thumb (s; view.js 70 ms).</summary>
         public const double FlickWait = .07;
 
+        /// <summary>How far up a thumb travels inside 140 ms to be a flick (CSS px), and how long one waits for the other
+        /// thumb (s). The web's by default; the phone asks for less of both (playtest 3).</summary>
+        public double FlickPx = 42, FlickHold = FlickWait;
+        /// <summary>The phone's: a shorter flick, let go sooner.</summary>
+        public const double PhoneFlickPx = 28, PhoneFlickHold = .045;
+
         sealed class Finger
         {
             public int Id;
@@ -97,7 +103,7 @@ namespace Ski.Sim.Play
                 f.Push(t, y);
                 while (f.Count > 1 && t - f.TrailT[f.Head] > .14) { f.Head = (f.Head + 1) % Trail; f.Count--; }
                 var rise = (f.TrailY[f.Head] - y) / pxPerCss;
-                if (!f.Flicked && rise > 42)
+                if (!f.Flicked && rise > FlickPx)
                 {
                     f.Flicked = true;
                     NoteFlick(f.Left, Math.Min(1, .55 + rise / 160), t);
@@ -167,7 +173,7 @@ namespace Ski.Sim.Play
                 Slide = slide, Flip = flip, Sweep = sweep,
             };
             // Flicks: wait a moment for the other thumb, then jump.
-            if (flickCount > 0 && ((flickLeft && flickRight) || t - flickAt > FlickWait))
+            if (flickCount > 0 && ((flickLeft && flickRight) || t - flickAt > FlickHold))
             {
                 k.JumpPower = flickPower;
                 k.JumpSide = flickLeft && flickRight ? 0 : flickFirstLeft ? -1 : 1;

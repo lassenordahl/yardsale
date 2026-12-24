@@ -16,8 +16,8 @@ using TouchPhase = UnityEngine.InputSystem.TouchPhase;
 namespace Ski.Tests
 {
     /// <summary>
-    /// The iPhone port, checked without an iPhone: scripted touches on an Input System touch screen through the phone's
-    /// menu and the input adapter (the picture's gestures ski, the menu's fingers never steer); every shader of ours
+    /// The iPhone port, checked without an iPhone: scripted touches on an Input System touch screen through
+    /// the input adapter (the picture's gestures ski, the shell's fingers never steer); every shader of ours
     /// compiled for Metal; the iOS player settings (portrait) and the mobile quality tier as committed.
     /// </summary>
     public class PhoneTests
@@ -42,16 +42,6 @@ namespace Ski.Tests
             InputSystem.settings.updateMode = savedMode;
         }
 
-        static PhoneMenuInput Menu(int views = 13)
-        {
-            var input = new PhoneMenuInput { Views = views };
-            input.Configure(W, H, 0, 177, 0, 102, 460);
-            return input;
-        }
-
-        /// <summary>The Input System's position (y up) of a box's centre (the menu's y is down).</summary>
-        static Vector2 At(MenuRect r) => new((float)(r.X + r.W / 2), (float)(H - (r.Y + r.H / 2)));
-
         void Finger(int id, TouchPhase phase, Vector2 p) =>
             InputSystem.QueueStateEvent(screen, new TouchState { touchId = id, phase = phase, position = p });
 
@@ -60,7 +50,7 @@ namespace Ski.Tests
         [Test]
         public void ThumbsOnTheSidesSkiAndNothingIsDrawnToHold()
         {
-            var input = new DeviceSkiInput(Menu());
+            var input = new DeviceSkiInput();
             Finger(1, TouchPhase.Began, new Vector2(W * .15f, H * .35f));
             Frame();
             var k = input.Held();
@@ -87,84 +77,41 @@ namespace Ski.Tests
         }
 
         [Test]
-        public void TheMenusFingersNeverSteerAndItsPicksAreCommands()
+        public void AFingerThatComesDownOnTheShellNeverSteers()
         {
-            var input = new DeviceSkiInput(Menu());
-            var menu = input.Menu.Menu;
-            var id = 10;
-            void Tap(MenuRect r)
-            {
-                Finger(++id, TouchPhase.Began, At(r));
-                Frame();
-                var held = input.Held();
-                Assert.IsFalse(held.Left || held.Right || held.Space, "a finger on the menu holds nothing");
-                Assert.IsTrue(input.Menu.Claims(id), "the menu's finger");
-                Assert.IsFalse(input.Touch.Touch.Any, "the picture never saw it");
-                Finger(id, TouchPhase.Ended, At(r));
-                Frame();
-                input.Held();
-            }
-
-            Tap(menu.Icon);
-            Assert.IsTrue(input.Open, "the icon opens the menu (the game pauses)");
-            Assert.IsFalse(input.Pressed(SkiCommand.StandUp), "a tap on the menu does not stand the skier up");
-            Tap(menu.SkiRects[2]);
-            Assert.IsFalse(input.Open, "a pick closes it");
-
-            // The pick is read the frame it is made, as the game does in its commands.
-            Tap(menu.Icon);
-            Finger(++id, TouchPhase.Began, At(menu.SkiRects[2]));
+            var input = new DeviceSkiInput();
+            var up = false; // a menu over the whole picture
+            input.Touch.OverUi = p => up || p.x < 200 && p.y > H - 400; // the pause button
+            var button = new Vector2(80, H - 200);
+            Finger(1, TouchPhase.Began, button);
             Frame();
-            Assert.IsTrue(input.TakeSki(out var ski), "a ski was picked");
-            Assert.AreEqual(2, ski);
-            Assert.AreEqual("powder", Ski.Sim.Ride.Skis.Ids[ski]);
-            Assert.IsFalse(input.TakeSki(out _), "once");
-            Finger(id, TouchPhase.Ended, At(menu.SkiRects[2]));
-            Frame();
-
-            (MenuRect r, SkiCommand command)[] actions = { (menu.Retry, SkiCommand.RaceRestart), (menu.Lift, SkiCommand.Summit), (menu.Settings, SkiCommand.CameraPanel) };
-            foreach (var (r, command) in actions)
-            {
-                Finger(++id, TouchPhase.Began, At(menu.Icon));
-                Frame();
-                input.Held();
-                Finger(id, TouchPhase.Ended, At(menu.Icon));
-                Frame();
-                Finger(++id, TouchPhase.Began, At(r));
-                Frame();
-                Assert.IsTrue(input.Pressed(command), command.ToString());
-                Assert.IsFalse(input.Pressed(command), command + " is one press");
-                Finger(id, TouchPhase.Ended, At(r));
-                Frame();
-                Assert.IsFalse(input.Pressed(command), command + " not again next frame");
-            }
-
-            Finger(++id, TouchPhase.Began, At(menu.Icon));
-            Frame();
-            input.Held();
-            Finger(id, TouchPhase.Ended, At(menu.Icon));
-            Frame();
-            Finger(++id, TouchPhase.Began, At(menu.ViewRects[12]));
-            Frame();
-            Assert.IsTrue(input.TakeDrop(out var view), "a view was picked");
-            Assert.AreEqual(12, view);
-            Finger(id, TouchPhase.Ended, At(menu.ViewRects[12]));
-            Frame();
-
-            // A thumb already skiing keeps skiing while the other opens the menu; one coming down while it is open
-            // (anywhere) is the menu's and closes it.
-            Finger(40, TouchPhase.Began, new Vector2(W * .8f, H * .3f));
-            Frame();
-            Assert.IsTrue(input.Held().Right);
-            Finger(41, TouchPhase.Began, At(menu.Icon));
-            Frame();
-            Assert.IsTrue(input.Held().Right && input.Open);
-            Finger(41, TouchPhase.Ended, At(menu.Icon));
-            Finger(42, TouchPhase.Began, new Vector2(W * .2f, 20));
+            Assert.IsFalse(input.Pressed(SkiCommand.StandUp), "a tap on a button does not stand the skier up");
+            Finger(1, TouchPhase.Moved, new Vector2(W * .8f, H * .3f));
             Frame();
             var k = input.Held();
-            Assert.IsFalse(input.Open, "a tap outside closes the menu");
-            Assert.IsTrue(k.Right && !k.Left && !k.Space, "and is not a second thumb");
+            Assert.IsFalse(k.Left || k.Right || k.Space, "dragged off the button it is still the button's");
+            Finger(1, TouchPhase.Ended, new Vector2(W * .8f, H * .3f));
+            Frame();
+            Assert.IsFalse(input.Held().Right);
+
+            // A thumb already skiing keeps its turn while the other presses pause; one put down on the menu is the
+            // menu's even after the menu has gone.
+            Finger(2, TouchPhase.Began, new Vector2(W * .8f, H * .3f));
+            Frame();
+            Assert.IsTrue(input.Held().Right);
+            up = true;
+            Finger(3, TouchPhase.Began, new Vector2(W * .2f, H * .3f));
+            Frame();
+            Assert.IsTrue(input.Held().Right && !input.Held().Space, "not a second thumb");
+            up = false;
+            Frame();
+            k = input.Held();
+            Assert.IsTrue(k.Right && !k.Left && !k.Space);
+            Finger(3, TouchPhase.Ended, new Vector2(W * .2f, H * .3f));
+            Finger(4, TouchPhase.Began, new Vector2(W * .2f, H * .3f));
+            Finger(2, TouchPhase.Ended, new Vector2(W * .8f, H * .3f));
+            Frame();
+            Assert.IsTrue(input.Held().Left, "a new finger on the snow steers");
         }
 
         // --- Metal ---

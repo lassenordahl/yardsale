@@ -21,6 +21,29 @@ namespace Ski.Tests
         {
             Assert.NotNull(Resources.Load<StyleSheet>("UI/SkiHud"));
             Assert.NotNull(Resources.Load<ThemeStyleSheet>("UI/SkiTheme"));
+            Assert.NotNull(Resources.Load<StyleSheet>("UI/Yardsale"));
+        }
+
+        [Test]
+        public void EverySignStylePrints()
+        {
+            var paint = new Paintwork(0);
+            var button = new VisualElement();
+            var word = new Label("DROP IN");
+            var map = new VisualElement();
+            paint.Button(button);
+            paint.Head(word);
+            paint.Ink(word, p => p.OnPrimary);
+            paint.Map(map);
+            paint.Logo();
+            for (var i = 0; i < Ski.Sim.Play.MenuTheme.Palettes.Length; i++)
+            {
+                paint.Set(i);
+                var p = Ski.Sim.Play.MenuTheme.Palettes[i];
+                Assert.AreEqual((Color)Paintwork.Rgb(p.Primary), button.style.backgroundColor.value, p.Name);
+                Assert.NotNull(map.style.backgroundImage.value.texture, p.Name + ": its map");
+                Assert.NotNull(word.style.unityFontDefinition.value.fontAsset, p.Name + ": its face");
+            }
         }
 
         [Test]

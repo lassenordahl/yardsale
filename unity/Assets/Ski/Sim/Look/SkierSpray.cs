@@ -16,6 +16,11 @@ namespace Ski.Sim.Look
         public readonly Spray Spray, Shade;
         double emitDebt;
 
+        /// <summary>0 is the web's snow in the air. Up to 1 (playtest 3: "too hard to see, it should trail a bit more
+        /// behind"), what the skis throw is left behind them instead of carried along, lasts longer, lays a clear shade
+        /// on the snow, and a plume hangs in the air behind the tails at any speed.</summary>
+        public double Trail;
+
         public SkierSpray(double metre, uint seed = 1, int max = 5200, int shadeMax = 1400)
         {
             M = metre;
@@ -110,6 +115,21 @@ namespace Ski.Sim.Look
             var M = this.M;
             for (var tick = 0; tick < ticks; tick++)
             {
+                if (Trail > 0 && s.Speed > 2.5 && !rock)
+                {
+                    // The plume: a puff off each tail, left where it was made, so it strings out into the line just skied.
+                    var plume = Trail * Clamp((s.Speed - 2.5) / 7, 0.15, 1) * (ice != 0 ? 0.35 : 1);
+                    for (var side = 0; side < 2; side++)
+                    {
+                        var c = side == 0 ? left : right;
+                        var n = Some(0.75 * plume);
+                        if (n == 0) continue;
+                        var back = (0.15 + 0.5 * Rng.Next()) * M;
+                        double x = c.TailX - fx * back, z = c.TailZ - fz * back;
+                        Emit(x, surfaceY(x, z) + 0.06 * M, z, s.V.X * 0.1 * M, 0.5 * M, s.V.Z * 0.1 * M, n, 0.7, 1, Plume);
+                        Shade.Emit(x, surfaceY(x, z) + 0.02 * M, z, s.V.X * 0.05 * M, 0, s.V.Z * 0.05 * M, n, 0.4, 2, PlumeShade);
+                    }
+                }
                 if (firm > 0.05 && s.Speed > 1.5)
                 {
                     // A carve: the edge cuts a groove and what it cuts jets out from under the boot and behind it.
@@ -189,6 +209,16 @@ namespace Ski.Sim.Look
             surfaceY = null;
         }
 
+        static readonly SprayLook Plume = Trailing(0.24, 0.55, 0.9, 2.1, 2.2, 0.8, 0.45);
+        static readonly SprayLook PlumeShade = Trailing(0.35, 0.7, 0.8, 1.7, 2.0, 0.2, 1);
+
+        static SprayLook Trailing(double small, double big, double least, double most, double grow, double alpha, double soft)
+        {
+            var l = SprayLook.Hang;
+            (l.SizeMin, l.SizeMax, l.LifeMin, l.LifeMax, l.Grow, l.Alpha, l.Soft, l.Jitter, l.Weight, l.Shadow) = (small, big, least, most, grow, alpha, soft, 0.18, 0.05, 0);
+            return l;
+        }
+
         static readonly SprayLook GrainPlough = SprayLook.Grain.WithDrag(0.5);
         static readonly SprayLook CrestOver = SprayLook.Crest.WithAlpha(0.75);
         static readonly SprayLook HangBehind = SprayLook.Hang.WithAlpha(0.16).WithShadow(0);
@@ -197,10 +227,22 @@ namespace Ski.Sim.Look
         /// Throw from a point along a ski (0 tail .. 1 tip): `across` m/s sideways (sign: to the skier's left), `up` m/s
         /// off the snow, carrying `carry` of the skier's own velocity.
         /// </summary>
-        void ThrowFrom(bool isLeft, double t, double across, double up, double carry, int count, double spread, in SprayLook look,
+        void ThrowFrom(bool isLeft, double t, double across, double up, double carry, int count, double spread, in SprayLook thrown,
             double lift = 0.01, double off = 0)
         {
             if (count <= 0) return;
+            var look = thrown;
+            if (Trail > 0)
+            {
+                t *= 1 - 0.55 * Trail; // off the back half of the ski
+                carry *= 1 - 0.7 * Trail;
+                across *= 1 - 0.25 * Trail;
+                look.LifeMin *= 1 + 0.6 * Trail;
+                look.LifeMax *= 1 + 0.9 * Trail;
+                look.SizeMin *= 1 + 0.35 * Trail;
+                look.SizeMax *= 1 + 0.35 * Trail;
+                if (look.Alpha > 0.5) look.Shadow = Math.Max(look.Shadow * (1 + Trail), 0.14 * Trail);
+            }
             var c = isLeft ? left : right;
             var back = Rng.Next() * s.Speed / 60 * M;
             var o = Sign(across) * off * M; // start this far out to the side it is thrown to

@@ -63,25 +63,43 @@ namespace Ski.Game
             return forest;
         }
 
+        /// <summary>How the forest is painted. Set it before the mountain is built, or <see cref="Restyle"/> after.</summary>
+        public static TreeStyle Style = TreeStyle.Boughs;
+        int build;
+
+        /// <summary>Repaint the forest where it stands: the old trees stay until the new ones are ready.</summary>
+        public void Restyle(TreeStyle style)
+        {
+            if (style == Style) return;
+            Style = style;
+            Build();
+        }
+
         async void Build()
         {
+            var (style, mine) = (Style, ++build);
             var shapes = await Task.Run(() =>
             {
                 var list = new (TreeShape near, TreeShape far, int[] ids)[5];
                 for (var f = 0; f < 5; f++)
                 {
                     var form = (TreeForm)f;
-                    list[f] = TreeShapes.DetailLevels(TreeShapes.Form(form), form == TreeForm.Pine ? 19 : 29);
+                    list[f] = TreeShapes.DetailLevels(PaintedTrees.Form(style, form), form == TreeForm.Pine ? 19 : 29);
                 }
                 return list;
             });
-            if (this == null) return;
+            if (this == null || mine != build) return; // gone, or another style asked for since
+            foreach (var old in batches) Release(old);
+            Release(pocket);
             var canopy = Resources.Load<Shader>("Shaders/Canopy");
             for (var f = 0; f < 5; f++)
             {
                 var (near, far, ids) = shapes[f];
                 var material = new Material(canopy) { name = "Canopy " + (TreeForm)f };
                 material.SetFloat("_Larch", (TreeForm)f == TreeForm.Larch ? 1 : 0);
+                var painted = style != TreeStyle.Web;
+                material.SetFloat("_Painted", painted ? 1 : 0);
+                material.SetFloat("_CullMode", painted ? 0 : 2);
                 batches[f, 0] = NewBatch(MeshOf(near, far, ids, "Tree " + (TreeForm)f + " near"), material, true);
                 batches[f, 1] = NewBatch(MeshOf(far, far, null, "Tree " + (TreeForm)f + " far"), material, true);
             }
@@ -271,6 +289,8 @@ namespace Ski.Game
             if (b == null) return;
             b.Buffer?.Release();
             if (b.Data.IsCreated) b.Data.Dispose();
+            Destroy(b.Mesh);
+            Destroy(b.Material);
         }
     }
 }

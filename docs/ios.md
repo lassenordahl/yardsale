@@ -26,15 +26,16 @@ game's code have been run on the Mac; signing and a real iPhone have not. For th
   - both thumbs swept down when slow: a pole push;
   - in the air a held side spins;
   - after a wipeout, tap anywhere to stand up.
-- **Menu**: a small icon at the top left, inside the safe area (under the Dynamic Island). It opens a panel with RETRY
-  (back to the course's first gate), LIFT (summit), SETTINGS (Mountain size, time, Feel, the camera sliders; Done puts
-  them away), the views to drop at (Pipe included) and every ski by name with the one on marked (tap one to put it
-  on). **The game pauses while the menu or the settings are open**; a tap outside the panel closes it, and fingers on
-  the menu never steer. A first-run card teaches the gestures and fades at the first thumb (or after 12 s).
-- **Camera upright**: the lens spans the screen's width, so the skier is drawn as big as on a phone on its side and
-  the extra height is slope; the skier sits a little above the middle so more of the slope coming toward the camera
-  shows. The phone's default distance is half the desktop's, as on the web (4.2; the web's 5.5 at its narrower lens). The HUD is scaled to about 0.18 mm a unit (its
-  type about 2 mm tall) inside the safe area; the HUD line and race clock sit beside the menu icon.
+- **Title and menus** (`MenuView`, `MenuFlow`): signs down the middle of a painted trail map, in one of three resort
+  sign styles (Settings, Signs). Title: Drop in, Trail map, Skis, Settings. Pause: a button at the top left inside the
+  safe area. The trail map drops you at any of the thirteen starts (tap a pin or its line in the legend). **The game
+  waits while any screen is up**, and fingers on a button never steer. A first-run card teaches the gestures and fades
+  at the first thumb (or after 12 s).
+- **While skiing**: one sign at the top middle with the speed and the metres to go, the race clock under it on a course,
+  and the signposts. The shell is scaled to about 0.18 mm a unit, inside the safe area.
+- **Camera upright**: the lens spans the screen's width and the skier sits a little above the middle, so more of the
+  slope coming toward the camera shows. The distance is Close, Medium (the default: the skier is drawn 2.5 times as big as on the web) or
+  Far (`CameraSettings.Phone*`).
 
 ## Build and run on the iPhone (on the Mac)
 
@@ -71,8 +72,8 @@ If something goes wrong in Xcode, the Unity part of the log is in Xcode's consol
 - **Memory**: Xcode's memory gauge. The Windows player peaks at about 1.1 GB working set on the mobile tier; on a
   4 GB iPhone the limit is about 2 GB, on 6 GB and up about 3 GB. A jetsam kill shows as the app vanishing.
 - **Controls**: both thumbs at once (hold left and right: crouch, let go: pop), a flick up with one thumb and with two,
-  dragging down to slide, the menu icon with a thumb already steering, each menu item (Pipe drops into the superpipe;
-  RETRY on a course; a ski; SETTINGS then Done). The Dynamic Island and the home bar should not cover anything; the
+  dragging down to slide, pause with a thumb already steering, each screen and Back, a pin and a legend line on the
+  trail map, a ski, each setting. The Dynamic Island and the home bar should not cover anything; the
   phone should stay upright when turned.
 - **Feel of the gestures**: the web's thresholds in CSS pixels (a flick is 42 px in 140 ms) at 160 dpi a CSS pixel;
   whether they suit a real thumb on glass is untested.
@@ -96,5 +97,6 @@ bottom), and the mobile tier.
 `-ski-mobile` takes only the mobile tier and budgets (a perf proxy); `-ski-dpi N` and `-ski-safe l,t,r,b` override
 the density and insets. The capture shot of the layout:
 `tools/dev capture phone --size 997x2160 --args=-ski-phone` (an iPhone 15 Pro's shape at the height a 4K monitor
-allows; `1179x2556` is clamped by Windows to the screen). Add `-ski-menu` (menu open), `-ski-pick N` (tap ski N),
-`-ski-settings`, `-ski-howto`; an SE: `--size 750x1334 --args="-ski-phone -ski-dpi 326 -ski-safe 0,0,0,0"`.
+allows; `1179x2556` is clamped by Windows to the screen). Add `-ski-screen title|pause|mountain|skis|settings|howto|feel`,
+`-ski-signs 0|1|2`, `-ski-howto`. `capture screens` takes every screen in every style in one run;
+an SE: `--size 750x1334 --args="-ski-phone -ski-dpi 326 -ski-safe 0,0,0,0"`.

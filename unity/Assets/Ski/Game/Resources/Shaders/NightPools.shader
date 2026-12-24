@@ -18,6 +18,7 @@ Shader "Ski/NightPools"
             #pragma vertex vert
             #pragma fragment frag
             #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Core.hlsl"
+            float _FleckOff; // the web's per-pixel fleck: off on a phone, where upscaling turns it into diagonal lines (MobileTier)
             float _SkiLamps;
             struct Attributes { float4 positionOS : POSITION; float2 uv : TEXCOORD0; };
             struct Varyings { float4 positionCS : SV_POSITION; float f : TEXCOORD0; };
@@ -30,7 +31,7 @@ Shader "Ski/NightPools"
             }
             half4 frag(Varyings i) : SV_Target
             {
-                float fleck = frac(52.982 * frac(dot(i.positionCS.xy, float2(.06711, .00584)))) - .5;
+                float fleck = (frac(52.982 * frac(dot(i.positionCS.xy, float2(.06711, .00584)))) - .5) * (1. - _FleckOff);
                 float k = i.f * i.f * (3. - 2. * i.f);
                 float3 c = float3(1., .88, .63) * (.6 * k + .2 * k * k + .02 * fleck * k) * _SkiLamps;
                 return half4(c, 1);

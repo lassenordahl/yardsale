@@ -47,6 +47,7 @@ Shader "Ski/Ground"
                 float root = onCore ? SAMPLE_TEXTURE2D(_GroundRoots, sampler_GroundRoots, rq).r
                     : _GroundTileRootFrame.z > 0. && all(abs(wq - .5) < .5) ? SAMPLE_TEXTURE2D(_GroundTileRoots, sampler_GroundTileRoots, wq).r : 0.;
                 float3 faceN = normalize(cross(ddx(p), ddy(p)));
+                rockDx = ddx(p.xz) / .075; rockDy = ddy(p.xz) / .075;
                 // Screen y runs the other way here, and the scene is mirrored: the face normal is the one that faces up.
                 faceN *= sign(dot(faceN, n) + 1e-9);
                 float3 N = normalize(n);
@@ -57,13 +58,13 @@ Shader "Ski/Ground"
                 float3 rockN = N;
                 float amount = smoothstep(1.0819, 2.6819, length(p.xz));
                 float snowCover = coverOn > .5 ? (coverBaked >= 0. ? coverBaked : coverAt(p.xz)) : cover;
-                float rim = .012 * (noise2(p.xz * 23.) - .5) + .003 * (noise2(p.xz * 61.) - .5);
+                float rim = .012 * (noise2(p.xz * 23.) - .5) + .005 * (noise2(p.xz * 61.) - .5);
                 // Snow clings to benches and slides off faces: steep ground sheds it first.
                 float steep = 1. - smoothstep(.55, .9, N.y);
                 // Ground a skier can stand on holds its snow: thin cover there is still snow, so bare rock is left to
                 // faces, cliffs and outcrops and is not a flat patch to trip over.
                 float c = snowCover + rim - .01 * steep + .03 * smoothstep(.6, .78, N.y);
-                float bare = amount * (1. - smoothstep(.004, .014, c));
+                float bare = amount * (1. - smoothstep(.0075, .0105, c)); // a painted edge (the web's, .004 to .014, is a blur)
                 // Snow has thickness. Its rounded lip, just outside the rock, is lit or shaded by the way it faces;
                 // where the sun is behind it, it shades the band of rock just under it.
                 float2 toSnow = groundGradient(c, p);
@@ -92,18 +93,14 @@ Shader "Ski/Ground"
                 }
                 if (frost > 0.)
                 {
-                    float layer = p.y - .36 * p.x + .016 * sin(9. * p.z) + .009 * sin(p.y * 24. + p.x * 6.);
-                    float along = p.z * .42 - p.x * .91;
-                    float grain = noise2(float2(along * 282., layer * 62.));
-                    float sheets = noise2(float2(along * 7., layer * 115. + 1.6 * grain));
-                    float strata = .058 * (sheets - .5) + .036 * (grain - .5) - .092 * smoothstep(.74, .98, noise2(float2(along * 4., layer * 29. + .22 * grain)));
                     float3 iceN = normalize(lerp(normalize(lerp(N, faceN, .44)), n, .83));
-                    float3 ice = lerp(float3(.30, .43, .60), float3(.85, .91, .96), .47 + .20 * iceN.y + .33 * key + .16 * bright);
-                    base = lerp(base, ice + strata, frost * (1. - smoothstep(.15, .67, iceN.y)));
-                    base += frost * float3(.92, 1., 1.1) * (.187 - .435 * hollow);
+// Painted (RockPaint.hlsl); the web's strata of noise repeated all down the chute.
+                    float3 ice = paintIce(p.xz / .075, rockDx, rockDy, normalize(N.xz + float2(.02, .012)), iceN, Ld, 1. - .6 * terrainShade);
+                    base = lerp(base, ice, frost * (1. - smoothstep(.15, .67, iceN.y)));
+                    base += frost * float3(.92, 1., 1.1) * (.06 - .30 * hollow);
                     root *= 1. - smoothstep(.01, .25, frost);
                 }
-                float fleck = frac(52.982 * frac(dot(i.screen.xy / i.screen.w * _ScreenParams.xy, float2(.06711, .00584)))) - .5;
+                float fleck = (frac(52.982 * frac(dot(i.screen.xy / i.screen.w * _ScreenParams.xy, float2(.06711, .00584)))) - .5) * (1. - _FleckOff);
                 // Triangles that straddle two grooming frames interpolate nonsense coordinates; leave them plain packed
                 // snow under the turning passes.
                 float clean = (1. - smoothstep(.06, .2, fwidth(piste.y))) * (1. - smoothstep(.02, .12, abs(piste.w - floor(piste.w + .5))));

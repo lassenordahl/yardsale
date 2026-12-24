@@ -10,6 +10,7 @@
 #define BAKE_SIZE 2048.
 
 // snowfield.mjs window (SnowfieldView)
+float _FleckOff; // the web's per-pixel fleck: off on a phone, where upscaling turns it into diagonal lines (MobileTier)
 TEXTURE2D(_TrackMap); SAMPLER(sampler_TrackMap);
 float4 _TrackFrame; // window centre x, z (mountain units), half-width, units per texel
 float4 _TrackInfo;  // texels across, metres per unit
@@ -93,6 +94,7 @@ Varyings vert(Attributes v)
 #else
 #define TRENCH_DEPTH SV_DepthGreaterEqual
 #endif
+#include "RockPaint.hlsl"
 
 // GLSL's mod (always toward -infinity), not HLSL's fmod.
 float glslMod(float x, float y) { return x - y * floor(x / y); }
@@ -232,28 +234,18 @@ float2 groundGradient(float f, float3 p)
 }
 
 // Bedding, joints and veins in world space, shared by every bare face.
+// Painted with the crags' brush (RockPaint.hlsl; the web's was strata of noise, which repeated). The strokes are laid in
+// plan and run down the fall of the ground, which draws them out on the steep. rockDx and rockDy are the plan's change
+// a pixel in metres: set them before calling, outside any branch.
+static float2 rockDx, rockDy;
 float3 rockFace(float3 q, float3 face, float recess, float3 L)
 {
-    float along = q.x + .64 * q.z;
-    float layer = q.y + .24 * q.x - .22 * q.z + .024 * sin(8. * along) + .009 * sin(21. * along);
-    float joint = along + .27 * layer + .025 * sin(17. * layer + along);
-    float grain = noise2(float2(along * 159., layer * 84.));
-    float plates = noise2(float2(joint * 5., layer * 10. + .24 * grain));
-    float sheets = noise2(float2(along * 9., layer * 61. + 1.3 * grain));
-    float split = noise2(float2(joint * 12. + .19 * sheets, layer * 2.));
-    float fault = smoothstep(.67, .88, split + .09 * (plates - .5));
-    float vein = smoothstep(.74, .92, noise2(float2(4. * along, layer * 24. + .25 * grain)));
-    float sunlit = clamp(.12 + .72 * dot(face, L) - .63 * recess + .34 * (plates - .5), 0., 1.);
-    float3 cliff = lerp(float3(.17, .235, .335), float3(.62, .579, .528), sunlit);
-    cliff += .12 * (plates - .5) + .09 * (sheets - .5) + .05 * (grain - .5) - .11 * fault - .075 * vein;
-    // Strata smear across flatter slabs; there, read blocks and cracks in plan.
-    float cell = noise2(q.xz * 26.), chip = noise2(q.xz * 64. + 3.), pits = noise2(q.xz * 230.);
-    float crack = 1. - smoothstep(0., .07, abs(noise2(q.xz * 38. + 1.4 * cell) - .5));
-    float hair = 1. - smoothstep(0., .05, abs(noise2(q.xz * 96. - chip) - .5));
-    float lit = clamp(.15 + .72 * dot(face, L) - .63 * recess + .3 * (cell - .5), 0., 1.);
-    float3 slab = lerp(float3(.19, .25, .35), float3(.61, .585, .55), lit)
-        + .1 * (cell - .5) + .07 * (chip - .5) + .06 * (pits - .5) - .13 * crack - .07 * hair;
-    return lerp(slab, cliff, 1. - smoothstep(.5, .85, face.y));
+    float2 m = q.xz / .075, fall = face.xz + float2(.02, .012);
+    float zone = rockNoise(m * .03);
+    RockColors a = rockColors(1.), b = rockColors(zone < .5 ? 0. : 2.), c;
+    float mix_ = smoothstep(.1, .3, abs(zone - .5));
+    c.lit = lerp(a.lit, b.lit, mix_); c.shade = lerp(a.shade, b.shade, mix_); c.cool = lerp(a.cool, b.cool, mix_); c.warm = lerp(a.warm, b.warm, mix_);
+    return paintRock(m, rockDx, rockDy, normalize(fall), face, L, 1. - .7 * recess, 10., 0., c);
 }
 
 // Tiller corduroy: lane tone and overlap seams carry at map scale, the ribs themselves resolve up close

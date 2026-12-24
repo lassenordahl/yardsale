@@ -26,6 +26,7 @@ Shader "Ski/Tarn"
             #pragma fragment frag
             #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Core.hlsl"
             #include "Packages/com.unity.render-pipelines.core/ShaderLibrary/Color.hlsl"
+            float _FleckOff; // the web's per-pixel fleck: off on a phone, where upscaling turns it into diagonal lines (MobileTier)
             CBUFFER_START(UnityPerMaterial)
                 float _Kind, _Time2;
                 float4 _Site, _Hole, _HorizonFrame;
@@ -101,7 +102,7 @@ Shader "Ski/Tarn"
                 float3 N = normalize(float3(ripple * .5, 1., ripple2 * .5));
                 wet += (1. - shade) * .55 * pow(max(dot(reflect(-Ld, N), V), 0.), 70.) * float3(1., .97, .9);
                 float3 color = lerp(ice, wet, water);
-                float fleck = frac(52.982 * frac(dot(i.positionCS.xy, float2(.06711, .00584)))) - .5;
+                float fleck = (frac(52.982 * frac(dot(i.positionCS.xy, float2(.06711, .00584)))) - .5) * (1. - _FleckOff);
                 return half4(SRGBToLinear(saturate(color + fleck * .02 * (1. - water))), alpha);
             }
             ENDHLSL

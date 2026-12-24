@@ -1,0 +1,89 @@
+/* The phone shell's layout (MenuView, PhoneHud): signs, set down the middle, with room round them. Units are HudScale's,
+   about a point. Colours and faces are not here: Paintwork gives them, from the style that is on. */
+
+.menus, .fill, .screen { position: absolute; left: 0; top: 0; right: 0; bottom: 0; }
+.screen { align-items: center; }
+.menus.hidden, .screen.hidden, .fill.hidden { display: none; }
+.grow { flex-grow: 1; }
+
+.say { margin: 0; padding: 0; font-size: 15px; white-space: normal; -unity-text-align: middle-center; }
+.say.small { font-size: 12.5px; }
+.head { font-size: 14px; white-space: nowrap; }
+.head.big { font-size: 26px; }
+.head.label { font-size: 12.5px; margin-top: 26px; margin-bottom: 9px; }
+
+.logo { width: 280px; height: 175px; flex-shrink: 0; }
+.logo-layer { position: absolute; left: 0; top: 0; right: 0; bottom: 0; background-size: contain; }
+
+/* Anything tapped. It gives a little. */
+.tap { margin: 0; padding: 0; background-color: rgba(0, 0, 0, 0); border-width: 0; border-radius: 0; align-items: center; justify-content: center;
+       transition-property: scale; transition-duration: 0.08s; }
+.tap:active { scale: 0.96 0.96; }
+
+/* --- signs --- */
+.main-sign { width: 268px; max-width: 100%; height: 68px; flex-shrink: 0; }
+.main-sign .head { font-size: 25px; }
+.strip { flex-direction: row; align-items: stretch; width: 100%; max-width: 350px; height: 52px; margin-top: 16px; flex-shrink: 0; }
+.strip-way { flex-grow: 1; flex-basis: 0; }
+.strip-way .head { font-size: 11.5px; }
+.strip-rule { width: 1px; margin: 13px 0; }
+.header-sign { width: 100%; height: 52px; align-items: center; justify-content: center; flex-shrink: 0; }
+.header-sign .head { font-size: 18px; }
+.back { position: absolute; left: 0; top: 0; bottom: 0; width: 56px; }
+
+/* --- sheets --- */
+.middle { flex-grow: 1; flex-shrink: 1; width: 100%; align-items: center; justify-content: center; }
+.sheet { width: 100%; max-width: 360px; align-items: center; padding: 34px 24px 34px 24px; }
+.on-howto .sheet, .on-settings .sheet { padding-top: 10px; } /* a label brings its own space */
+.pause-sheet .say.small { margin: 8px 0 30px 0; }
+.choices { flex-direction: row; width: 100%; }
+.choice { border-width: 1.5px; border-radius: 5px; }
+.segment { flex-grow: 1; flex-basis: 0; height: 44px; margin: 0 3px; }
+.segment .say { font-size: 13px; }
+.ski { width: 100%; height: 104px; margin: 8px 0; }
+.ski .head { font-size: 20px; margin-bottom: 6px; }
+.on-settings .strip { margin-top: 36px; }
+.on-settings .strip-way .head { font-size: 11px; }
+.link { height: 44px; margin-top: 10px; margin-bottom: -16px; width: 160px; }
+
+/* --- the trail map --- */
+/* All thirteen drops without scrolling on any upright iPhone from the 12 on; a shorter screen scrolls. */
+.legend { width: 100%; height: 294px; max-height: 44%; padding: 14px 4px 14px 18px; flex-shrink: 0; }
+.legend-list { flex-grow: 1; }
+.legend-list .unity-scroll-view__content-container { flex-direction: row; flex-wrap: wrap; }
+.trail { width: 50%; height: 38px; flex-direction: row; justify-content: flex-start; }
+.trail-number { flex-shrink: 0; width: 22px; height: 22px; border-radius: 11px; align-items: center; justify-content: center; margin: 0 3px 0 0; }
+.trail-name { margin-left: 3px; font-size: 13.5px; white-space: nowrap; }
+.pin { position: absolute; width: 34px; height: 34px; margin-left: -17px; margin-top: -17px; }
+.pin-number { width: 26px; height: 26px; border-radius: 13px; border-width: 2px; border-color: rgb(255, 255, 255); align-items: center; justify-content: center; }
+
+/* --- skiing --- */
+.pause-button { position: absolute; left: 14px; top: 8px; width: 48px; height: 48px; flex-direction: row; }
+.pause-bar { width: 5px; height: 17px; margin: 0 2.5px; }
+.speed-place { position: absolute; left: 0; right: 0; top: 8px; align-items: center; }
+.speed { width: 142px; height: 62px; align-items: center; justify-content: center; }
+.speed-number { font-size: 24px; white-space: nowrap; }
+.speed-left { font-size: 12px; white-space: nowrap; }
+
+/* The web shell's pieces, on the phone: where they go. Their print is Paintwork's. */
+.phone .top-left { left: 0; right: 0; top: 78px; align-items: center; }
+.phone .top-left .hud { display: none; }
+.phone .race { padding: 10px 20px 11px 20px; margin-top: 0; min-width: 142px; align-items: center; }
+.phone .race .key { display: none; }
+.phone .race Label { -unity-text-align: middle-center; }
+.phone .card { padding: 30px 28px; width: 300px; }
+.phone .card .strong { font-size: 21px; margin-bottom: 8px; }
+.phone .card Label { font-size: 15px; -unity-text-align: middle-center; white-space: normal; }
+.phone .card .buttons { width: 100%; margin-top: 14px; }
+.phone .card .chip { border-width: 0; min-height: 52px; flex-grow: 1; font-size: 15px; margin: 6px 4px 0 4px; }
+.phone .guide { padding: 10px 15px; }
+.phone .guide .kind, .phone .guide .metres { text-shadow: 0 0 0 rgba(0, 0, 0, 0); }
+.phone .howto { padding: 24px 24px; align-items: center; }
+.phone .howto Label { -unity-text-align: middle-center; margin: 3px 0; }
+.phone .note, .phone .hike { padding: 13px 20px; }
+.phone .trick { font-size: 20px; padding: 13px 22px; }
+/* The feel panel is a workbench, not a sign: the web's, in the middle, with the HUD out of its way. */
+.phone .feel { top: 76px; left: 20px; right: 20px; width: auto; max-width: none; }
+.phone .feel Scroller { display: none; }
+.phone .feel-open .pause-button, .phone .feel-open .speed-place, .phone .feel-open .guide, .phone .feel-open .top-left { display: none; }
+.loading-plate { padding: 15px 30px; max-width: 86%; }

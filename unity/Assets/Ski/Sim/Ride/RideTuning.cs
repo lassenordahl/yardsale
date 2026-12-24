@@ -24,6 +24,10 @@ namespace Ski.Sim.Ride
         public double FloatGain = 1;
         /// <summary>Metres of travel over which the snow depth the skis feel follows the snow (0: at once, as the web).</summary>
         public double PowderBlend;
+        /// <summary>How much quicker the skis answer the thumbs (playtest 3): edge, swing and pivot times are divided by it.</summary>
+        public double Quick = 1;
+        /// <summary>Multiplies every ski's turn radius: under 1 turns tighter (playtest 3).</summary>
+        public double TurnRadius = 1;
         /// <summary>The race ski's hook damping and quick release (<see cref="SkiRide.Hook"/>).</summary>
         public bool RaceHook;
 
@@ -33,6 +37,7 @@ namespace Ski.Sim.Ride
         public static RideTuning Owner() => new()
         {
             Pace = 0.7, PowderGain = 1.3, PowderDragGain = 1.1, FloatGain = 0.9, PowderBlend = 4, RaceHook = true,
+            Quick = 1.6, TurnRadius = 0.75,
         };
 
         /// <summary>The feel the rider rides: <paramref name="from"/> (what the feel panel edits) paced, into
@@ -66,6 +71,14 @@ namespace Ski.Sim.Ride
             into.SkimSpeed *= p;
             into.PlaneSpeed *= p;
             into.FloatMax *= FloatGain;
+            into.EdgeIn /= Quick;
+            into.EdgeOut /= Quick;
+            into.EdgeCross /= Quick;
+            into.Swing /= Quick;
+            into.PivotRate *= Quick;
+            into.RadiusScale *= TurnRadius;
+            // A tighter arc at the same speed asks the edge for that much more hold.
+            into.GripCarve /= TurnRadius;
         }
 
         static double Smooth(double a, double b, double x) { var t = Math.Min(1, Math.Max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t); }

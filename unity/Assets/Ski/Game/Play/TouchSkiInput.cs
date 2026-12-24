@@ -15,7 +15,9 @@ namespace Ski.Game
         ShellTouch touch;
         /// <summary>Made on first use: <see cref="SkiGame"/> builds its input in a field initializer, where iOS refuses
         /// Screen.dpi. The web's thresholds are CSS pixels; a phone's CSS pixel is about a 160-dpi pixel.</summary>
-        public ShellTouch Touch => touch ??= new ShellTouch(PixelScale());
+        public ShellTouch Touch => touch ??= MobileTier.Phone
+            ? new ShellTouch(PixelScale()) { FlickPx = ShellTouch.PhoneFlickPx, FlickHold = ShellTouch.PhoneFlickHold }
+            : new ShellTouch(PixelScale());
 
         static double PixelScale()
         {
@@ -24,11 +26,11 @@ namespace Ski.Game
         }
         /// <summary>Is this screen point (pixels, origin bottom left) over the shell's own controls?</summary>
         public Func<Vector2, bool> OverUi;
-        /// <summary>Has another reader (the phone's on-screen controls) taken this finger?</summary>
-        public Func<int, bool> Claimed;
-
         readonly int[] tracked = new int[ShellTouch.Max];
         int trackedCount;
+        /// <summary>Fingers that came down on the shell: its own until they lift, wherever they wander.</summary>
+        readonly int[] shells = new int[16];
+        int shellCount;
 
         public static bool Present => Touchscreen.current != null;
 
@@ -43,6 +45,7 @@ namespace Ski.Game
             if (screen == null)
             {
                 if (trackedCount > 0) { Touch.Clear(); trackedCount = 0; }
+                shellCount = 0;
                 return;
             }
             var now = Time.unscaledTimeAsDouble;
@@ -57,6 +60,14 @@ namespace Ski.Game
                 Touch.End(tracked[k]);
                 tracked[k] = tracked[--trackedCount];
             }
+            for (var k = shellCount - 1; k >= 0; k--)
+            {
+                var still = false;
+                var touches = screen.touches;
+                for (var i = 0; i < touches.Count; i++)
+                    if (touches[i].press.isPressed && touches[i].touchId.ReadValue() == shells[k]) { still = true; break; }
+                if (!still) shells[k] = shells[--shellCount];
+            }
             var all = screen.touches;
             for (var i = 0; i < all.Count; i++)
             {
@@ -69,7 +80,14 @@ namespace Ski.Game
                 var known = false;
                 for (var k = 0; k < trackedCount; k++) if (tracked[k] == id) { known = true; break; }
                 if (known) { Touch.Move(id, y, now); continue; }
-                if (trackedCount == tracked.Length || (OverUi != null && OverUi(p)) || (Claimed != null && Claimed(id))) continue;
+                for (var k = 0; k < shellCount; k++) if (shells[k] == id) { known = true; break; }
+                if (known) continue;
+                if (OverUi != null && OverUi(p))
+                {
+                    if (shellCount < shells.Length) shells[shellCount++] = id;
+                    continue;
+                }
+                if (trackedCount == tracked.Length) continue;
                 tracked[trackedCount++] = id;
                 Touch.Begin(id, p.x, y, Screen.width, now);
             }
@@ -89,29 +107,16 @@ namespace Ski.Game
         }
     }
 
-    /// <summary>The keyboard and, where there is one, the touch screen (the picture's gestures, and on the phone layout
-    /// the menu, whose fingers the picture never sees): any of them can ski.</summary>
-    public sealed class DeviceSkiInput : ISkiInput, ISkiMenu
+    /// <summary>The keyboard and, where there is one, the touch screen: either can ski.</summary>
+    public sealed class DeviceSkiInput : ISkiInput
     {
         public readonly KeyboardSkiInput Keyboard = new();
         public readonly TouchSkiInput Touch = new();
-        /// <summary>The phone's menu, on the phone layout only (<see cref="MobileTier.Phone"/>); else null.</summary>
-        public readonly PhoneMenuInput Menu;
-
-        public DeviceSkiInput() : this(MobileTier.Phone ? new PhoneMenuInput() : null) { }
-
-        /// <param name="menu">The phone's menu, or null for none.</param>
-        public DeviceSkiInput(PhoneMenuInput menu)
-        {
-            Menu = menu;
-            if (Menu != null) Touch.Claimed = Menu.Claims;
-        }
 
         public HeldKeys Held()
         {
             var k = Keyboard.Held();
             if (!TouchSkiInput.Present) return k;
-            Menu?.Held(); // the menu first: the picture leaves its fingers alone
             var t = Touch.Held();
             return new HeldKeys
             {
@@ -124,25 +129,9 @@ namespace Ski.Game
         public bool Pressed(SkiCommand command)
         {
             var any = Keyboard.Pressed(command);
-            if (!TouchSkiInput.Present) return any;
-            // Every reader is asked (the menu first), so none keeps a tap for a later frame.
-            if (Menu != null && Menu.Pressed(command)) any = true;
-            if (Touch.Pressed(command)) any = true;
+            // Asked even when the keyboard said yes, so it keeps no tap for a later frame.
+            if (TouchSkiInput.Present && Touch.Pressed(command)) any = true;
             return any;
         }
-
-        public bool TakeDrop(out int view)
-        {
-            view = -1;
-            return Menu != null && TouchSkiInput.Present && Menu.TakeDrop(out view);
-        }
-
-        public bool TakeSki(out int ski)
-        {
-            ski = -1;
-            return Menu != null && TouchSkiInput.Present && Menu.TakeSki(out ski);
-        }
-
-        public bool Open => Menu != null && Menu.Open;
     }
 }

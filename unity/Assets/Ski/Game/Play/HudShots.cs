@@ -23,6 +23,7 @@ namespace Ski.Game
             ShotCapture.Shots["finish"] = _ => Finish();
             ShotCapture.Shots["wipeout"] = _ => Wipeout();
             ShotCapture.Shots["phone"] = _ => Phone();
+            ShotCapture.Shots["screens"] = c => Screens(c.Output);
             ShotCapture.Shots["loading"] = _ => Loading();
         }
 
@@ -39,7 +40,7 @@ namespace Ski.Game
             if (!game.Ready) yield break;
             yield return null; // the shell builds on its first frame
             game.Hud.Chrome = !MobileTier.Phone; // the phone layout starts with the menu put away
-            game.Chase.Cam.Distance = LaunchArgs.Float("-ski-cam-dist", 2.5f);
+            game.Chase.Cam.Distance = LaunchArgs.Float("-ski-cam-dist", MobileTier.Phone ? (float)game.Chase.Cam.Distance : 2.5f);
             ready(game);
         }
 
@@ -84,9 +85,9 @@ namespace Ski.Game
 
         /// <summary>
         /// The phone layout (run it with <c>-ski-phone</c> at an upright phone's size, e.g. 1179x2556): mid-run on the
-        /// giant slalom with the race clock running and no controls on the screen. <c>-ski-menu</c> opens the menu;
-        /// <c>-ski-pick N</c> opens it and taps ski N (the menu closes, the ski card shows); <c>-ski-settings</c> taps
-        /// SETTINGS; <c>-ski-howto</c> shows the first-run card.
+        /// giant slalom with the race clock running, or a screen of its menu (<c>-ski-screen title|pause|mountain|skis|
+        /// settings|howto|feel</c>), in any sign style (<c>-ski-signs 0|1|2</c>); <c>-ski-howto</c> shows the
+        /// first-run card.
         /// </summary>
         static IEnumerator Phone()
         {
@@ -99,39 +100,70 @@ namespace Ski.Game
             if (game == null) yield break;
             var frames = (int)LaunchArgs.Float("-ski-frames", 240);
             while (game.Frames < frames) yield return null;
-            var menu = game.Hud.Menu?.Menu;
+            var menu = game.Hud.Menu;
             if (menu == null)
             {
                 Debug.LogError("[Ski] Phone shot: no phone menu (run with -ski-phone).");
                 yield break;
             }
-            // Fingers as the menu's adapter hands them over (screen pixels, y down), then the game's own reading of the picks.
-            static (double, double) Centre(MenuRect r) => (r.X + r.W / 2, r.Y + r.H / 2);
-            var pick = (int)LaunchArgs.Float("-ski-pick", -1);
-            if (LaunchArgs.Has("-ski-menu") || pick >= 0 || LaunchArgs.Has("-ski-settings"))
+            if (LaunchArgs.Value("-ski-screen") is { } name)
             {
-                var (ix, iy) = Centre(menu.Icon);
-                menu.Begin(ix, iy);
-                if (!menu.Open) Debug.LogError("[Ski] Phone shot: the icon did not open the menu.");
+                if (!Enum.TryParse<MenuScreen>(name, true, out var screen)) Debug.LogError($"[Ski] Phone shot: no screen {name}.");
+                else if (screen is MenuScreen.Title or MenuScreen.Pause) menu.Show(screen);
+                else menu.Push(screen);
             }
-            if (pick >= 0)
-            {
-                var (sx, sy) = Centre(menu.SkiRects[pick]);
-                menu.Begin(sx, sy);
-                var taken = menu.TakeSki();
-                if (taken != pick) Debug.LogError($"[Ski] Phone shot: tapped ski {pick}, the menu took {taken}.");
-                game.Hud.PickSki(taken);
-            }
-            if (LaunchArgs.Has("-ski-settings"))
-            {
-                var (sx, sy) = Centre(menu.Settings);
-                menu.Begin(sx, sy);
-                if (menu.Take(MenuItem.Settings)) game.Hud.CameraPanel = true;
-            }
-            yield return Settle(game);
+            // Behind the painted map there is no picture to wait for.
+            if (menu.Current is MenuScreen.None or MenuScreen.Pause or MenuScreen.Feel) yield return Settle(game);
+            else for (var i = 0; i < 30; i++) yield return null;
             Debug.Log($"[Ski] Phone shot: {Screen.width}x{Screen.height}, {MobileTier.Dpi:0} dpi, insets {MobileTier.Insets}, " +
-                      $"quality {QualitySettings.names[QualitySettings.GetQualityLevel()]}, menu open {menu.Open}, paused {game.Hud.Paused}, " +
+                      $"quality {QualitySettings.names[QualitySettings.GetQualityLevel()]}, screen {menu.Current}, paused {game.Hud.Paused}, " +
                       $"ski {Skis.Ids[game.Hud.SkiIndex]}, race {game.Race.State} {game.Race.Elapsed:0.0} s, fov {game.Chase.Fov:0.0}.");
+        }
+
+        /// <summary>Every phone screen in every sign style, from one mountain (a capture each would build it again):
+        /// <c>&lt;style&gt;-&lt;screen&gt;.png</c>. Run it like the phone shot, with <c>-ski-phone</c>.</summary>
+        static IEnumerator Screens(string output)
+        {
+            SkiGame game = null;
+            yield return Start(LinkedTurns, g =>
+            {
+                game = g;
+                g.Session.Drop("Course");
+            });
+            if (game == null) yield break;
+            while (game.Frames < 240) yield return null;
+            var hud = game.Hud;
+            if (hud.Menu == null)
+            {
+                Debug.LogError("[Ski] Screens shot: no phone menu (run with -ski-phone).");
+                yield break;
+            }
+            hud.Menu.Show(MenuScreen.Pause);
+            yield return Settle(game);
+            for (var style = 0; style < MenuTheme.Palettes.Length; style++)
+            {
+                hud.Paint.Set(style);
+                foreach (MenuScreen screen in Enum.GetValues(typeof(MenuScreen)))
+                {
+                    if (screen == MenuScreen.None) hud.Menu.Close();
+                    else if (screen is MenuScreen.Title or MenuScreen.Pause) hud.Menu.Show(screen);
+                    else { hud.Menu.Show(MenuScreen.Title); hud.Menu.Push(screen); }
+                    yield return Picture(output, $"{style}-{screen}");
+                }
+            }
+            hud.Menu.Close();
+            game.Session.Wipeout("edge", true);
+            for (var i = 0; i < 30; i++) yield return null;
+            yield return Picture(output, "2-Yardsale");
+        }
+
+        static IEnumerator Picture(string output, string name)
+        {
+            for (var i = 0; i < 12; i++) yield return null;
+            yield return new WaitForEndOfFrame();
+            ScreenCapture.CaptureScreenshot(System.IO.Path.Combine(output, name.ToLowerInvariant() + ".png"));
+            yield return null;
+            yield return null;
         }
 
         /// <summary>The loading screen, over a mountain that is still being built.</summary>

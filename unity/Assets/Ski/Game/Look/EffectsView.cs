@@ -26,7 +26,7 @@ namespace Ski.Game
             view.game = game;
             var session = game.Session;
             var ground = session.Ground;
-            view.spray = new SkierSpray(M, (uint)(game.Seed * 7919)) { Surface = ground.SurfaceY };
+            view.spray = new SkierSpray(M, (uint)(game.Seed * 7919)) { Surface = ground.SurfaceY, Trail = 1 };
             session.Spray = view.spray;
             session.OnDropped += view.spray.Clear;
             // The shade a cloud of snow lays on the ground under it: its own layer, drawn beneath the snow in the air.

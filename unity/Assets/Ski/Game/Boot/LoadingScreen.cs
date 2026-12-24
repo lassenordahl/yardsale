@@ -30,6 +30,11 @@ namespace Ski.Game
             panel.sortingOrder = 100; // over the HUD's panel
             document.panelSettings = panel;
             var root = document.rootVisualElement;
+            if (MobileTier.Phone)
+            {
+                Painted(root);
+                return;
+            }
             root.style.position = Position.Absolute;
             root.style.left = root.style.right = root.style.top = root.style.bottom = 0;
             root.style.backgroundColor = (Color)new Color32(0xce, 0xdd, 0xef, 0xff);
@@ -37,6 +42,42 @@ namespace Ski.Game
             root.style.justifyContent = Justify.Center;
             Line(root, "YARDSALE", 72, FontStyle.Bold);
             status = Line(root, Lines[0], 24, FontStyle.Normal);
+        }
+
+        /// <summary>The phone's: the title's map and logo, so the menu comes up over the same picture.</summary>
+        void Painted(VisualElement root)
+        {
+            SkiHud.ScaleForPhone(panel);
+            root.styleSheets.Add(Resources.Load<StyleSheet>("UI/Yardsale"));
+            SkiHud.Font(root);
+            root.AddToClassList("fill");
+            var paint = new Paintwork(SkiPrefs.LoadSigns());
+            var map = new VisualElement();
+            map.AddToClassList("fill");
+            paint.Map(map);
+            root.Add(map);
+            var screen = new VisualElement();
+            screen.AddToClassList("screen");
+            var unit = panel.scale;
+            screen.style.paddingTop = MobileTier.Insets.top / unit + 10;
+            screen.style.paddingBottom = MobileTier.Insets.bottom / unit + 60;
+            root.Add(screen);
+            var logo = paint.Logo();
+            float w = Screen.width / unit, sky = Screen.height / unit * .30f - MobileTier.Insets.top / unit - 10;
+            MenuView.FitLogo(logo, Mathf.Min((w * .88f), sky * 1.6f));
+            screen.Add(logo);
+            var gap = new VisualElement();
+            gap.AddToClassList("grow");
+            screen.Add(gap);
+            var plate = new VisualElement();
+            plate.AddToClassList("loading-plate");
+            paint.Plate(plate);
+            paint.Print(plate);
+            status = new Label(Lines[0]);
+            status.AddToClassList("say");
+            paint.Ink(status, p => p.OnPlate);
+            plate.Add(status);
+            screen.Add(plate);
         }
 
         static Label Line(VisualElement root, string text, float size, FontStyle style)

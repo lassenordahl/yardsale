@@ -8,7 +8,7 @@ namespace Ski.Game
     /// <summary>
     /// The crags (beyond the web game) in the scene: their faceted mesh cut into a few static batches by area, kept in
     /// mountain units under the mirroring transform (<see cref="MountainMesh"/>), drawn with Rock.shader, which paints
-    /// each rock type from its own noise. A handful of draws; nothing moves, nothing is made a frame.
+    /// each plane with a brush. A handful of draws; nothing moves, nothing is made a frame.
     /// </summary>
     public static class CragField
     {
@@ -36,6 +36,7 @@ namespace Ski.Game
                 var v = new Vector3[n];
                 var nrm = new Vector3[n];
                 var attr = new Vector4[n];
+                var edge = new Vector2[n];
                 var idx = new int[n];
                 var k = 0;
                 foreach (var t in tris)
@@ -45,12 +46,14 @@ namespace Ski.Game
                         v[k] = new Vector3(crags.Pos[3 * i], crags.Pos[3 * i + 1], crags.Pos[3 * i + 2]);
                         nrm[k] = new Vector3(crags.Nrm[3 * i], crags.Nrm[3 * i + 1], crags.Nrm[3 * i + 2]);
                         attr[k] = new Vector4(crags.Attr[4 * i], crags.Attr[4 * i + 1], crags.Attr[4 * i + 2], crags.Attr[4 * i + 3]);
+                        edge[k] = new Vector2(crags.Edge[i], 0);
                         idx[k] = k;
                     }
                 var mesh = new Mesh { name = $"Crags {pair.Key.Item1},{pair.Key.Item2}", indexFormat = n > 65535 ? IndexFormat.UInt32 : IndexFormat.UInt16 };
                 mesh.SetVertices(v);
                 mesh.SetNormals(nrm);
                 mesh.SetUVs(0, attr);
+                mesh.SetUVs(1, edge);
                 mesh.SetTriangles(idx, 0, true);
                 mesh.UploadMeshData(true);
                 var go = MountainMesh.Spawn(root, mesh, material, shadows: true);

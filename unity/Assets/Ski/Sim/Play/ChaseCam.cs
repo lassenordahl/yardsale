@@ -21,6 +21,15 @@ namespace Ski.Sim.Play
         /// <summary>The skier sits a little above the middle of the picture, so more of the hill ahead is in it.</summary>
         public const double OwnerHigh = 0.3;
 
+        /// <summary>How big the skier is drawn on a phone against the web's phone camera (playtest 3: "too zoomed out").
+        /// The three framings the settings offer, near to far.</summary>
+        public const double PhoneClose = 3.4, PhoneMid = 2.5, PhoneFar = 1.7;
+        /// <summary>view.js SKI_DISTANCE: the web holds a phone twice as close as a desktop.</summary>
+        public const double PhoneWebDistance = 5.5;
+
+        /// <summary>The phone's distance for a skier drawn <paramref name="scale"/> of the size the web's phone draws it.</summary>
+        public static double PhoneDistance(double scale) => DistanceFor(OwnerLens, scale) * PhoneWebDistance / WebDistance;
+
         public double Tilt = OwnerTilt, Orbit = 0, Lens = OwnerLens, High = OwnerHigh;
         /// <summary>Distance from the skier in mountain units.</summary>
         public double Distance = DistanceFor(OwnerLens);

@@ -50,13 +50,15 @@ namespace Ski.Game
         // at a phone's scale inside the safe area (MobileTier.Phone).
         readonly bool phone = MobileTier.Phone;
         PanelSettings panelSettings;
-        PhoneMenuInput menu;
-        PhoneMenuView menuView;
+        /// <summary>The phone's shell beyond the web game: how it is painted, its screens and its HUD (null on a desktop).</summary>
+        Paintwork paint;
+        MenuView menu;
+        PhoneHud phoneHud;
         int scaledWidth, scaledHeight;
-        float insetsShown = -1, skisPeekUntil, menuLaid = -1;
-        /// <summary>On the phone, the highest a signpost may sit (over's units): under the menu icon and the HUD column.</summary>
+        float insetsShown = -1;
+        /// <summary>On the phone, the highest a signpost may sit (over's units): under the HUD.</summary>
         float guideCeiling = float.NegativeInfinity;
-        bool menuShown, howtoFading;
+        bool howtoFading;
 
         int topShown = -1, hikeShown = -1, trickShown = -1, cardShown = -1, guidesShown = -1;
         float guideAt = float.NegativeInfinity, noteUntil, saveCameraAt, saveFeelAt, saveSizeAt, howtoUntil, surveyedAt;
@@ -88,7 +90,16 @@ namespace Ski.Game
         }
 
         /// <summary>C, as milestone 3 named it: the camera sliders live in the footer.</summary>
-        public bool CameraPanel { get => Chrome; set => Chrome = value; }
+        public bool CameraPanel
+        {
+            get => menu != null ? menu.Flow.Open : Chrome;
+            set
+            {
+                if (menu == null) Chrome = value;
+                else if (value) menu.Flow.Show(MenuScreen.Pause);
+                else menu.Flow.Close();
+            }
+        }
 
         public bool FeelOpen => feel != null && feel.Open;
 
@@ -98,12 +109,15 @@ namespace Ski.Game
         /// <summary>The column under the HUD line, top left, for HUD pieces beyond the web game (<see cref="HudRace"/>).</summary>
         public VisualElement TopLeft => topLeft;
 
-        /// <summary>The phone's menu (null off the phone layout).</summary>
-        public PhoneMenuInput Menu => menu;
+        /// <summary>The phone's screens (null off the phone layout).</summary>
+        public MenuFlow Menu => menu?.Flow;
 
-        /// <summary>On the phone, the game stops while the menu, the settings or the feel panel are up (a desktop never
-        /// pauses: its chrome sits round the picture).</summary>
-        public bool Paused => phone && built && (menu != null && menu.Menu.Open || Chrome || FeelOpen);
+        /// <summary>What prints the phone's signs (null off the phone layout).</summary>
+        public Paintwork Paint => paint;
+
+        /// <summary>On the phone, the game stops while any screen is up (a desktop never pauses: its chrome sits round the
+        /// picture).</summary>
+        public bool Paused => menu != null && menu.Flow.Open;
 
         /// <summary>The ski on, as an index into <see cref="Skis.Ids"/>.</summary>
         public int SkiIndex => Math.Max(0, Array.IndexOf(Skis.Ids, ski));
@@ -140,8 +154,6 @@ namespace Ski.Game
             ski = id;
             Game.Session.Rider.Ski = Skis.Get(id);
             PaintPicker();
-            // On the phone the picker card is put away; it shows for a moment when the ski changes (picked in the menu).
-            if (phone) { skis.AddToClassList("peek"); main.AddToClassList("ski-peek"); skisPeekUntil = Time.unscaledTime + 2.5f; }
             saveFeelAt = Time.unscaledTime + 0.5f;
         }
 
@@ -186,6 +198,7 @@ namespace Ski.Game
             document.panelSettings = panelSettings = Panel();
             root = document.rootVisualElement;
             root.styleSheets.Add(Resources.Load<StyleSheet>("UI/SkiHud"));
+            if (phone) root.styleSheets.Add(Resources.Load<StyleSheet>("UI/Yardsale"));
             root.pickingMode = PickingMode.Ignore;
             Font(root);
             var page = Add(root, new VisualElement(), "shell");
@@ -219,7 +232,7 @@ namespace Ski.Game
             wipeTitle = Text(wipeoutCard, "", "strong");
             wipeText = Text(wipeoutCard, "");
             var wipeButtons = Add(wipeoutCard, new VisualElement(), "buttons");
-            wipeButtons.Add(Chip(phone ? "Stand up · tap" : "Stand up here · Space", () => { if (Game.Session.WipedOut) Game.Session.StandUp(); }));
+            wipeButtons.Add(Chip(phone ? "Stand up" : "Stand up here · Space", () => { if (Game.Session.WipedOut) Game.Session.StandUp(); }));
             wipeButtons.Add(Chip(phone ? "Summit" : "Summit · T", () => Game.Session.Summit()));
             finishCard = Add(over, new VisualElement(), "card", "hidden");
             finishTitle = Text(finishCard, "", "strong");
@@ -285,10 +298,6 @@ namespace Ski.Game
             feelChip = Chip("Feel", ToggleFeel);
             feelChip.tooltip = "Every number behind how the skier feels (F)";
             actions.Add(feelChip);
-            // The App Store wants the privacy policy reachable inside the app (guideline 5.1.1).
-            if (phone) actions.Add(Chip("Privacy", () => Application.OpenURL(PrivacyPolicyUrl)));
-            // The phone has no C key: Done puts the menu (and the feel panel) away.
-            if (phone) actions.Add(Chip("Done", () => { if (FeelOpen) ToggleFeel(); Chrome = false; }));
 
             // Footer: the landmarks, the distance, the camera, the help line.
             var nav = Add(footer, new VisualElement(), "nav");
@@ -363,17 +372,6 @@ namespace Ski.Game
             {
                 touch = device.Touch;
                 touch.OverUi = OverUi;
-                menu = device.Menu;
-            }
-            // A capture of the phone layout draws the menu without a finger on it.
-            if (menu == null && phone) menu = new PhoneMenuInput();
-            if (menu != null)
-            {
-                var viewNames = new string[s.Views.Count];
-                for (var i = 0; i < viewNames.Length; i++) viewNames[i] = s.Views[i].name;
-                menu.Views = viewNames.Length;
-                menuView = new PhoneMenuView(over, menu.Menu, viewNames);
-                menuView.SetSki(SkiIndex);
             }
             shell.Phone = TouchSkiInput.Present || phone;
             // The how-to card: the web's on a touch screen every time; the phone's own (no buttons to read instead) on
@@ -388,15 +386,45 @@ namespace Ski.Game
                 main.EnableInClassList("howto-on", phone); // the signposts wait until it goes
             }
 
+            if (phone) BuildPhone();
             resolution = gameObject.AddComponent<HudResolution>();
             resolution.Game = Game;
+        }
+
+        /// <summary>The phone's own shell over the web's pieces: its screens, its HUD, and the paint on all of it.</summary>
+        void BuildPhone()
+        {
+            paint = new Paintwork(SkiPrefs.LoadSigns());
+            menu = new MenuView(main, Game, this, paint);
+            phoneHud = new PhoneHud(over, paint, () => menu.Flow.Show(MenuScreen.Pause));
+            menu.Flow.Changed += screen => over.EnableInClassList("hidden", screen != MenuScreen.None && screen != MenuScreen.Feel);
+            paint.Print(over);
+            foreach (var card in new[] { wipeoutCard, finishCard, howto })
+            {
+                if (card == null) continue;
+                paint.Sheet(card);
+                paint.Print(card);
+                card.Query<Label>().ForEach(l => paint.Ink(l, p => p.Ink));
+                card.Query<Label>(className: "strong").ForEach(paint.Head);
+                card.Query<Button>().ForEach(b => { paint.Button(b); paint.Ink(b, p => p.OnPrimary); });
+            }
+            foreach (var plate in new VisualElement[] { guides[0].Element, guides[1].Element, trick, hike, note, topLeft.Q(className: "race") })
+            {
+                if (plate == null) continue;
+                paint.Plate(plate);
+                if (plate is Label self) paint.Ink(self, p => p.OnPlate);
+                plate.Query<Label>().ForEach(l => paint.Ink(l, p => p.OnPlate));
+            }
+            foreach (var g in guides) paint.Head(g.Kind);
+            paint.Head(trick);
+            if (!ShotCapture.Requested) menu.Flow.Show(MenuScreen.Title);
         }
 
         Slider timeSlider;
         Label timeValue;
         double shownHour = -1;
 
-        static string TimeText(double h)
+        public static string TimeText(double h)
         {
             var m = (int)Math.Round(h * 60) % 1440;
             return $"{m / 60:00}:{m % 60:00} · {Ski.Sim.Paint.Lights.HourName(h)}";
@@ -440,11 +468,10 @@ namespace Ski.Game
         {
             var def = Skis.Get(ski);
             for (var i = 0; i < skiChips.Count; i++) skiChips[i].EnableInClassList("on", Skis.Ids[i] == ski);
-            skiModel.text = phone ? def.Name.ToUpperInvariant() + " · " + def.Model : def.Model; // the phone has no chips naming it
+            skiModel.text = def.Model;
             int[] n = { def.Carve, def.Float, def.Stability, def.Playful, def.Pop };
             for (var k = 0; k < 5; k++) skiBars[k].style.width = Length.Percent(n[k] * 10);
             skiBlurb.text = ShellText.Blurb(ski);
-            menuView?.SetSki(SkiIndex);
         }
 
         /// <summary>The picture is drawn in main, between header and footer.</summary>
@@ -459,7 +486,6 @@ namespace Ski.Game
 
         bool OverUi(Vector2 screen)
         {
-            if (menu != null && menu.Captures(screen)) return true;
             if (root?.panel == null) return false;
             var p = RuntimePanelUtils.ScreenToPanel(root.panel, new Vector2(screen.x, Screen.height - screen.y));
             var picked = root.panel.Pick(p);
@@ -477,7 +503,7 @@ namespace Ski.Game
             Keep(now);
             ShowHour();
             if (now >= noteUntil) note.EnableInClassList("hidden", true);
-            if (howto != null && (now > howtoUntil || (touch != null && touch.Touch.Any))) PutHowToAway(now);
+            if (howto != null && !Paused && (now > howtoUntil || (touch != null && touch.Touch.Any))) PutHowToAway(now);
             if (phone) Phone(now);
             feel.Tick();
             Wheel();
@@ -485,7 +511,12 @@ namespace Ski.Game
 
             if (shell.Update(s, now))
             {
-                if (shell.TopVersion != topShown) { topShown = shell.TopVersion; hudLine.text = shell.Top; }
+                if (shell.TopVersion != topShown)
+                {
+                    topShown = shell.TopVersion;
+                    if (phoneHud == null) hudLine.text = shell.Top;
+                    else phoneHud.Update(shell);
+                }
                 if (shell.HikeVersion != hikeShown)
                 {
                     hikeShown = shell.HikeVersion;
@@ -527,8 +558,8 @@ namespace Ski.Game
             SkiPrefs.SaveHowToSeen();
         }
 
-        /// <summary>The phone layout's frame: the scale and safe area when the screen changes, the menu, the HUD column
-        /// beside its icon, the signposts kept under them.</summary>
+        /// <summary>The phone layout's frame: the scale and safe area when the screen changes, the signposts kept under
+        /// the HUD, the how-to put away by the menu.</summary>
         void Phone(float now)
         {
             if (Screen.width != scaledWidth || Screen.height != scaledHeight) ScaleForPhone();
@@ -542,42 +573,16 @@ namespace Ski.Game
                 over.style.top = t / unit;
                 over.style.right = r / unit;
                 over.style.bottom = b / unit;
-                // The settings' header and footer keep clear of the Dynamic Island and the home bar.
-                header.style.paddingTop = 10 + t / unit;
-                footer.style.paddingBottom = 10 + b / unit;
+                menu.Inset(l / unit, t / unit, r / unit, b / unit);
             }
-            if (skisPeekUntil > 0 && now > skisPeekUntil) { skisPeekUntil = 0; skis.RemoveFromClassList("peek"); main.RemoveFromClassList("ski-peek"); }
-            if (menu == null) return;
-            var m = menu.Menu;
-            m.Shown = !Chrome && !FeelOpen;
-            menu.Fit();
-            if (unit > 0)
+            var column = topLeft.layout.yMax;
+            guideCeiling = Mathf.Max(float.IsNaN(column) ? 0 : column, 72) + 24;
+            if (howto != null && !howtoFading)
             {
-                // The menu is laid out in screen pixels; over starts at the safe area's corner.
-                menuView.Layer.style.left = -l / unit;
-                menuView.Layer.style.top = -t / unit;
-                menuView.Update(unit);
-                // The HUD line and the race clock: a column right of the icon, as wide as the rest of the row.
-                var iconRight = (float)(m.Icon.Right - l) / unit;
-                var iconTop = (float)(m.Icon.Y - t) / unit;
-                var laid = iconRight * 7 + iconTop * 131 + over.layout.width;
-                if (laid != menuLaid && over.layout.width > 0)
-                {
-                    menuLaid = laid;
-                    topLeft.style.left = iconRight + 8;
-                    topLeft.style.top = iconTop;
-                    topLeft.style.width = Mathf.Max(80, over.layout.width - iconRight - 8 - 8);
-                }
-                var column = topLeft.layout;
-                guideCeiling = float.IsNaN(column.yMax) ? float.NegativeInfinity : Mathf.Max(column.yMax, (float)(m.Icon.Bottom - t) / unit) + 22;
+                // It waits behind the title, and its time runs once skiing.
+                howto.EnableInClassList("hidden", menu.Flow.Open);
+                if (menu.Flow.Open) howtoUntil = now + 12;
             }
-            if (m.Open != menuShown)
-            {
-                // The menu covers the signposts, the cards and the how-to.
-                menuShown = m.Open;
-                main.EnableInClassList("menu-open", menuShown);
-            }
-            if (howto != null && m.Open) PutHowToAway(now);
         }
 
         /// <summary>Screen pixels per panel unit (0 before the first layout).</summary>
@@ -591,8 +596,13 @@ namespace Ski.Game
         void ScaleForPhone()
         {
             (scaledWidth, scaledHeight) = (Screen.width, Screen.height);
-            panelSettings.scaleMode = PanelScaleMode.ConstantPixelSize;
-            panelSettings.scale = (float)HudScale.PhonePixelsPerUnit(MobileTier.Dpi);
+            ScaleForPhone(panelSettings);
+        }
+
+        public static void ScaleForPhone(PanelSettings panel)
+        {
+            panel.scaleMode = PanelScaleMode.ConstantPixelSize;
+            panel.scale = (float)HudScale.PhonePixelsPerUnit(MobileTier.Dpi);
         }
 
         /// <summary>Saved a moment after the last change, not on every drag step.</summary>
@@ -691,12 +701,13 @@ namespace Ski.Game
 
         /// <summary>ld.css's one monospace face, Berkeley Mono, where this machine has it (it is not ours to ship);
         /// else Menlo; else Unity's own. Arrows and ↺ fall back to Apple Symbols.</summary>
-        static void Font(VisualElement root)
+        public static void Font(VisualElement root)
         {
             if (!faceTried)
             {
                 faceTried = true;
-                face = SystemFace("Berkeley Mono") ?? SystemFace("Menlo");
+                // On the phone this is only what shows before a sign style has been read (Paintwork).
+                face = MobileTier.Phone ? SystemFace("Avenir Next", "Demi Bold") ?? SystemFace("Helvetica Neue", "Medium") : SystemFace("Berkeley Mono") ?? SystemFace("Menlo");
                 if (face != null)
                 {
                     var symbols = SystemFace("Apple Symbols");
@@ -706,9 +717,10 @@ namespace Ski.Game
             if (face != null) root.style.unityFontDefinition = new StyleFontDefinition(FontDefinition.FromSDFFont(face));
         }
 
-        static FontAsset SystemFace(string family)
+        /// <summary>A face the machine has, or null.</summary>
+        public static FontAsset SystemFace(string family, string style = "Regular")
         {
-            try { return FontAsset.CreateFontAsset(family, "Regular"); }
+            try { return FontAsset.CreateFontAsset(family, style); }
             catch (Exception) { return null; }
         }
     }

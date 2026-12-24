@@ -32,7 +32,23 @@ namespace Ski.Sim.Play
             ("Hold a side", " to turn that way"), ("Drag down", " to slide and check speed"),
             ("Flick up", " to jump: both thumbs straight, one to spin"), ("Hold both thumbs", ", let go to pop"),
             ("Both thumbs down", " when slow: pole push"), ("Push a thumb up", " when stopped: hike uphill"),
-            ("", "In the air: press a side to spin, drag to flip"), ("Menu, top left:", " views, skis, retry"),
+            ("", "In the air: press a side to spin, drag to flip"), ("Pause, top left:", " the map, skis, settings"),
+        };
+
+        /// <summary>The same moves on the menu's How to ski sheet: what you want, and how.</summary>
+        public static readonly (string what, string how)[] PhoneMoves =
+        {
+            ("TURN", "Hold the left or right side"), ("SLOW DOWN", "Drag that thumb down"), ("JUMP", "Flick up, or hold both and let go"),
+            ("IN THE AIR", "Press a side to spin, drag to flip"), ("GET MOVING", "Drag both thumbs down to push off"), ("CLIMB", "Stopped, push a thumb up and hold"),
+        };
+
+        /// <summary>What a ski is for, in a line.</summary>
+        public static string SkiFor(string skiId) => skiId switch
+        {
+            "race" => "Tight, fast turns on groomed snow",
+            "allMountain" => "Steady everywhere, best at speed",
+            "powder" => "Floats and slashes in deep snow",
+            _ => "",
         };
 
         /// <summary>skis.mjs blurbs (SkiDef has no blurb: the card is the shell's).</summary>

@@ -45,8 +45,11 @@ namespace Ski.Tests.Sim
                 var s = Ride(Plane(8), 1.6, t, (_, _) => new RideInput { Steer = 1 }, ski, speed).S;
                 return Math.Abs(s.Speed / s.YawRate);
             }
-            // The race ski's hook damping (below) is its own departure; here only the pace.
-            double web = Radius(null, 10), owner = Radius(NoHook(), 7);
+            // The race ski's hook damping (below) and the third playtest's quicker, tighter turns are their own
+            // departures; here only the pace.
+            var pace = NoHook();
+            pace.Quick = pace.TurnRadius = 1;
+            double web = Radius(null, 10), owner = Radius(pace, 7);
             Assert.That(owner / web, Is.InRange(0.88, 1.12), $"{ski}: radius {web:0.00} m at 10 m/s (web), {owner:0.00} m at 7 m/s (owner)");
         }
 

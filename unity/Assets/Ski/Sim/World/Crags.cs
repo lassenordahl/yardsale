@@ -12,7 +12,7 @@ namespace Ski.Sim.World
     /// </summary>
     public enum RockType { Breccia, Andesite, Rusty, Granite }
 
-    /// <summary>One block of a crag: a faceted prism standing out of the slope. Mountain units.</summary>
+    /// <summary>One block of a crag: a chiselled block standing out of the slope. Mountain units.</summary>
     public sealed class CragPiece
     {
         /// <summary>Centre on the ground, and its long axis (unit) in plan.</summary>
@@ -172,13 +172,13 @@ namespace Ski.Sim.World
             {
                 case CragKind.Tower:
                 {
-                    // A cluster of spires, 5 to 11 m (The Wall's towers, Thimble Peak, Glove Rock): a broad main block,
-                    // two to four narrower pinnacles leaning off its shoulders at their own heights (one the summit), and a low buttress
+                    // A tor, 5 to 10 m (Thimble Peak, Glove Rock): a broad main block that is the summit, two to four lower
+                    // blocks shouldering against it (never much taller than they are wide, or they read as posts), and a low buttress
                     // or two at the foot. Read together they make a lobed, broken skyline rather than one column.
                     // Broad at the foot (8 to 12 m across), so it is a mass coming out of the hill, not a post.
                     var r = .3 + .12 * rand();
                     var h = .38 + .3 * rand();
-                    crag.Pieces.Add(Piece(x, z, cx, cz, r, r * (.72 + .22 * rand()), h * (.62 + .2 * rand()), .35 + .25 * rand(), .03 * rand(), 9, false, .05));
+                    crag.Pieces.Add(Piece(x, z, cx, cz, r, r * (.72 + .22 * rand()), h * (.98 + .2 * rand()), .5 + .4 * rand(), .03 * rand(), 9, false, .05));
                     var spires = 2 + (int)Math.Floor(rand() * 3);
                     var a0 = 2 * Math.PI * rand();
                     for (var k = 0; k < spires; k++)
@@ -186,7 +186,7 @@ namespace Ski.Sim.World
                         var a = a0 + 2 * Math.PI * (k + .3 * rand()) / spires;
                         double d = r * (.62 + .38 * rand()), sr = r * (.32 + .22 * rand());
                         crag.Pieces.Add(Piece(x + d * Math.Sin(a), z + d * Math.Cos(a), Math.Cos(a), -Math.Sin(a), sr, sr * (.7 + .25 * rand()),
-                            h * (k == 0 ? 1 + .2 * rand() : .5 + .5 * rand()), .3 + .25 * rand(), .02 + .03 * rand(), 7, rand() < .4, .05));
+                            Math.Min(1.7 * sr, h * (k == 0 ? 1 + .2 * rand() : .5 + .5 * rand())), .3 + .25 * rand(), .02 + .03 * rand(), 7, rand() < .4, .05));
                     }
                     var buttresses = 1 + (int)Math.Floor(rand() * 2);
                     for (var k = 0; k < buttresses; k++)
@@ -286,6 +286,8 @@ namespace Ski.Sim.World
             public readonly List<float> Pos = new(), Nrm = new();
             /// <summary>Per vertex: rock type, the piece's seed (0..1), height over the snow (units), the facet's own seed (0..1).</summary>
             public readonly List<float> Attr = new();
+            /// <summary>Per vertex: metres to the nearest edge of its facet.</summary>
+            public readonly List<float> Edge = new();
             public int Count => Pos.Count / 3;
         }
 
@@ -305,164 +307,180 @@ namespace Ski.Sim.World
                     BuildPiece(crag, piece, surface, mesh, columns);
         }
 
-        /// <summary>
-        /// A piece's rings, foot to top: the share of the way up and how wide. Beds of rock between them, each a little
-        /// bulged or undercut, and here and there a ledge (a ring stepped in at nearly the same height), so snow has
-        /// somewhere to lie in uneven amounts and the outline steps. Boulders are rounded instead.
-        /// </summary>
-        static (List<double> t, List<double> w) Rings(CragPiece p, bool rounded, Func<double> rand)
+        /// <summary>One flat cut: what is inside has N·p at most D (local metres-free units: u, height, v).</summary>
+        readonly struct Cut
         {
-            var t = new List<double> { 0 };
-            var w = new List<double> { 1.12 };
-            if (rounded)
+            public readonly double U, Y, V, D;
+            public Cut(double u, double y, double v, double d) { var l = Math.Sqrt(u * u + y * y + v * v); (U, Y, V, D) = (u / l, y / l, v / l, d / l); }
+            public static Cut Through(double u, double y, double v, double pu, double py, double pv) => new(u, y, v, u * pu + y * py + v * pv);
+            public double Out((double u, double y, double v) p) => U * p.u + Y * p.y + V * p.v - D;
+        }
+
+        /// <summary>
+        /// A piece as a mason would rough it out: a block cut from flat planes. Seven to nine slanting sides round its
+        /// foot, a top of two or three planes tipped the way the hill falls, and the corners between struck off at odd
+        /// angles, so its planes are few, large and all different.
+        /// </summary>
+        static List<Cut> Cuts(Crag crag, CragPiece p, double ground, double low, double top, Func<double> rand)
+        {
+            var cuts = new List<Cut> { new(0, -1, 0, -low) };
+            var rounded = crag.Kind == CragKind.Boulders;
+            var tall = top - ground;
+            // Downhill, in the piece's own frame.
+            double du = crag.Dx * p.Ux + crag.Dz * p.Uz, dv = crag.Dx * p.Uz - crag.Dz * p.Ux;
+            (double u, double v, double reach) Side(double a)
             {
-                foreach (var s in new[] { .18, .42, .66, .86, 1.0 })
-                {
-                    t.Add(s);
-                    w.Add((.5 + .58 * Math.Cos(s * 1.25)) * (1 + .08 * (rand() - .5)));
-                }
-                return (t, w);
+                double u = Math.Cos(a) / p.A, v = Math.Sin(a) / p.B, l = Math.Sqrt(u * u + v * v);
+                (u, v) = (u / l, v / l);
+                return (u, v, Math.Sqrt(p.A * p.A * u * u + p.B * p.B * v * v));
             }
-            var beds = 3 + (int)Math.Floor(rand() * 3);
-            var at = 0.0;
-            var width = 1.0;
-            for (var b = 0; b < beds; b++)
+            var sides = Math.Max(7, p.Sides);
+            for (var i = 0; i < sides; i++)
             {
-                // Uneven beds: a thick one, then thin ones.
-                var step = (1 - at) / (beds - b) * (.65 + .7 * rand());
-                if (b == beds - 1) step = 1 - at;
-                at = Math.Min(1, at + step);
-                var narrow = 1 - .62 * p.Taper * Math.Pow(at, 1.3);
-                width = narrow * (.9 + .2 * rand());
-                if (b < beds - 1 && rand() < .5)
-                {
-                    // A ledge: the bed's top, then the next bed set back from it, a hair higher.
-                    t.Add(at);
-                    w.Add(width);
-                    at = Math.Min(1, at + .015 + .02 * rand());
-                    width *= .74 + .12 * rand();
-                }
-                t.Add(at);
-                w.Add(width);
+                var (u, v, reach) = Side(2 * Math.PI * (i + .5 * (rand() - .5)) / sides);
+                var lean = (rounded ? .30 : .10) + (.10 + .45 * p.Taper) * rand();
+                var at = reach * (.80 + .14 * rand());
+                cuts.Add(Cut.Through(u, lean, v, u * at, ground, v * at));
             }
-            return (t, w);
+            var tops = p.Peaked ? 3 : 2 + (int)Math.Floor(rand() * 2);
+            var turn = 2 * Math.PI * rand();
+            for (var i = 0; i < tops; i++)
+            {
+                var a = turn + 2 * Math.PI * (i + .5 * rand()) / tops;
+                var tip = p.Peaked ? .7 + .6 * rand() : .12 + .38 * rand();
+                cuts.Add(Cut.Through(tip * Math.Cos(a) + .22 * du, 1, tip * Math.Sin(a) + .22 * dv, 0, top, 0));
+            }
+            var chips = rounded ? 7 : 4 + (int)Math.Floor(rand() * 3);
+            for (var i = 0; i < chips; i++)
+            {
+                var (u, v, reach) = Side(turn + 2 * Math.PI * (i + .7 * rand()) / chips);
+                double rise = .55 + 1.1 * rand(), up = ground + tall * (.45 + .4 * rand()), at = reach * (.62 + .22 * rand());
+                cuts.Add(Cut.Through(u, rise, v, u * at, up, v * at));
+            }
+            return cuts;
+        }
+
+        /// <summary>The faces of what is inside every cut: each its corners in order round it, and which cut it lies on.</summary>
+        static List<(int cut, List<(double u, double y, double v)> ring)> Faces(List<Cut> cuts, double reach, double low, double high)
+        {
+            var faces = new List<(int, List<(double u, double y, double v)>)>();
+            for (var f = 0; f < cuts.Count; f++)
+            {
+                var c = cuts[f];
+                // A big square on the cut, then trimmed by all the others.
+                double au = c.V, av = -c.U, al = Math.Sqrt(au * au + av * av);
+                if (al < 1e-6) (au, av, al) = (1, 0, 1);
+                (double u, double y, double v) a = (au / al, 0, av / al);
+                (double u, double y, double v) b = (c.Y * a.v - c.V * a.y, c.V * a.u - c.U * a.v, c.U * a.y - c.Y * a.u);
+                var s = 4 * (reach + high - low);
+                double mid = (low + high) / 2, off = c.D - c.Y * mid;
+                (double u, double y, double v) o = (c.U * off, mid + c.Y * off, c.V * off);
+                (double u, double y, double v) At(double i, double j) => (o.u + a.u * i + b.u * j, o.y + a.y * i + b.y * j, o.v + a.v * i + b.v * j);
+                var ring = new List<(double u, double y, double v)> { At(-s, -s), At(s, -s), At(s, s), At(-s, s) };
+                for (var k = 0; k < cuts.Count && ring.Count > 0; k++)
+                {
+                    if (k == f) continue;
+                    var kept = new List<(double u, double y, double v)>(ring.Count + 1);
+                    for (var i = 0; i < ring.Count; i++)
+                    {
+                        var p = ring[i];
+                        var q = ring[(i + 1) % ring.Count];
+                        double dp = cuts[k].Out(p), dq = cuts[k].Out(q);
+                        if (dp <= 0) kept.Add(p);
+                        if (dp < 0 != dq < 0 && Math.Abs(dp - dq) > 1e-12)
+                        {
+                            var t = dp / (dp - dq);
+                            kept.Add((p.u + t * (q.u - p.u), p.y + t * (q.y - p.y), p.v + t * (q.v - p.v)));
+                        }
+                    }
+                    ring = kept;
+                }
+                if (ring.Count >= 3) faces.Add((f, ring));
+            }
+            return faces;
         }
 
         static void BuildPiece(Crag crag, CragPiece p, Func<double, double, double> surface, Mesh mesh, List<Column> columns)
         {
             var s = (uint)(p.Seed * 4294967295.0);
             double Rand() => (s = 1664525u * s + 1013904223u) / 4294967296.0;
-            var rounded = crag.Kind == CragKind.Boulders;
-            var (levels, widths) = Rings(p, rounded, Rand);
-            int k = p.Sides, L = levels.Count;
-            var ring = new (double x, double y, double z)[L, k];
-            var angle = new double[k];
-            var reach = new double[k];
-            for (var i = 0; i < k; i++)
+            (double x, double z) Plan(double u, double v) => (p.X + u * p.Ux + v * p.Uz, p.Z + u * p.Uz - v * p.Ux);
+            double ground = surface(p.X, p.Z), high = ground, low = ground;
+            for (var i = 0; i < 12; i++)
             {
-                angle[i] = 2 * Math.PI * (i + .4 * (Rand() - .5)) / k;
-                // Jointed: some corners stand well out and some cut back, the same all the way up (vertical arêtes).
-                reach[i] = rounded ? .85 + .25 * Rand() : .7 + .5 * Rand();
+                double a = i * Math.PI / 6;
+                var (x, z) = Plan(p.A * Math.Cos(a), p.B * Math.Sin(a));
+                var y = surface(x, z);
+                high = Math.Max(high, y);
+                low = Math.Min(low, y);
             }
-            // The foot follows the snow; the top stands over the highest of it, so the downhill face is the tall one.
-            double high = surface(p.X, p.Z);
-            var foot = new double[k];
-            for (var i = 0; i < k; i++)
-            {
-                double ca = Math.Cos(angle[i]), sa = Math.Sin(angle[i]);
-                double u = p.A * reach[i] * ca, v = p.B * reach[i] * sa;
-                double x = p.X + u * p.Ux + v * p.Uz, z = p.Z + u * p.Uz - v * p.Ux;
-                foot[i] = surface(x, z);
-                high = Math.Max(high, foot[i]);
-            }
-            // A broken top: each corner its own height, so the top tilts and steps.
-            var tops = new double[k];
-            for (var i = 0; i < k; i++) tops[i] = high + p.Height * (p.Peaked ? .7 + .25 * Rand() : rounded ? .9 + .15 * Rand() : .74 + .36 * Rand());
-            // Each bed's tilt: its rings rise a little to one side.
-            var tilts = new double[L];
-            var tiltA = new double[L];
-            for (var j = 0; j < L; j++) { tilts[j] = j == 0 || j == L - 1 ? 0 : .05 * Rand(); tiltA[j] = 2 * Math.PI * Rand(); }
-            for (var j = 0; j < L; j++)
-            {
-                var t = levels[j];
-                double lx = p.Lean * t * t * crag.Dx, lz = p.Lean * t * t * crag.Dz;
-                for (var i = 0; i < k; i++)
-                {
-                    var w = widths[j] * reach[i] * (j == 0 ? 1 : .9 + .18 * Rand());
-                    var turn = j == 0 ? 0 : .1 * (Rand() - .5);
-                    double ca = Math.Cos(angle[i] + turn), sa = Math.Sin(angle[i] + turn);
-                    double u = p.A * w * ca, v = p.B * w * sa;
-                    double x = p.X + u * p.Ux + v * p.Uz + lx, z = p.Z + u * p.Uz - v * p.Ux + lz;
-                    var bottom = Math.Min(foot[i], surface(x, z)) - p.Sink;
-                    var tilt = tilts[j] * Math.Cos(angle[i] - tiltA[j]);
-                    var y = j == 0 ? bottom : bottom + (tops[i] - bottom) * Math.Min(1, t + tilt);
-                    ring[j, i] = (x, y, z);
-                }
-                // Keep every ring above the one below it, corner by corner, so no facet folds back.
-                if (j > 0)
-                    for (var i = 0; i < k; i++)
-                        if (ring[j, i].y < ring[j - 1, i].y + 1e-4) ring[j, i].y = ring[j - 1, i].y + 1e-4;
-            }
-            double capY = 0;
-            for (var i = 0; i < k; i++) capY += ring[L - 1, i].y / k;
-            capY += p.Height * (p.Peaked ? .18 : rounded ? .06 : .02 * Rand());
-            var axis = (p.X + p.Lean * crag.Dx, capY, p.Z + p.Lean * crag.Dz);
+            // It sits in the slope rather than standing up from its uphill edge, so a steep pitch does not make a post of it.
+            var top = ground + .3 * (high - ground) + p.Height;
+            low -= p.Sink + .02;
+            var cuts = Cuts(crag, p, ground, low, top, Rand);
             var type = (float)(int)crag.Type;
             var pieceSeed = (float)p.Seed;
-            void Tri((double x, double y, double z) a, (double x, double y, double z) b, (double x, double y, double z) c, double ax, double ay, double az, float facet)
+            var peak = double.MinValue;
+            foreach (var (cut, ring) in Faces(cuts, Math.Max(p.A, p.B), low, top))
             {
-                double ux = b.x - a.x, uy = b.y - a.y, uz = b.z - a.z, vx = c.x - a.x, vy = c.y - a.y, vz = c.z - a.z;
-                double nx = uy * vz - uz * vy, ny = uz * vx - ux * vz, nz = ux * vy - uy * vx;
-                var l = Math.Sqrt(nx * nx + ny * ny + nz * nz);
-                if (l < 1e-12) return;
-                nx /= l; ny /= l; nz /= l;
-                // Outward: away from the piece's axis at the facet's height.
-                double mx = (a.x + b.x + c.x) / 3 - ax, my = (a.y + b.y + c.y) / 3 - ay, mz = (a.z + b.z + c.z) / 3 - az;
-                if (nx * mx + ny * my + nz * mz < 0) { (b, c) = (c, b); nx = -nx; ny = -ny; nz = -nz; }
-                foreach (var q in new[] { a, b, c })
+                var facet = (float)Rand();
+                foreach (var q in ring) peak = Math.Max(peak, q.y);
+                if (cut == 0) continue; // the underside is in the snow
+                var c = cuts[cut];
+                double nx = c.U * p.Ux + c.V * p.Uz, nz = c.U * p.Uz - c.V * p.Ux;
+                (double u, double y, double v) mid = (0, 0, 0);
+                foreach (var q in ring) mid = (mid.u + q.u / ring.Count, mid.y + q.y / ring.Count, mid.v + q.v / ring.Count);
+                // How far the middle is from the nearest edge: what the paint measures an arris by.
+                var inner = double.MaxValue;
+                for (var i = 0; i < ring.Count; i++)
                 {
-                    mesh.Pos.Add((float)q.x); mesh.Pos.Add((float)q.y); mesh.Pos.Add((float)q.z);
-                    mesh.Nrm.Add((float)nx); mesh.Nrm.Add((float)ny); mesh.Nrm.Add((float)nz);
-                    mesh.Attr.Add(type); mesh.Attr.Add(pieceSeed); mesh.Attr.Add((float)(q.y - surface(q.x, q.z))); mesh.Attr.Add(facet);
+                    var a = ring[i];
+                    var b = ring[(i + 1) % ring.Count];
+                    double eu = b.u - a.u, ey = b.y - a.y, ev = b.v - a.v, el = Math.Sqrt(eu * eu + ey * ey + ev * ev);
+                    if (el < 1e-9) continue;
+                    double mu = mid.u - a.u, my = mid.y - a.y, mv = mid.v - a.v;
+                    double cu = ey * mv - ev * my, cy = ev * mu - eu * mv, cv = eu * my - ey * mu;
+                    inner = Math.Min(inner, Math.Sqrt(cu * cu + cy * cy + cv * cv) / el);
+                }
+                void Corner((double u, double y, double v) q, double edge)
+                {
+                    var (x, z) = Plan(q.u, q.v);
+                    mesh.Pos.Add((float)x); mesh.Pos.Add((float)q.y); mesh.Pos.Add((float)z);
+                    mesh.Nrm.Add((float)nx); mesh.Nrm.Add((float)c.Y); mesh.Nrm.Add((float)nz);
+                    mesh.Attr.Add(type); mesh.Attr.Add(pieceSeed); mesh.Attr.Add((float)(q.y - surface(x, z))); mesh.Attr.Add(facet);
+                    mesh.Edge.Add((float)(edge / M));
+                }
+                for (var i = 0; i < ring.Count; i++)
+                {
+                    var a = ring[i];
+                    var b = ring[(i + 1) % ring.Count];
+                    var (ax, az) = Plan(a.u, a.v);
+                    var (bx, bz) = Plan(b.u, b.v);
+                    var (mx, mz) = Plan(mid.u, mid.v);
+                    double ux = bx - ax, uy = b.y - a.y, uz = bz - az, vx = mx - ax, vy = mid.y - a.y, vz = mz - az;
+                    var turn = (uy * vz - uz * vy) * nx + (uz * vx - ux * vz) * c.Y + (ux * vy - uy * vx) * nz;
+                    if (Math.Abs(turn) < 1e-9) continue;
+                    if (turn > 0) { Corner(a, 0); Corner(b, 0); }
+                    else { Corner(b, 0); Corner(a, 0); }
+                    Corner(mid, inner);
                 }
             }
-            for (var j = 0; j < L - 1; j++)
+            if (columns == null) return;
+            // Its outline where it leaves the snow.
+            var foot = new (double x, double z)[16];
+            for (var i = 0; i < foot.Length; i++)
             {
-                var my = 0.0;
-                for (var i = 0; i < k; i++) my += ring[j, i].y + ring[j + 1, i].y;
-                my /= 2 * k;
-                double ax = p.X + p.Lean * crag.Dx * levels[j], az = p.Z + p.Lean * crag.Dz * levels[j];
-                for (var i = 0; i < k; i++)
+                double a = 2 * Math.PI * i / foot.Length, r = 1.15;
+                for (; r > .3; r -= .05)
                 {
-                    var i2 = (i + 1) % k;
-                    // One painted plane a side of a bed: both its triangles take the same tone.
-                    var facet = (float)Rand();
-                    // Split each side along one diagonal or the other, so the facets do not read as a regular prism.
-                    if (((i + j) & 1) == 0)
-                    {
-                        Tri(ring[j, i], ring[j, i2], ring[j + 1, i2], ax, my, az, facet);
-                        Tri(ring[j, i], ring[j + 1, i2], ring[j + 1, i], ax, my, az, facet);
-                    }
-                    else
-                    {
-                        Tri(ring[j, i], ring[j, i2], ring[j + 1, i], ax, my, az, facet);
-                        Tri(ring[j, i2], ring[j + 1, i2], ring[j + 1, i], ax, my, az, facet);
-                    }
+                    double u = r * p.A * Math.Cos(a), v = r * p.B * Math.Sin(a), roof = double.MaxValue;
+                    foreach (var c in cuts) if (c.Y > 1e-6) roof = Math.Min(roof, (c.D - c.U * u - c.V * v) / c.Y);
+                    var (x, z) = Plan(u, v);
+                    if (roof > surface(x, z) + .3 * M) break;
                 }
+                foot[i] = Plan(r * p.A * Math.Cos(a), r * p.B * Math.Sin(a));
             }
-            for (var i = 0; i < k; i++)
-                Tri(ring[L - 1, i], ring[L - 1, (i + 1) % k], axis, axis.Item1, axis.Item2 - p.Height, axis.Item3, (float)Rand());
-            if (columns != null)
-            {
-                var foot1 = new (double x, double z)[k];
-                double top = capY;
-                for (var i = 0; i < k; i++)
-                {
-                    foot1[i] = (ring[1, i].x, ring[1, i].z);
-                    top = Math.Max(top, ring[L - 1, i].y);
-                }
-                columns.Add(new Column { Ring = foot1, Top = top });
-            }
+            columns.Add(new Column { Ring = foot, Top = peak });
         }
     }
 }

@@ -13,17 +13,6 @@ namespace Ski.Game
         bool Pressed(SkiCommand command);
     }
 
-    /// <summary>An input with a menu (the phone's): a view to drop at, a ski, and whether it is open (the game pauses).
-    /// The keyboard's are the footer's chips and 1 2 3.</summary>
-    public interface ISkiMenu
-    {
-        /// <summary>A view (index into the session's views) picked since last asked.</summary>
-        bool TakeDrop(out int view);
-        /// <summary>A ski (index into Skis.All) picked since last asked.</summary>
-        bool TakeSki(out int ski);
-        bool Open { get; }
-    }
-
     /// <summary>The keyboard, through the Input System (view.js keydown / keyup).</summary>
     public sealed class KeyboardSkiInput : ISkiInput
     {

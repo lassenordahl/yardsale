@@ -92,7 +92,7 @@ namespace Ski.Game
             // Beyond the web game: bouncier gates, and a clock from the first gate to the finish line.
             if (Session.Gates != null) Session.Gates.Spring = GateSpring.Bouncy;
             Race = new RaceClock(world.Courses, world.Runs);
-            hudRace = new HudRace(hud.TopLeft, Race, MobileTier.Phone ? "MENU › RETRY" : "G");
+            hudRace = new HudRace(hud.TopLeft, Race, "G");
             Session.Drop("Summit");
             EffectsView.Attach(this, rig.transform); // M8-lights hook: spray, the skier's shadow, chevrons, N for night
             Ready = true;
@@ -152,12 +152,6 @@ namespace Ski.Game
             if (Input.Pressed(SkiCommand.Ski1)) hud.PickSki(0);
             if (Input.Pressed(SkiCommand.Ski2)) hud.PickSki(1);
             if (Input.Pressed(SkiCommand.Ski3)) hud.PickSki(2);
-            // The phone's menu: a view to drop at, a ski.
-            if (Input is ISkiMenu menu)
-            {
-                if (menu.TakeDrop(out var view) && view < Session.Views.Count) Session.Drop(Session.Views[view].name);
-                if (menu.TakeSki(out var pick)) hud.PickSki(pick);
-            }
             if (Input.Pressed(SkiCommand.Feel)) hud.ToggleFeel();
             if (Input.Pressed(SkiCommand.CameraPanel)) hud.CameraPanel = !hud.CameraPanel;
         }

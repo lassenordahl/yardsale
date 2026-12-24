@@ -1,0 +1,140 @@
+using System;
+using System.Collections;
+using System.Collections.Generic;
+using System.IO;
+using Ski.Sim;
+using Ski.Sim.World;
+using UnityEngine;
+
+namespace Ski.Game
+{
+    /// <summary>
+    /// <c>trees</c>: a stand of trees close by, to judge how they are painted (<c>-ski-trees N</c> picks the style,
+    /// <c>-ski-form N</c> the form looked for, <c>-ski-cam-dist</c> in tree heights). <c>trailmap</c>: the whole mountain as
+    /// the trail map sees it, from across the valley, with <c>map.json</c> beside it saying where the drops, runs,
+    /// lifts and trees fall in the picture; tools/assets/trail_map.py paints the menu's map from the pair.
+    /// </summary>
+    public static class MapShots
+    {
+        [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.BeforeSceneLoad)]
+        public static void Register()
+        {
+            ShotCapture.Shots["trees"] = _ => TreesShot();
+            ShotCapture.Shots["trailmap"] = c => TrailMap(c.Output);
+        }
+
+        static IEnumerator Raise(Action<Mountain> up, double radius)
+        {
+            var mountain = Mountain.Build(LaunchArgs.Float("-ski-seed", 178));
+            mountain.Radius = radius;
+            while (!mountain.Core.Ready)
+            {
+                if (mountain.Core.Failure != null) yield break;
+                yield return null;
+            }
+            up(mountain);
+        }
+
+        static IEnumerator Settle(Mountain mountain)
+        {
+            var start = Time.realtimeSinceStartup;
+            while (!mountain.TilesReady && Time.realtimeSinceStartup - start < 45) yield return null;
+            for (var i = 0; i < 40; i++) yield return null; // the forest and resort come up the frame after the core
+        }
+
+        static IEnumerator TreesShot()
+        {
+            Mountain mountain = null;
+            yield return Raise(m => mountain = m, 8);
+            if (mountain == null) yield break;
+            while (mountain.Forest == null) yield return null;
+            var want = (TreeForm)LaunchArgs.Int("-ski-form", 0);
+            Ski.Sim.World.Tree best = default;
+            var most = -1;
+            foreach (var grove in mountain.Groves.Map.Values)
+                for (var i = 0; i < grove.Length; i += 3)
+                {
+                    var t = grove[i];
+                    if (t.Form != want || t.Debris || t.H < .16 || t.Light < .6 || t.Z < 1) continue;
+                    var near = 0;
+                    foreach (var o in grove)
+                        if (!o.Debris && Math.Abs(o.X - t.X) < .5 && Math.Abs(o.Z - t.Z) < .5) near++;
+                    near = Math.Min(near, 14);
+                    if (near > most) { most = near; best = t; }
+                }
+            if (most < 0) { Debug.LogError($"[Ski] Trees shot: no {want}."); yield break; }
+            var at = SceneUnits.Point(best.X, best.Y + best.H * .42, best.Z);
+            mountain.Focus = at;
+            var camera = Stage.Camera;
+            float d = LaunchArgs.Float("-ski-cam-dist", 4) * (float)(best.H / Units.Metre), tilt = LaunchArgs.Float("-ski-cam-tilt", 32) * Mathf.Deg2Rad;
+            var down = new Vector3(at.x, 0, at.z).normalized;
+            camera.fieldOfView = 40;
+            camera.nearClipPlane = .5f;
+            camera.transform.position = at + down * (d * Mathf.Cos(tilt)) + Vector3.up * (d * Mathf.Sin(tilt));
+            camera.transform.LookAt(at);
+            yield return Settle(mountain);
+            Debug.Log($"[Ski] Trees shot: {Forest.Style} {want}, {most} near, {best.H / Units.Metre:0} m tall.");
+        }
+
+        static IEnumerator TrailMap(string output)
+        {
+            Mountain mountain = null;
+            yield return Raise(m => mountain = m, 44);
+            if (mountain == null) yield break;
+            while (mountain.Forest == null) yield return null;
+            var summit = mountain.Summit();
+            mountain.Focus = summit;
+            var camera = Stage.Camera;
+            float turn = LaunchArgs.Float("-ski-cam-turn", 0) * Mathf.Deg2Rad, back = LaunchArgs.Float("-ski-cam-dist", 1500), up = LaunchArgs.Float("-ski-cam-up", 250);
+            camera.fieldOfView = LaunchArgs.Float("-ski-fov", 50);
+            camera.farClipPlane = 9000;
+            camera.transform.position = summit + new Vector3(Mathf.Sin(turn) * back, up, -Mathf.Cos(turn) * back);
+            camera.transform.LookAt(summit + new Vector3(0, -LaunchArgs.Float("-ski-cam-look", 330), 0));
+            camera.transform.position += camera.transform.right * LaunchArgs.Float("-ski-cam-side", 0);
+            yield return Settle(mountain);
+            var w = mountain.Core.World;
+            var eye = camera.transform.position;
+            // Where a place falls in the picture (0..1, y down) and how many of the picture's heights a metre spans
+            // there, or null when the mountain stands in front of it.
+            List<object> At(double x, double z, double lift)
+            {
+                var p = SceneUnits.Point(x, w.Surface(x, z), z) + Vector3.up * (float)lift;
+                var v = camera.WorldToViewportPoint(p);
+                if (v.z <= 0 || v.x < -.05f || v.x > 1.05f || v.y < -.05f || v.y > 1.05f) return null;
+                for (var i = 1; i < 60; i++)
+                {
+                    var q = Vector3.Lerp(p, eye, i / 90f * i / 60f);
+                    var (mx, _, mz) = SceneUnits.ToSim(q);
+                    if (SceneUnits.Point(mx, w.Surface(mx, mz), mz).y > q.y + 4) return null;
+                }
+                var metre = 1 / (2 * v.z * Mathf.Tan(camera.fieldOfView * Mathf.Deg2Rad / 2));
+                return new List<object> { Math.Round(v.x, 4), Math.Round(1 - v.y, 4), Math.Round(metre, 6) };
+            }
+            var pins = new Dictionary<string, object>();
+            void Pin(string name, double x, double z) { var at = At(x, z, 6); if (at != null) pins[name] = at; }
+            foreach (var (name, x, z, _) in Ski.Sim.Play.SkiSession.Presets) Pin(name, x, z);
+            foreach (var (name, spot) in w.Landmarks) if (spot is { } q) Pin(name, q.x, q.z);
+            foreach (var (name, drop) in w.Drops) Pin(name, drop.X, drop.Z);
+            var runs = new List<object>();
+            foreach (var run in w.Runs)
+            {
+                var line = new List<object>();
+                for (double d = 0; d < run.Length; d += .15) { var r = run.At(d); line.Add(At(r.X, r.Z, 1)); }
+                runs.Add(line);
+            }
+            var lifts = new List<object>();
+            foreach (var route in w.Routes)
+            {
+                var line = new List<object>();
+                foreach (var t in route) line.Add(At(t.X, t.Z, 10));
+                lifts.Add(line);
+            }
+            var trees = new List<object>();
+            foreach (var grove in mountain.Groves.Map.Values)
+                foreach (var t in grove)
+                    if (!t.Debris && At(t.X, t.Z, 5) is { } at) { at.Add(Math.Round(t.H / Units.Metre, 1)); at.Add((double)(int)t.Form); trees.Add(at); }
+            File.WriteAllText(Path.Combine(output, "map.json"), Json.Write(new Dictionary<string, object> { ["pins"] = pins, ["runs"] = runs, ["lifts"] = lifts, ["trees"] = trees }));
+            Debug.Log($"[Ski] Trail map: {pins.Count} pins, {trees.Count} trees, {runs.Count} runs, {mountain.Tiles.Live} tiles.");
+        }
+    }
+}

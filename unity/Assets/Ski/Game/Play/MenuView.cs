@@ -1,0 +1,350 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using Ski.Sim;
+using Ski.Sim.Play;
+using Ski.Sim.Ride;
+using UnityEngine;
+using UnityEngine.UIElements;
+
+namespace Ski.Game
+{
+    /// <summary>
+    /// The phone's screens (<see cref="MenuFlow"/> says which is up), kept to what a skier needs: the title, pause, the
+    /// trail map to pick a line from, the skis, a few settings, how to ski. The painted mountain is behind them and the
+    /// words are on signs, set down its middle. Built once, laid out by Yardsale.uss, printed by <see cref="Paintwork"/>.
+    /// It holds no rules: a tap calls the game.
+    /// </summary>
+    public sealed class MenuView
+    {
+        public readonly MenuFlow Flow = new();
+        public readonly VisualElement Root;
+
+        readonly SkiGame game;
+        readonly SkiHud hud;
+        readonly Paintwork paint;
+        readonly Dictionary<MenuScreen, VisualElement> screens = new();
+        readonly VisualElement map, block;
+        readonly List<Action> refresh = new();
+        readonly List<VisualElement> pinMarks = new();
+        VisualElement pins, legend, titleLogo;
+        double[] spotX, spotY, pinX, pinY;
+
+        public MenuView(VisualElement parent, SkiGame game, SkiHud hud, Paintwork paint)
+        {
+            (this.game, this.hud, this.paint) = (game, hud, paint);
+            Root = Box(parent, "menus");
+            paint.Print(Root);
+            map = Box(Root, "fill");
+            paint.Map(map);
+            block = Box(Root, "fill"); // takes every finger that misses a button
+            Title(); Pause(); Mountain(); SkiRack(); Settings(); HowTo(); Feel();
+            Flow.Changed += Show;
+            Show(MenuScreen.None);
+        }
+
+        // --- pieces ---
+
+        static VisualElement Box(VisualElement parent, params string[] classes)
+        {
+            var e = new VisualElement();
+            foreach (var c in classes) e.AddToClassList(c);
+            parent.Add(e);
+            return e;
+        }
+
+        VisualElement Screen_(MenuScreen screen) => screens[screen] = Box(Root, "screen", "on-" + screen.ToString().ToLowerInvariant());
+
+        Label Say(VisualElement parent, string text, Func<Palette, uint> ink, params string[] classes)
+        {
+            var l = new Label(text) { pickingMode = PickingMode.Ignore };
+            l.AddToClassList("say");
+            foreach (var c in classes) l.AddToClassList(c);
+            parent.Add(l);
+            if (ink != null) paint.Ink(l, ink);
+            return l;
+        }
+
+        Label Head(VisualElement parent, string text, Func<Palette, uint> ink, params string[] classes)
+        {
+            var l = Say(parent, text, ink, classes);
+            l.AddToClassList("head");
+            paint.Head(l);
+            return l;
+        }
+
+        static Button Tap(VisualElement parent, Action click, params string[] classes)
+        {
+            var b = new Button(click) { focusable = false };
+            b.AddToClassList("tap");
+            foreach (var c in classes) b.AddToClassList(c);
+            parent.Add(b);
+            return b;
+        }
+
+        /// <summary>The one thing most people came to this screen to do.</summary>
+        void Main(VisualElement parent, string word, Action click)
+        {
+            var b = Tap(parent, click, "main-sign");
+            paint.Button(b);
+            Head(b, word, p => p.OnPrimary);
+        }
+
+        /// <summary>One sign, a few ways off it, side by side.</summary>
+        void Strip(VisualElement parent, params (string word, Action click)[] ways)
+        {
+            var strip = Box(parent, "strip");
+            paint.Plate(strip);
+            for (var i = 0; i < ways.Length; i++)
+            {
+                if (i > 0) paint.Fill(Box(strip, "strip-rule"), p => p.OnPlate, .45f);
+                Head(Tap(strip, ways[i].click, "strip-way"), ways[i].word, p => p.OnPlate);
+            }
+        }
+
+        /// <summary>A screen's name across the top, the way back at its left.</summary>
+        void Header(VisualElement screen, string name)
+        {
+            var bar = Box(screen, "header-sign");
+            paint.Plate(bar);
+            Head(bar, name, p => p.OnPlate);
+            var back = Tap(bar, Flow.Back, "back");
+            back.generateVisualContent += ctx =>
+            {
+                float x = back.layout.width / 2, y = back.layout.height / 2;
+                var p = ctx.painter2D;
+                p.strokeColor = Paintwork.Rgb(paint.Palette.OnPlate);
+                p.lineWidth = 2.6f;
+                p.BeginPath(); p.MoveTo(new Vector2(x + 4, y - 8)); p.LineTo(new Vector2(x - 4, y)); p.LineTo(new Vector2(x + 4, y + 8)); p.Stroke();
+            };
+            paint.Job(back.MarkDirtyRepaint);
+        }
+
+        /// <summary>A sheet in the middle of what is left under the header.</summary>
+        VisualElement Sheet(VisualElement screen, params string[] classes)
+        {
+            var sheet = Box(Box(screen, "middle"), "sheet");
+            foreach (var c in classes) sheet.AddToClassList(c);
+            paint.Sheet(sheet);
+            return sheet;
+        }
+
+        /// <summary>One of several: filled in when it is the one on.</summary>
+        void Choice(VisualElement parent, Func<bool> on, Action pick, string word, string about, params string[] classes)
+        {
+            var b = Tap(parent, () => { pick(); Refresh(); }, classes);
+            b.AddToClassList("choice");
+            var words = new List<Label>();
+            if (about != null) { words.Add(Head(b, word, null)); words.Add(Say(b, about, null, "small")); }
+            else words.Add(Say(b, word, null));
+            void Show()
+            {
+                var chosen = on();
+                b.style.backgroundColor = (Color)Paintwork.Rgb(paint.Palette.Plate, chosen ? 1 : 0);
+                foreach (var w in words) w.style.color = (Color)Paintwork.Rgb(chosen ? paint.Palette.OnPlate : paint.Palette.Ink);
+            }
+            refresh.Add(Show);
+            paint.Job(() => { b.style.borderTopColor = b.style.borderBottomColor = b.style.borderLeftColor = b.style.borderRightColor = (Color)Paintwork.Rgb(paint.Palette.Ink); Show(); });
+        }
+
+        void Choices(VisualElement sheet, string name, params (string word, Func<bool> on, Action pick)[] ways)
+        {
+            Head(sheet, name, p => p.Ink, "label");
+            var row = Box(sheet, "choices");
+            foreach (var (word, on, pick) in ways) Choice(row, on, pick, word, null, "segment");
+        }
+
+        void Refresh() { foreach (var r in refresh) r(); }
+
+        void Go(Action act) { act(); Flow.Close(); }
+
+        (string, Action)[] Ways() => new (string, Action)[]
+        {
+            ("TRAIL MAP", () => Flow.Push(MenuScreen.Mountain)), ("SKIS", () => Flow.Push(MenuScreen.Skis)), ("SETTINGS", () => Flow.Push(MenuScreen.Settings)),
+        };
+
+        // --- screens ---
+
+        void Title()
+        {
+            var s = Screen_(MenuScreen.Title);
+            s.Add(titleLogo = paint.Logo());
+            Box(s, "grow").pickingMode = PickingMode.Ignore;
+            Main(s, "DROP IN", Flow.Close);
+            Strip(s, Ways());
+        }
+
+        void Pause()
+        {
+            var s = Screen_(MenuScreen.Pause);
+            var sheet = Sheet(s, "pause-sheet");
+            Head(sheet, "PAUSED", p => p.Ink, "big");
+            var run = Say(sheet, "", p => p.Ink, "small");
+            refresh.Add(() => run.text = $"{JsMath.Round(game.Session.DistanceM / 10) * 10:N0} m skied");
+            Main(sheet, "KEEP SKIING", Flow.Close);
+            Strip(sheet, Ways());
+        }
+
+        void Mountain()
+        {
+            var s = Screen_(MenuScreen.Mountain);
+            pins = Box(s, "fill");
+            pins.pickingMode = PickingMode.Ignore;
+            pins.generateVisualContent += Leaders;
+            pins.RegisterCallback<GeometryChangedEvent>(_ => PlacePins());
+            Header(s, "TRAIL MAP");
+            Box(s, "grow").pickingMode = PickingMode.Ignore;
+            legend = Box(s, "legend");
+            paint.Sheet(legend);
+            legend.RegisterCallback<GeometryChangedEvent>(_ => PlacePins());
+            var scroll = new ScrollView(ScrollViewMode.Vertical) { verticalScrollerVisibility = ScrollerVisibility.Hidden, horizontalScrollerVisibility = ScrollerVisibility.Hidden };
+            scroll.AddToClassList("legend-list");
+            legend.Add(scroll);
+            var spots = game.Seed == TrailMap.PaintedSeed ? Json.Parse(Resources.Load<TextAsset>("UI/Map/pins").text) as Dictionary<string, object> : null;
+            var xs = new List<double>();
+            var ys = new List<double>();
+            // Easiest first, as a legend lists them.
+            var number = 0;
+            foreach (var name in game.Session.Views.Select(v => v.name).OrderBy(n => TrailMap.Entry(n).sign))
+            {
+                var (label, sign) = TrailMap.Entry(name);
+                var drop = name;
+                var n = (++number).ToString();
+                var row = Tap(scroll.contentContainer, () => Go(() => game.Session.Drop(drop)), "trail");
+                Number(row, n, "trail-number");
+                row.Add(Paintwork.Mark(sign, 14));
+                Say(row, label, p => p.Ink, "trail-name");
+                if (spots == null || !spots.TryGetValue(name, out var o) || o is not List<object> at) continue;
+                var pin = Tap(pins, () => Go(() => game.Session.Drop(drop)), "pin");
+                Number(pin, n, "pin-number");
+                pinMarks.Add(pin);
+                xs.Add(Json.Num(at[0]));
+                ys.Add(Json.Num(at[1]));
+            }
+            (spotX, spotY) = (xs.ToArray(), ys.ToArray());
+        }
+
+        /// <summary>A place's number, as the map and its legend both show it.</summary>
+        void Number(VisualElement parent, string n, string class_)
+        {
+            var dot = Box(parent, class_);
+            dot.pickingMode = PickingMode.Ignore;
+            paint.Fill(dot, p => p.Plate);
+            Say(dot, n, p => p.OnPlate, "small");
+        }
+
+        /// <summary>The pins where the painted map shows their drops (it fills the screen, cropped at the sides or the
+        /// bottom), moved apart so each can be tapped.</summary>
+        void PlacePins()
+        {
+            float w = pins.layout.width, h = pins.layout.height;
+            if (!(w > 0) || !(legend.layout.y > 0) || spotX.Length == 0) return;
+            const float aspect = 900f / 1948;
+            float mapW = Mathf.Max(w, h * aspect), mapH = mapW / aspect, left = (w - mapW) / 2;
+            pinX = new double[spotX.Length];
+            pinY = new double[spotX.Length];
+            for (var i = 0; i < spotX.Length; i++) (pinX[i], pinY[i]) = (left + spotX[i] * mapW, spotY[i] * mapH);
+            TrailMap.Spread(pinX, pinY, 34, 24, h * .19, w - 24, legend.layout.y - 20);
+            for (var i = 0; i < pinMarks.Count; i++) (pinMarks[i].style.left, pinMarks[i].style.top) = ((float)pinX[i], (float)pinY[i]);
+            pins.MarkDirtyRepaint();
+        }
+
+        void Leaders(MeshGenerationContext ctx)
+        {
+            if (pinX == null) return;
+            float w = pins.layout.width, h = pins.layout.height, mapW = Mathf.Max(w, h * 900 / 1948), mapH = mapW * 1948 / 900, left = (w - mapW) / 2;
+            var p = ctx.painter2D;
+            for (var i = 0; i < pinX.Length; i++)
+            {
+                var spot = new Vector2(left + (float)spotX[i] * mapW, (float)spotY[i] * mapH);
+                p.strokeColor = p.fillColor = Paintwork.Rgb(paint.Palette.Plate);
+                p.lineWidth = 1.6f;
+                p.BeginPath(); p.MoveTo(spot); p.LineTo(new Vector2((float)pinX[i], (float)pinY[i])); p.Stroke();
+                p.BeginPath(); p.Arc(spot, 3, 0, 360); p.Fill();
+            }
+        }
+
+        void SkiRack()
+        {
+            var s = Screen_(MenuScreen.Skis);
+            Header(s, "SKIS");
+            var sheet = Sheet(s);
+            for (var i = 0; i < Skis.All.Length; i++)
+            {
+                var index = i;
+                Choice(sheet, () => hud.SkiIndex == index, () => hud.PickSki(index), Skis.All[i].Name.ToUpperInvariant(), ShellText.SkiFor(Skis.Ids[i]), "ski");
+            }
+        }
+
+        void Settings()
+        {
+            var s = Screen_(MenuScreen.Settings);
+            Header(s, "SETTINGS");
+            var sheet = Sheet(s);
+            var cam = game.Chase.Cam;
+            (string, Func<bool>, Action) View(string name, double scale)
+            {
+                var d = CameraSettings.PhoneDistance(scale);
+                return (name, () => Math.Abs(cam.Distance - d) < .02, () => { cam.Distance = d; game.SaveCamera(); });
+            }
+            (string, Func<bool>, Action) Hour(string name, double hour) => (name, () => Math.Abs(Stage.Time.Hour - hour) < 1.5, () => Stage.SetHour(hour));
+            (string, Func<bool>, Action) Signs(int k) => (MenuTheme.Palettes[k].Name, () => paint.Style == k, () => { paint.Set(k); SkiPrefs.SaveSigns(k); });
+            Choices(sheet, "CAMERA", View("Close", CameraSettings.PhoneClose), View("Medium", CameraSettings.PhoneMid), View("Far", CameraSettings.PhoneFar));
+            Choices(sheet, "LIGHT", Hour("Dawn", TimeOfDay_.Dawn), Hour("Midday", TimeOfDay_.Midday), Hour("Dusk", TimeOfDay_.Dusk), Hour("Night", TimeOfDay_.Night));
+            Choices(sheet, "SIGNS", Signs(0), Signs(1), Signs(2));
+            Strip(sheet, ("HOW TO SKI", () => Flow.Push(MenuScreen.HowTo)), ("TUNE FEEL", () => Flow.Push(MenuScreen.Feel)));
+            // The App Store wants the privacy policy reachable inside the app (guideline 5.1.1).
+            Say(Tap(sheet, () => Application.OpenURL(SkiHud.PrivacyPolicyUrl), "link"), "Privacy policy", p => p.Ink, "small");
+        }
+
+        /// <summary>The hours the light can be set to on the phone (a desktop has a dial).</summary>
+        static class TimeOfDay_
+        {
+            public const double Dawn = Ski.Sim.Look.TimeOfDay.Sunrise, Midday = 12, Dusk = 18, Night = 22;
+        }
+
+        void HowTo()
+        {
+            var s = Screen_(MenuScreen.HowTo);
+            Header(s, "HOW TO SKI");
+            var sheet = Sheet(s);
+            foreach (var (what, how) in ShellText.PhoneMoves)
+            {
+                Head(sheet, what, p => p.Ink, "label");
+                Say(sheet, how, p => p.Ink);
+            }
+        }
+
+        void Feel() => Header(Screen_(MenuScreen.Feel), "FEEL");
+
+        // --- the frame ---
+
+        void Show(MenuScreen screen)
+        {
+            Root.EnableInClassList("hidden", screen == MenuScreen.None);
+            foreach (var (key, e) in screens) e.EnableInClassList("hidden", key != screen);
+            // The painted mountain is behind everything but pause and the feel panel, which are over the real one.
+            map.EnableInClassList("hidden", screen is MenuScreen.Pause or MenuScreen.Feel);
+            hud.ShowFeel(screen == MenuScreen.Feel);
+            if (screen != MenuScreen.None) Refresh();
+        }
+
+        /// <summary>The logo pictures are 1024 by 640.</summary>
+        public static void FitLogo(VisualElement logo, float width) => (logo.style.width, logo.style.height) = (width, width / 1.6f);
+
+        /// <summary>The safe area, in panel units.</summary>
+        public void Inset(float left, float top, float right, float bottom)
+        {
+            foreach (var e in screens.Values)
+            {
+                // The same at both sides, so the middle of a sign is the middle of the screen.
+                e.style.paddingLeft = e.style.paddingRight = Mathf.Max(left, right) + 20;
+                e.style.paddingTop = top + 10;
+                e.style.paddingBottom = bottom + 18;
+            }
+            // As big as the sky over the painted summit allows, on any phone.
+            float w = Root.layout.width, sky = Root.layout.height * .30f - top - 10;
+            if (w > 0 && sky > 0) FitLogo(titleLogo, Mathf.Min(w * .88f, sky * 1.6f));
+        }
+    }
+}

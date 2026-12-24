@@ -35,14 +35,14 @@ namespace Ski.Game
 
         /// <summary>Where the camera sliders are kept. Version 2 (playtest 2) came with new defaults (a wider lens, the
         /// camera closer): what an install saved under the old key held the old defaults, so it is left behind.</summary>
-        const string CameraStore = "ski-camera-v2";
+        static string CameraStore => MobileTier.Phone ? "ski-camera-phone-v3" : "ski-camera-v2"; // v3: playtest 3 came closer
 
         /// <summary>The camera nobody has touched. view.js SKI_DISTANCE holds a phone twice as close as a desktop (5.5, not
-        /// 11); the same half here, of the owner's wider-lens distance.</summary>
+        /// 11); playtest 3 brought it closer still (<see cref="CameraSettings.PhoneMid"/>).</summary>
         public static CameraSettings DefaultCamera()
         {
             var cam = new CameraSettings();
-            if (MobileTier.Phone) cam.Distance *= 5.5 / CameraSettings.WebDistance;
+            if (MobileTier.Phone) cam.Distance = CameraSettings.PhoneDistance(CameraSettings.PhoneMid);
             return cam;
         }
 
@@ -79,6 +79,17 @@ namespace Ski.Game
         }
 
         public static void SaveTime(double hour) { if (Keep) Write("ski-time", new Dictionary<string, object> { ["hour"] = hour }); }
+
+        /// <summary>The phone's sign style (<see cref="MenuTheme"/>). A capture's is <c>-ski-signs N</c>.</summary>
+        public static int LoadSigns()
+        {
+            var said = LaunchArgs.Int("-ski-signs", -1);
+            if (said >= 0) return MenuTheme.Clamp(said);
+            var kept = ShotCapture.Requested ? null : Read("ski-signs");
+            return kept == null ? 0 : MenuTheme.Clamp((int)Json.Num(kept, "style", 0));
+        }
+
+        public static void SaveSigns(int style) { if (Keep) Write("ski-signs", new Dictionary<string, object> { ["style"] = (double)style }); }
 
         /// <summary>Off for captures and play tests: what they change is not kept.</summary>
         public static bool Keep = true;

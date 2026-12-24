@@ -38,7 +38,7 @@ Shader "Ski/Ramp"
                 float lat = .6 * sign(dot(N.xz, Ld.xz) + 1e-6);
                 float marks = corduroy(across, along, .162, 7., fwidth(across), lat, 1.);
                 float3 base = lerp(lerp(shade, float3(.80, .86, .94), .4), float3(.965, .978, .99), bright) + marks;
-                float fleck = frac(52.982 * frac(dot(i.screen.xy / i.screen.w * _ScreenParams.xy, float2(.06711, .00584)))) - .5;
+                float fleck = (frac(52.982 * frac(dot(i.screen.xy / i.screen.w * _ScreenParams.xy, float2(.06711, .00584)))) - .5) * (1. - _FleckOff);
                 fleck *= .3;
                 float3 col = lerp(base, float3(.235, .38, .605), contact * .82 * (.55 + .38 * bright) * (1. + .44 * fleck)) + fleck * .031;
                 float deckA = smoothstep(0., .67, tie + .07 * fleck);
