@@ -41,6 +41,9 @@ namespace Ski.Sim.Play
         /// <summary>Past the base ring: no "to the bottom".</summary>
         public const long NoLeft = long.MinValue;
 
+        /// <summary>How far down the mountain a place is: 0 the summit, 1 the bottom (the phone's height line).</summary>
+        public static double Down(double x, double z, double baseRadius) => Math.Min(1, JsMath.Hypot(x, z) / Math.Max(1e-9, baseRadius));
+
         double last = double.NegativeInfinity, slowSince;
         long kmh = long.MinValue, metres, left;
         int snowKind = -1, tags = -1;

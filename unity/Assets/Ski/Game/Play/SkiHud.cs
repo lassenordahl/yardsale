@@ -33,7 +33,7 @@ namespace Ski.Game
         readonly Label[] cameraValues = new Label[4];
         readonly Slider[] cameraSliders = new Slider[4];
         Slider sizeSlider, distanceSlider;
-        Button feelChip;
+        Button feelChip, again;
         readonly List<Button> skiChips = new();
         readonly VisualElement[] skiBars = new VisualElement[5];
         readonly Guide[] guides = new Guide[2];
@@ -126,6 +126,7 @@ namespace Ski.Game
         {
             note.text = text.ToUpperInvariant();
             note.RemoveFromClassList("hidden");
+            main.EnableInClassList("noting", phone); // the signposts step aside for it
             noteUntil = Time.unscaledTime + 2.6f;
         }
 
@@ -233,7 +234,7 @@ namespace Ski.Game
             wipeText = Text(wipeoutCard, "");
             var wipeButtons = Add(wipeoutCard, new VisualElement(), "buttons");
             wipeButtons.Add(Chip(phone ? "Stand up" : "Stand up here · Space", () => { if (Game.Session.WipedOut) Game.Session.StandUp(); }));
-            wipeButtons.Add(Chip(phone ? "Summit" : "Summit · T", () => Game.Session.Summit()));
+            wipeButtons.Add(again = Chip(phone ? "Summit" : "Summit · T", () => { if (phone && Game.Session.Beacon != null) Game.Session.Restart(); else Game.Session.Summit(); }));
             finishCard = Add(over, new VisualElement(), "card", "hidden");
             finishTitle = Text(finishCard, "", "strong");
             finishText = Text(finishCard, "");
@@ -374,6 +375,7 @@ namespace Ski.Game
                 touch.OverUi = OverUi;
             }
             shell.Phone = TouchSkiInput.Present || phone;
+            s.Phone = phone;
             // The how-to card: the web's on a touch screen every time; the phone's own (no buttons to read instead) on
             // the first run only, until the first thumb or a while of skiing, then it fades. Captures show it on asking.
             var showHowTo = phone ? ShotCapture.Requested ? LaunchArgs.Has("-ski-howto") : !SkiPrefs.HowToSeen() : shell.Phone;
@@ -396,7 +398,9 @@ namespace Ski.Game
         {
             paint = new Paintwork(SkiPrefs.LoadSigns());
             menu = new MenuView(main, Game, this, paint);
-            phoneHud = new PhoneHud(over, paint, () => menu.Flow.Show(MenuScreen.Pause));
+            phoneHud = new PhoneHud(over, paint, () => menu.Flow.Show(MenuScreen.Pause), Game.Session.PlantBeacon, Game.Session.Restart);
+            Game.Session.OnBeaconChanged += _ => ShowBeacon();
+            ShowBeacon();
             menu.Flow.Changed += screen => over.EnableInClassList("hidden", screen != MenuScreen.None && screen != MenuScreen.Feel);
             paint.Print(over);
             foreach (var card in new[] { wipeoutCard, finishCard, howto })
@@ -418,6 +422,14 @@ namespace Ski.Game
             foreach (var g in guides) paint.Head(g.Kind);
             paint.Head(trick);
             if (!ShotCapture.Requested) menu.Flow.Show(MenuScreen.Title);
+        }
+
+        /// <summary>The phone's beacon: its place on the height line, the way back to it, and the way back after a fall.</summary>
+        void ShowBeacon()
+        {
+            var s = Game.Session;
+            phoneHud.Beacon = s.Beacon is { } b ? (float)ShellHud.Down(b.X, b.Z, s.BaseRadius) : -1;
+            again.text = s.Beacon != null ? "Beacon" : "Summit";
         }
 
         Slider timeSlider;
@@ -502,7 +514,11 @@ namespace Ski.Game
 
             Keep(now);
             ShowHour();
-            if (now >= noteUntil) note.EnableInClassList("hidden", true);
+            if (now >= noteUntil)
+            {
+                note.EnableInClassList("hidden", true);
+                main.EnableInClassList("noting", false);
+            }
             if (howto != null && !Paused && (now > howtoUntil || (touch != null && touch.Touch.Any))) PutHowToAway(now);
             if (phone) Phone(now);
             feel.Tick();
@@ -515,7 +531,7 @@ namespace Ski.Game
                 {
                     topShown = shell.TopVersion;
                     if (phoneHud == null) hudLine.text = shell.Top;
-                    else phoneHud.Update(shell);
+                    else phoneHud.Update(shell, s.BaseRadius / Units.Metre);
                 }
                 if (shell.HikeVersion != hikeShown)
                 {
@@ -576,7 +592,7 @@ namespace Ski.Game
                 menu.Inset(l / unit, t / unit, r / unit, b / unit);
             }
             var column = topLeft.layout.yMax;
-            guideCeiling = Mathf.Max(float.IsNaN(column) ? 0 : column, 72) + 24;
+            guideCeiling = Mathf.Max(float.IsNaN(column) ? 0 : column, 52) + 20;
             if (howto != null && !howtoFading)
             {
                 // It waits behind the title, and its time runs once skiing.
@@ -669,7 +685,8 @@ namespace Ski.Game
                 var g = guides[k];
                 g.Element.EnableInClassList("hidden", !pick.Shown);
                 if (!pick.Shown) continue;
-                g.Element.style.top = Math.Max((float)pick.Top, guideCeiling);
+                var top = Math.Max((float)pick.Top, guideCeiling);
+                g.Element.style.top = k == 0 && phoneHud != null ? phoneHud.Clear(top, 40) : top;
                 g.Arrow.style.rotate = new Rotate(new Angle((float)pick.Angle, AngleUnit.Radian));
                 g.Kind.text = signposts.KindName(pick.Kind).ToUpperInvariant();
                 g.Metres.text = pick.Metres + " m";

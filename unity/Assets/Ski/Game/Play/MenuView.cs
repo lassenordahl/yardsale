@@ -120,10 +120,10 @@ namespace Ski.Game
             paint.Job(back.MarkDirtyRepaint);
         }
 
-        /// <summary>A sheet in the middle of what is left under the header.</summary>
+        /// <summary>A sheet low on the screen, so the summit and the sky (or the skier) stay in sight over it.</summary>
         VisualElement Sheet(VisualElement screen, params string[] classes)
         {
-            var sheet = Box(Box(screen, "middle"), "sheet");
+            var sheet = Box(Box(screen, "low"), "sheet");
             foreach (var c in classes) sheet.AddToClassList(c);
             paint.Sheet(sheet);
             return sheet;
@@ -183,6 +183,9 @@ namespace Ski.Game
             refresh.Add(() => run.text = $"{JsMath.Round(game.Session.DistanceM / 10) * 10:N0} m skied");
             Main(sheet, "KEEP SKIING", Flow.Close);
             Strip(sheet, Ways());
+            var remove = Tap(sheet, () => { game.Session.ClearBeacon(); Refresh(); }, "link");
+            Say(remove, "Remove beacon", p => p.Ink, "small");
+            refresh.Add(() => remove.EnableInClassList("hidden", game.Session.Beacon == null));
         }
 
         void Mountain()

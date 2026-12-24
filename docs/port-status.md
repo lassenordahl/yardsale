@@ -1181,3 +1181,18 @@ SE's shape, and an iPhone 18 Pro Max Simulator: the title, settings, a drop from
 
 **Needs you.** Which sign style and which trees. Whether the turns are quick enough. Speed and heat with the painted rock
 on the iPhone. The store screenshots show the old HUD.
+
+## Playtest 4 — smaller signs, the height line, a beacon button (2026-12-24, Mac)
+
+- **Smaller signs**, set low on the screen, so the summit and most of the painting stay in sight over every sheet (and the
+  skier over the pause sheet). Nothing tapped is under 32 units (6 mm) tall.
+- **The height line is back** ("I loved the height level thing on the left"): the mountain from summit to base down the
+  left edge (`PhoneHud.Run`), the skier and the metres to go on it, and the beacon as a flag. The speed sign is speed alone.
+- **A beacon on the phone.** The flag at the top right leaves one where the skier is (again moves it); under it, once there
+  is one, the arrow goes back to it. After a fall the second button goes to it too. Pause removes it.
+- Notes, tricks and the hike hint sit under the skier, not on them; signposts step aside while a note is up.
+
+![the screens](captures/playtest4-screens.jpg)
+![skiing, with a beacon and without](captures/playtest4-hud.jpg)
+
+**Tested.** `check fast` 220, all EditMode tests, `build`, `verify startup`, every screen in two phone shapes.

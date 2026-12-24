@@ -54,6 +54,8 @@ namespace Ski.Sim.Play
         public V3? Beacon { get; private set; }
         public event Action<V3?> OnBeaconChanged;
         public event Action<string> OnNote;
+        /// <summary>Its notes speak of buttons, not keys.</summary>
+        public bool Phone;
         /// <summary>A drop happened: the camera snaps round (view.js dropSkier).</summary>
         public event Action OnDropped;
 
@@ -506,11 +508,11 @@ namespace Ski.Sim.Play
         /// <summary>B: plant the beacon where the skier stands.</summary>
         public void PlantBeacon()
         {
-            if (WipedOut || !S.Grounded) { OnNote?.Invoke("Plant a beacon while standing on snow"); return; }
+            if (WipedOut || !S.Grounded) { OnNote?.Invoke(ShellText.BeaconNeedsSnow(Phone)); return; }
             var wp = WorldPosition();
             Beacon = wp;
             OnBeaconChanged?.Invoke(Beacon);
-            OnNote?.Invoke("Beacon planted · R restarts here · Shift+B removes it");
+            OnNote?.Invoke(ShellText.BeaconPlanted(Phone));
         }
 
         /// <summary>Shift+B: take the beacon away.</summary>
@@ -519,7 +521,7 @@ namespace Ski.Sim.Play
             if (Beacon == null) return;
             Beacon = null;
             OnBeaconChanged?.Invoke(null);
-            OnNote?.Invoke("Beacon removed · R restarts at the last landmark");
+            OnNote?.Invoke(ShellText.BeaconRemoved(Phone));
         }
 
         /// <summary>One frame (view.js draw, ski mode): read the keys, step the skier, finish and lift.</summary>

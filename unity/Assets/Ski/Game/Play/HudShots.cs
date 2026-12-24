@@ -131,6 +131,9 @@ namespace Ski.Game
                 g.Session.Drop("Course");
             });
             if (game == null) yield break;
+            // A beacon left on the way, so what it adds is in the pictures.
+            while (game.Frames < 120) yield return null;
+            game.Session.PlantBeacon();
             while (game.Frames < 240) yield return null;
             var hud = game.Hud;
             if (hud.Menu == null)
@@ -152,9 +155,13 @@ namespace Ski.Game
                 }
             }
             hud.Menu.Close();
+            game.Session.ClearBeacon();
+            hud.Paint.Set(0);
+            for (var i = 0; i < 200; i++) yield return null;
+            yield return Picture(output, "0-NoBeacon");
             game.Session.Wipeout("edge", true);
             for (var i = 0; i < 30; i++) yield return null;
-            yield return Picture(output, "2-Yardsale");
+            yield return Picture(output, "0-Yardsale");
         }
 
         static IEnumerator Picture(string output, string name)

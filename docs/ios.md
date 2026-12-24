@@ -31,8 +31,9 @@ game's code have been run on the Mac; signing and a real iPhone have not. For th
   safe area. The trail map drops you at any of the thirteen starts (tap a pin or its line in the legend). **The game
   waits while any screen is up**, and fingers on a button never steer. A first-run card teaches the gestures and fades
   at the first thumb (or after 12 s).
-- **While skiing**: one sign at the top middle with the speed and the metres to go, the race clock under it on a course,
-  and the signposts. The shell is scaled to about 0.18 mm a unit, inside the safe area.
+- **While skiing**: the speed at the top middle, the race clock under it on a course, pause at the top left, the mountain
+  as a line down the left edge with the metres to go, and the signposts. The flag at the top right leaves a beacon; the
+  arrow under it goes back to it. The shell is scaled to about 0.18 mm a unit, inside the safe area.
 - **Camera upright**: the lens spans the screen's width and the skier sits a little above the middle, so more of the
   slope coming toward the camera shows. The distance is Close, Medium (the default: the skier is drawn 2.5 times as big as on the web) or
   Far (`CameraSettings.Phone*`).

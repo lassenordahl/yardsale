@@ -33,13 +33,20 @@ namespace Ski.Sim.Play
             ("Flick up", " to jump: both thumbs straight, one to spin"), ("Hold both thumbs", ", let go to pop"),
             ("Both thumbs down", " when slow: pole push"), ("Push a thumb up", " when stopped: hike uphill"),
             ("", "In the air: press a side to spin, drag to flip"), ("Pause, top left:", " the map, skis, settings"),
+            ("Flag, top right:", " leave a beacon to come back to"),
         };
+
+        /// <summary>What planting, not planting and removing a beacon say: the web's keys, or the phone's buttons.</summary>
+        public static string BeaconPlanted(bool phone) => phone ? "Beacon left here" : "Beacon planted · R restarts here · Shift+B removes it";
+        public static string BeaconNeedsSnow(bool phone) => phone ? "Land first, then leave a beacon" : "Plant a beacon while standing on snow";
+        public static string BeaconRemoved(bool phone) => phone ? "Beacon removed" : "Beacon removed · R restarts at the last landmark";
 
         /// <summary>The same moves on the menu's How to ski sheet: what you want, and how.</summary>
         public static readonly (string what, string how)[] PhoneMoves =
         {
             ("TURN", "Hold the left or right side"), ("SLOW DOWN", "Drag that thumb down"), ("JUMP", "Flick up, or hold both and let go"),
             ("IN THE AIR", "Press a side to spin, drag to flip"), ("GET MOVING", "Drag both thumbs down to push off"), ("CLIMB", "Stopped, push a thumb up and hold"),
+            ("TRY A LINE AGAIN", "Leave a beacon, then tap the arrow"),
         };
 
         /// <summary>What a ski is for, in a line.</summary>

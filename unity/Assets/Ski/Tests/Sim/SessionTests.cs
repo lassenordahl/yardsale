@@ -70,6 +70,27 @@ namespace Ski.Tests.Sim
         }
 
         [Test]
+        public void OnThePhoneTheBeaconSpeaksOfButtonsAndIsMovedByLeavingAnother()
+        {
+            var session = new SkiSession(Ground) { Phone = true };
+            var notes = new System.Collections.Generic.List<string>();
+            session.OnNote += notes.Add;
+            session.Drop("Summit");
+            for (var i = 0; i < 240; i++) session.Frame(1 / 60.0, default, 0, 0);
+            session.PlantBeacon();
+            var first = session.Beacon.Value;
+            for (var i = 0; i < 120; i++) session.Frame(1 / 60.0, default, 0, 0);
+            session.PlantBeacon();
+            var second = session.Beacon.Value;
+            Assert.AreNotEqual((first.X, first.Z), (second.X, second.Z));
+            Assert.That(ShellHud.Down(second.X, second.Z, session.BaseRadius), Is.GreaterThan(ShellHud.Down(first.X, first.Z, session.BaseRadius)).And.LessThan(1));
+            Assert.AreEqual(0, ShellHud.Down(0, 0, session.BaseRadius));
+            session.ClearBeacon();
+            Assert.AreEqual(3, notes.Count);
+            foreach (var note in notes) Assert.That(note, Does.Not.Contain("Shift").And.Not.Contain(" R "), "a key no phone has");
+        }
+
+        [Test]
         public void TricksAreNamedAsTheWebNamesThem()
         {
             Assert.AreEqual("360 · 1.2 s", SkiSession.NameTrick(new Ski.Sim.Ride.RideEvent { AirTime = 1.23, SpinDeg = 352, Quality = "clean" }));
