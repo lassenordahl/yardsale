@@ -26,7 +26,7 @@ namespace Ski.Tests.Sim
         public static GroundMesh Geometry(double seed)
         {
             var grid = CoreGrid.FromBytes(File.ReadAllBytes(Goldens.Web("static/tools/ski/winter.bin")));
-            if (seed != 178) Terrain.Regenerate(grid.Data, seed);
+            if (seed != 178) Cores.Regenerate(grid.Data, seed);
             return GroundMesh.FromGrid(grid);
         }
 

@@ -23,7 +23,7 @@ namespace Ski.Tests.Sim
             var cached = CoreGrid.FromBytes(System.IO.File.ReadAllBytes(Goldens.Web("static/tools/ski/winter.bin")));
             var clock = Stopwatch.StartNew();
             var data = CoreGrid.Blank(cached.AxisCopy());
-            Terrain.Regenerate(data, 178);
+            Cores.Regenerate(data, 178);
             var seconds = clock.Elapsed.TotalSeconds;
             int differ = 0, firstAt = -1;
             double worst = 0;

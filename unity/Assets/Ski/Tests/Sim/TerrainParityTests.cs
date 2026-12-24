@@ -44,18 +44,22 @@ namespace Ski.Tests.Sim
             var count = BitConverter.ToInt32(bytes, 0);
             var values = new double[(bytes.Length - 8) / 8];
             Buffer.BlockCopy(bytes, 8, values, 0, values.Length * 8);
-            var H = new Winter(seed);
             string[] names = { "grade", "rawBed", "rawDepth", "bed", "depth", "surface" };
             var worst = new double[names.Length];
             var where = new string[names.Length];
             var off = new int[names.Length];
+            var sampled = Cores.Sample(count, () => new Winter(seed), (H, k) =>
+            {
+                double x = values[2 + 8 * k], z = values[3 + 8 * k];
+                var raw = H.RawLayers(x, z);
+                var cooked = H.LayersAt(x, z);
+                return new[] { H.Grade(x, z), raw.Bed, raw.Depth, cooked.Bed, cooked.Depth, H.Surface(x, z) };
+            });
             for (var k = 0; k < count; k++)
             {
                 var o = 2 + 8 * k;
                 double x = values[o], z = values[o + 1];
-                var raw = H.RawLayers(x, z);
-                var cooked = H.LayersAt(x, z);
-                double[] mine = { H.Grade(x, z), raw.Bed, raw.Depth, cooked.Bed, cooked.Depth, H.Surface(x, z) };
+                var mine = sampled[k];
                 for (var m = 0; m < names.Length; m++)
                 {
                     var diff = Math.Abs(mine[m] - values[o + 2 + m]);

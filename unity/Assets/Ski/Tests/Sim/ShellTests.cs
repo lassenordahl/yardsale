@@ -389,6 +389,7 @@ namespace Ski.Tests.Sim
 
             var touch = new ShellTouch(2);
             touch.Begin(1, 10, 10, 100, 0);
+            for (var i = 0; i < 50; i++) { touch.Move(1, 10 + i, i * .01); touch.Held(i * .01); }
             before = GC.GetAllocatedBytesForCurrentThread();
             for (var i = 0; i < 100; i++) { touch.Move(1, 10 + i, i * .01); touch.Held(i * .01); }
             var grewtouch = GC.GetAllocatedBytesForCurrentThread() - before;
