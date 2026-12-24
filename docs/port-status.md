@@ -1162,6 +1162,8 @@ The first run on a real iPhone. All of this is the owner's call (quoted); the we
   about 2.6 ms of a 12.7 ms GPU frame on this Mac (`-ski-rock-plain` leaves them out).
 - **Snow in the air** ("too hard to see, it should trail a bit more behind"): `SkierSpray.Trail`. A plume off the tails at
   any speed, left behind instead of carried along, with a clear blue shade. 0 is the web's, and the goldens hold it there.
+- **A phone newer than the engine knows** reports 326 pixels an inch, which drew the shell small and made flicks short.
+  `HudScale.Dpi` never lets a phone be bigger than 6.9 inches.
 - **Trees** painted with the cabins' brush, in three styles (`PaintedTrees`; `-ski-trees 0|1|2`, 3 the web's). Boughs is on.
 - **Not sluggish**: `RideTuning` Quick 1.6 and TurnRadius 0.75, and touch answers sooner. **Not zoomed out**: the skier is
   drawn 2.5 times as big as on the web's phone (Close 3.4, Far 1.7). **The diagonal lines** were the web's per-pixel
@@ -1175,7 +1177,7 @@ Pictures are painted by `tools/assets/{logos,trail_map,rock_strokes}.py`; `captu
 style in one run.
 
 **Tested.** `check fast` 219, all EditMode tests, `build`, `verify startup`, every screen looked at in a 6.1-inch and an
-SE's shape.
+SE's shape, and an iPhone 18 Pro Max Simulator: the title, settings, a drop from the trail map, a turn. It opens on the iPhone.
 
 **Needs you.** Which sign style and which trees. Whether the turns are quick enough. Speed and heat with the painted rock
 on the iPhone. The store screenshots show the old HUD.

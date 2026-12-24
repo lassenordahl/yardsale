@@ -27,7 +27,7 @@
 .strip-way { flex-grow: 1; flex-basis: 0; }
 .strip-way .head { font-size: 11.5px; }
 .strip-rule { width: 1px; margin: 13px 0; }
-.header-sign { width: 100%; height: 52px; align-items: center; justify-content: center; flex-shrink: 0; }
+.header-sign { width: 100%; max-width: 360px; height: 52px; align-items: center; justify-content: center; flex-shrink: 0; }
 .header-sign .head { font-size: 18px; }
 .back { position: absolute; left: 0; top: 0; bottom: 0; width: 56px; }
 
@@ -48,7 +48,7 @@
 
 /* --- the trail map --- */
 /* All thirteen drops without scrolling on any upright iPhone from the 12 on; a shorter screen scrolls. */
-.legend { width: 100%; height: 294px; max-height: 44%; padding: 14px 4px 14px 18px; flex-shrink: 0; }
+.legend { width: 100%; max-width: 360px; height: 294px; max-height: 44%; padding: 14px 4px 14px 18px; flex-shrink: 0; }
 .legend-list { flex-grow: 1; }
 .legend-list .unity-scroll-view__content-container { flex-direction: row; flex-wrap: wrap; }
 .trail { width: 50%; height: 38px; flex-direction: row; justify-content: flex-start; }

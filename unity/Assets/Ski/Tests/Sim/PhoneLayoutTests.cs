@@ -45,6 +45,8 @@ namespace Ski.Tests.Sim
             Assert.That(11 * unit / HudScale.PixelsPerMm(460), Is.InRange(1.8, 2.2));
             Assert.That(HudScale.Dpi(0, 1179, 2556), Is.InRange(440, 480), "a 6.1-inch screen when none is said");
             Assert.AreEqual(326, HudScale.Dpi(326, 750, 1334));
+            Assert.AreEqual(460, HudScale.Dpi(460, 1320, 2868), "a 6.9-inch iPhone that says so");
+            Assert.That(HudScale.Dpi(326, 1320, 2868), Is.InRange(450, 465), "a newer iPhone the engine does not know says 326: no iPhone is 9.7 inches");
             // Tiles in flight: 2–4 on a desktop, 1–3 on a phone (an iPhone has 6 cores, 2 fast).
             Assert.AreEqual(4, MobileBudget.TileWorkers(16, false));
             Assert.AreEqual(2, MobileBudget.TileWorkers(2, false));

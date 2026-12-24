@@ -10,9 +10,17 @@ namespace Ski.Sim.Play
         /// <summary>When the screen does not say its density: a phone's diagonal, inches.</summary>
         public const double AssumedDiagonalInches = 6.1;
 
-        /// <summary>Pixels per inch, or a 6.1-inch phone's when the screen says nothing.</summary>
-        public static double Dpi(double reported, double width, double height) =>
-            reported > 0 ? reported : Math.Sqrt(width * width + height * height) / AssumedDiagonalInches;
+        /// <summary>The largest iPhone's. A screen that comes out bigger has misreported its density (an iPhone newer than
+        /// the engine says 326), which would draw the signs small and make a flick of the thumb too short.</summary>
+        public const double LargestDiagonalInches = 6.9;
+
+        /// <summary>Pixels per inch: what the screen reports, or a 6.1-inch phone's when it says nothing, and never so few
+        /// that it would be bigger than any phone.</summary>
+        public static double Dpi(double reported, double width, double height)
+        {
+            var diagonal = Math.Sqrt(width * width + height * height);
+            return reported > 0 ? Math.Max(reported, diagonal / LargestDiagonalInches) : diagonal / AssumedDiagonalInches;
+        }
 
         public static double PixelsPerMm(double dpi) => dpi / 25.4;
 
