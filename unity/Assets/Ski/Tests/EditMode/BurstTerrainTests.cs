@@ -85,20 +85,18 @@ namespace Ski.Tests
             var mine = Sample(seed, points, out var burst);
             var burstMs = clock.Elapsed.TotalMilliseconds;
             Assert.IsTrue(burst, "not Burst-compiled");
-            var H = new Winter(seed);
-            var wild = new Wild(H);
             string[] names = { "bed", "depth", "tone", "raw bed", "raw depth", "grade", "lift" };
             var exact = 0;
             var off = new int[names.Length];
             var worst = new double[names.Length];
             var where = new string[names.Length];
             clock.Restart();
+            var managed = WinterBParityTests.Managed(seed, points);
+            var managedMs = clock.Elapsed.TotalMilliseconds;
             for (var k = 0; k < points.Length; k++)
             {
                 var (x, z) = points[k];
-                var l = H.LayersAt(x, z);
-                var r = H.RawLayers(x, z);
-                double[] spec = { l.Bed, l.Depth, l.Tone, r.Bed, r.Depth, H.Grade(x, z), wild.Lift(x, z) };
+                var spec = managed[k];
                 for (var m = 0; m < spec.Length; m++)
                 {
                     var b = mine[7 * k + m];
@@ -107,9 +105,7 @@ namespace Ski.Tests
                     if (d > 1e-9) off[m]++;
                     if (d > worst[m]) { worst[m] = d; where[m] = $"({x:R}, {z:R}) managed {spec[m]:R} burst {b:R}"; }
                 }
-                H.TrimCaches(20_000);
             }
-            var managedMs = clock.Elapsed.TotalMilliseconds;
             var report = new StringBuilder($"seed {seed}, {points.Length} points: {exact} of {points.Length * names.Length} values bit-exact; " +
                                            $"Burst job {burstMs:0} ms, managed {managedMs:0} ms\n");
             for (var m = 0; m < names.Length; m++)

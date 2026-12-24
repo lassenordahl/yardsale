@@ -31,26 +31,41 @@ namespace Ski.Tests.Sim
             return points;
         }
 
+        /// <summary>The managed winter at each point: bed, depth, tone, raw bed, raw depth, grade and wild lift.</summary>
+        public static double[][] Managed(int seed, (double x, double z)[] points) => Cores.Sample(points.Length, () => { var H = new Winter(seed); return (H, wild: new Wild(H)); }, (its, k) =>
+        {
+            var (H, wild) = its;
+            var (x, z) = points[k];
+            H.TrimCaches(20_000);
+            var l = H.LayersAt(x, z);
+            var r = H.RawLayers(x, z);
+            return new[] { l.Bed, l.Depth, l.Tone, r.Bed, r.Depth, H.Grade(x, z), wild.Lift(x, z) };
+        });
+
         [TestCase(178)]
         [TestCase(42)]
         public void SamplesMatchTheManagedWinter(int seed)
         {
             var H = new Winter(seed);
-            var wild = new Wild(H);
             using var B = new WinterSampler(seed);
             Assert.AreEqual(H.PowderSite.Seed, B.Winter.Powder.Seed, "powder site");
             Assert.AreEqual(H.PowderSite.X, B.Winter.Powder.X, "powder site x");
             int exact = 0, over = 0;
             double worst = 0;
             string at = null;
-            foreach (var (x, z) in Points(seed, 4000))
+            var points = Points(seed, 4000);
+            var managed = Managed(seed, points);
+            var ported = Cores.Sample(points.Length, () => new WinterSampler(seed), (its, k) =>
             {
-                var a = H.LayersAt(x, z);
-                var b = B.LayersAt(x, z);
-                var ra = H.RawLayers(x, z);
-                var rb = B.RawLayers(x, z);
-                double[] mine = { b.Bed, b.Depth, b.Tone, rb.Bed, rb.Depth, B.Grade(x, z), B.Lift(x, z) };
-                double[] spec = { a.Bed, a.Depth, a.Tone, ra.Bed, ra.Depth, H.Grade(x, z), wild.Lift(x, z) };
+                var (x, z) = points[k];
+                var b = its.LayersAt(x, z);
+                var rb = its.RawLayers(x, z);
+                return new[] { b.Bed, b.Depth, b.Tone, rb.Bed, rb.Depth, its.Grade(x, z), its.Lift(x, z) };
+            }, its => its.Dispose());
+            for (var k = 0; k < points.Length; k++)
+            {
+                var (x, z) = points[k];
+                double[] spec = managed[k], mine = ported[k];
                 for (var m = 0; m < mine.Length; m++)
                 {
                     if (BitConverter.DoubleToInt64Bits(mine[m]) == BitConverter.DoubleToInt64Bits(spec[m])) { exact++; continue; }
@@ -58,7 +73,6 @@ namespace Ski.Tests.Sim
                     if (d > 1e-9) over++;
                     if (d > worst) { worst = d; at = $"value {m} at ({x:R}, {z:R}): managed {spec[m]:R}, WinterB {mine[m]:R}"; }
                 }
-                H.TrimCaches(20_000);
             }
             var report = $"seed {seed}: {exact} of {4000 * 7} values bit-exact, worst {worst:E2} ({at}), {over} over 1e-9";
             Console.WriteLine(report);
