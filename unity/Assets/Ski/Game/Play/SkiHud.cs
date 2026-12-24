@@ -592,7 +592,9 @@ namespace Ski.Game
                 menu.Inset(l / unit, t / unit, r / unit, b / unit);
             }
             var column = topLeft.layout.yMax;
-            guideCeiling = Mathf.Max(float.IsNaN(column) ? 0 : column, 52) + 20;
+            // Under the skier too, and under a trick's name: a signpost over them hides the one thing being steered.
+            var tall = over.layout.height;
+            guideCeiling = Mathf.Max(Mathf.Max(float.IsNaN(column) ? 0 : column, 52) + 20, float.IsNaN(tall) ? 0 : tall * .43f);
             if (howto != null && !howtoFading)
             {
                 // It waits behind the title, and its time runs once skiing.

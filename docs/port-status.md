@@ -1190,7 +1190,7 @@ on the iPhone. The store screenshots show the old HUD.
   left edge (`PhoneHud.Run`), the skier and the metres to go on it, and the beacon as a flag. The speed sign is speed alone.
 - **A beacon on the phone.** The flag at the top right leaves one where the skier is (again moves it); under it, once there
   is one, the arrow goes back to it. After a fall the second button goes to it too. Pause removes it.
-- Notes, tricks and the hike hint sit under the skier, not on them; signposts step aside while a note is up.
+- Notes, tricks, the hike hint and the signposts sit under the skier, never on them; signposts step aside for a note.
 
 ![the screens](captures/playtest4-screens.jpg)
 ![skiing, with a beacon and without](captures/playtest4-hud.jpg)
