@@ -29,12 +29,14 @@ Shader "Ski/Ground"
                 float3 p = i.p, n = i.n;
                 float4 piste = i.piste;
                 float cover = i.attr.x, frost = i.attr.y, hollow = i.attr.z;
-                float coverOn = _GroundCoverOn * (1. - step(.5, i.attr.w));
+                // How much of the cover is the vertex's own: all of it on the outcrops, none on the ground, between the two
+                // over the superpipe's banks.
+                float own = saturate(i.attr.w), coverOn = _GroundCoverOn * (1. - step(.99, own));
 
                 float3 Ld = normalize(float3(.90, .81, -.44));
                 float contact, terrainShade, coverBaked = -1.;
                 float2 sq = (p.xz - _GroundShadeFrame.xy) * _GroundShadeFrame.z;
-                [branch] if (_GroundShadeFrame.w > 0. && coverOn > .5 && all(sq > 0.) && all(sq < 1.))
+                [branch] if (_GroundShadeFrame.w > 0. && coverOn > .5 && own <= 0. && all(sq > 0.) && all(sq < 1.))
                 {
                     float4 baked = SAMPLE_TEXTURE2D_LOD(_GroundShadeBake, sampler_GroundShadeBake, sq, 0);
                     contact = baked.r; terrainShade = baked.g; coverBaked = baked.b * COVER_SCALE;
@@ -57,7 +59,7 @@ Shader "Ski/Ground"
                 float3 base = lerp(shade, float3(1.022, .993, .931), bright);
                 float3 rockN = N;
                 float amount = smoothstep(1.0819, 2.6819, length(p.xz));
-                float snowCover = coverOn > .5 ? (coverBaked >= 0. ? coverBaked : coverAt(p.xz)) : cover;
+                float snowCover = coverOn > .5 ? (coverBaked >= 0. ? coverBaked : lerp(coverAt(p.xz), cover, own)) : cover;
                 float rim = .012 * (noise2(p.xz * 23.) - .5) + .005 * (noise2(p.xz * 61.) - .5);
                 // Snow clings to benches and slides off faces: steep ground sheds it first.
                 float steep = 1. - smoothstep(.55, .9, N.y);

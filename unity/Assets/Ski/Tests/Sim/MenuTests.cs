@@ -65,10 +65,35 @@ namespace Ski.Tests.Sim
         }
 
         [Test]
+        public void EveryTopicReadsThroughItsSignOverSnow()
+        {
+            // The worst there is behind a sign: snow in full sun. A sheet's worst is the map's deep shade.
+            foreach (var p in MenuTheme.Palettes)
+            {
+                foreach (Topic topic in System.Enum.GetValues(typeof(Topic)))
+                {
+                    var over = MenuTheme.Over(MenuTheme.Color(p, topic), MenuTheme.SignOpacity, p.Snow);
+                    Assert.That(MenuTheme.Contrast(MenuTheme.On(p, topic), over), Is.GreaterThan(4.5), $"{p.Name}: {topic}");
+                    Assert.That(MenuTheme.Contrast(p.Ink, MenuTheme.Over(MenuTheme.Over(MenuTheme.Color(p, topic), .10, p.Paper), MenuTheme.SheetOpacity, p.Deep)), Is.GreaterThan(7), $"{p.Name}: a sheet of {topic}");
+                }
+                Assert.That(MenuTheme.Contrast(p.OnPrimary, MenuTheme.Over(p.Primary, MenuTheme.ButtonOpacity, p.Snow)), Is.GreaterThan(4), p.Name + ": the main button");
+            }
+            Assert.AreEqual(System.Enum.GetValues(typeof(Topic)).Length, System.Enum.GetValues(typeof(Topic)).Cast<Topic>().Select(t => MenuTheme.Color(MenuTheme.Palettes[0], t)).Distinct().Count(), "two topics share a colour");
+        }
+
+        [Test]
+        public void ASignpostIsColouredByWhatItPointsAt()
+        {
+            Assert.AreEqual((Topic.Danger, Topic.Park, Topic.Race, Topic.Snow, Topic.Trails, Topic.Ride),
+                (MenuTheme.Of("Cliff drop"), MenuTheme.Of("Kicker"), MenuTheme.Of("Giant slalom"), MenuTheme.Of("Powder field"), MenuTheme.Of("Groomed run"), MenuTheme.Of("")));
+        }
+
+        [Test]
         public void EveryChoiceHasItsPictures()
         {
             foreach (var kind in new[] { "ink", "art" }) Assert.That(Path.Combine(Ui, "Logos", $"summit-{kind}.png"), Does.Exist);
-            for (var i = 0; i < MenuTheme.Palettes.Length; i++) Assert.That(Path.Combine(Ui, "Map", $"map-{i}.jpg"), Does.Exist);
+            foreach (var view in new[] { "title", "map" })
+                for (var i = 0; i < MenuTheme.Palettes.Length; i++) Assert.That(Path.Combine(Ui, "Map", $"{view}-{i}.jpg"), Does.Exist);
         }
 
         [Test]

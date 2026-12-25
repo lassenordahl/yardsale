@@ -27,13 +27,13 @@ namespace Ski.Game
 
         public SkiGame Game;
 
-        VisualElement root, header, footer, main, over, topLeft, wipeoutCard, finishCard, skis, skiCard, howto;
-        Label hudLine, trick, hike, note, wipeTitle, wipeText, finishTitle, finishText, sizeValue, distanceValue, hintLeft, hintRight;
+        VisualElement root, header, footer, main, over, topLeft, finishCard, skis, skiCard, howto;
+        Label hudLine, trick, hike, note, down, finishTitle, finishText, sizeValue, distanceValue, hintLeft, hintRight;
         Label skiModel, skiBlurb;
         readonly Label[] cameraValues = new Label[4];
         readonly Slider[] cameraSliders = new Slider[4];
         Slider sizeSlider, distanceSlider;
-        Button feelChip, again;
+        Button feelChip;
         readonly List<Button> skiChips = new();
         readonly VisualElement[] skiBars = new VisualElement[5];
         readonly Guide[] guides = new Guide[2];
@@ -57,7 +57,6 @@ namespace Ski.Game
         int scaledWidth, scaledHeight;
         float insetsShown = -1;
         /// <summary>On the phone, the highest a signpost may sit (over's units): under the HUD.</summary>
-        float guideCeiling = float.NegativeInfinity;
         bool howtoFading;
 
         int topShown = -1, hikeShown = -1, trickShown = -1, cardShown = -1, guidesShown = -1;
@@ -70,7 +69,10 @@ namespace Ski.Game
         sealed class Guide
         {
             public VisualElement Element, Arrow;
+            public Color32 ArrowColor = new(0xff, 0xd2, 0x3f, 0xff);
             public Label Kind, Metres;
+            /// <summary>The kind of place it points at, as signposts name it.</summary>
+            public string Place = "";
         }
 
         /// <summary>The page docs/store/privacy.html is published at; the App Store listing names the same one.</summary>
@@ -126,7 +128,6 @@ namespace Ski.Game
         {
             note.text = text.ToUpperInvariant();
             note.RemoveFromClassList("hidden");
-            main.EnableInClassList("noting", phone); // the signposts step aside for it
             noteUntil = Time.unscaledTime + 2.6f;
         }
 
@@ -145,6 +146,9 @@ namespace Ski.Game
             feelChip.EnableInClassList("on", on);
             main.EnableInClassList("feel-open", on);
         }
+
+        /// <summary>The phone's ski tray, open (captures).</summary>
+        public void OpenSkis() => phoneHud?.OpenSkis(true);
 
         /// <summary>1 2 3 and the picker's chips: the ski, kept with the feel.</summary>
         public void PickSki(int index)
@@ -229,12 +233,7 @@ namespace Ski.Game
             for (var k = 0; k < 2; k++) guides[k] = MakeGuide(k);
             hintLeft = Text(over, "← CARVE", "touch-hint", "hint-left");
             hintRight = Text(over, "CARVE →", "touch-hint", "hint-right");
-            wipeoutCard = Add(over, new VisualElement(), "card", "hidden");
-            wipeTitle = Text(wipeoutCard, "", "strong");
-            wipeText = Text(wipeoutCard, "");
-            var wipeButtons = Add(wipeoutCard, new VisualElement(), "buttons");
-            wipeButtons.Add(Chip(phone ? "Stand up" : "Stand up here · Space", () => { if (Game.Session.WipedOut) Game.Session.StandUp(); }));
-            wipeButtons.Add(again = Chip(phone ? "Summit" : "Summit · T", () => { if (phone && Game.Session.Beacon != null) Game.Session.Restart(); else Game.Session.Summit(); }));
+            down = Text(over, ShellText.StandUp(phone).ToUpperInvariant(), "box", "hike", "hidden");
             finishCard = Add(over, new VisualElement(), "card", "hidden");
             finishTitle = Text(finishCard, "", "strong");
             finishText = Text(finishCard, "");
@@ -250,7 +249,7 @@ namespace Ski.Game
             g.Arrow.generateVisualContent += ctx =>
             {
                 var p = ctx.painter2D;
-                p.fillColor = new Color32(0xff, 0xd2, 0x3f, 0xff);
+                p.fillColor = g.ArrowColor;
                 p.BeginPath();
                 p.MoveTo(new Vector2(0, 0));
                 p.LineTo(new Vector2(16, 8));
@@ -258,8 +257,9 @@ namespace Ski.Game
                 p.ClosePath();
                 p.Fill();
             };
-            g.Kind = Text(g.Element, "", "kind");
-            g.Metres = Text(g.Element, "", "metres");
+            var words = Add(g.Element, new VisualElement(), "words");
+            g.Kind = Text(words, "", "kind");
+            g.Metres = Text(words, "", "metres");
             return g;
         }
 
@@ -398,38 +398,53 @@ namespace Ski.Game
         {
             paint = new Paintwork(SkiPrefs.LoadSigns());
             menu = new MenuView(main, Game, this, paint);
-            phoneHud = new PhoneHud(over, paint, () => menu.Flow.Show(MenuScreen.Pause), Game.Session.PlantBeacon, Game.Session.Restart);
+            phoneHud = new PhoneHud(over, paint, () => menu.Flow.Show(MenuScreen.Pause), Game.Session.PlantBeacon, Game.Session.Restart, () => SkiIndex, PickSki);
             Game.Session.OnBeaconChanged += _ => ShowBeacon();
             ShowBeacon();
             menu.Flow.Changed += screen => over.EnableInClassList("hidden", screen != MenuScreen.None && screen != MenuScreen.Feel);
             paint.Print(over);
-            foreach (var card in new[] { wipeoutCard, finishCard, howto })
+            foreach (var card in new[] { finishCard, howto })
             {
                 if (card == null) continue;
-                paint.Sheet(card);
+                paint.Sheet(card, card == howto ? Topic.HowTo : Topic.Race);
                 paint.Print(card);
                 card.Query<Label>().ForEach(l => paint.Ink(l, p => p.Ink));
                 card.Query<Label>(className: "strong").ForEach(paint.Head);
                 card.Query<Button>().ForEach(b => { paint.Button(b); paint.Ink(b, p => p.OnPrimary); });
             }
-            foreach (var plate in new VisualElement[] { guides[0].Element, guides[1].Element, trick, hike, note, topLeft.Q(className: "race") })
+            foreach (var plate in new VisualElement[] { trick, hike, note, down, topLeft.Q(className: "race") })
             {
                 if (plate == null) continue;
-                paint.Plate(plate);
+                paint.Plate(plate, plate == down ? Topic.Beacon : plate == trick ? Topic.Park : plate.ClassListContains("race") ? Topic.Race : Topic.Ride);
                 if (plate is Label self) paint.Ink(self, p => p.OnPlate);
                 plate.Query<Label>().ForEach(l => paint.Ink(l, p => p.OnPlate));
             }
-            foreach (var g in guides) paint.Head(g.Kind);
+            foreach (var g in guides)
+            {
+                paint.Plate(g.Element);
+                paint.Head(g.Kind);
+                paint.Job(() => PaintGuide(g));
+            }
             paint.Head(trick);
             if (!ShotCapture.Requested) menu.Flow.Show(MenuScreen.Title);
         }
 
-        /// <summary>The phone's beacon: its place on the height line, the way back to it, and the way back after a fall.</summary>
+        /// <summary>A signpost in the colour of the kind of place it points at.</summary>
+        void PaintGuide(Guide g)
+        {
+            var p = paint.Palette;
+            var topic = MenuTheme.Of(g.Place);
+            g.Element.style.backgroundColor = (Color)Paintwork.Rgb(MenuTheme.Color(p, topic), (float)MenuTheme.SignOpacity);
+            g.ArrowColor = Paintwork.Rgb(MenuTheme.On(p, topic));
+            g.Kind.style.color = g.Metres.style.color = (Color)g.ArrowColor;
+            g.Arrow.MarkDirtyRepaint();
+        }
+
+        /// <summary>The phone's beacon: its place on the height line, and the way back to it.</summary>
         void ShowBeacon()
         {
             var s = Game.Session;
             phoneHud.Beacon = s.Beacon is { } b ? (float)ShellHud.Down(b.X, b.Z, s.BaseRadius) : -1;
-            again.text = s.Beacon != null ? "Beacon" : "Summit";
         }
 
         Slider timeSlider;
@@ -514,13 +529,10 @@ namespace Ski.Game
 
             Keep(now);
             ShowHour();
-            if (now >= noteUntil)
-            {
-                note.EnableInClassList("hidden", true);
-                main.EnableInClassList("noting", false);
-            }
+            if (now >= noteUntil) note.EnableInClassList("hidden", true);
             if (howto != null && !Paused && (now > howtoUntil || (touch != null && touch.Touch.Any))) PutHowToAway(now);
             if (phone) Phone(now);
+            if (phoneHud != null && touch != null && touch.Touch.Any) phoneHud.OpenSkis(false);
             feel.Tick();
             Wheel();
             Sliders();
@@ -548,9 +560,15 @@ namespace Ski.Game
                 if (shell.CardVersion != cardShown)
                 {
                     cardShown = shell.CardVersion;
-                    wipeoutCard.EnableInClassList("hidden", shell.Card != ShellHud.CardKind.Wipeout);
+                    down.EnableInClassList("hidden", shell.Card != ShellHud.CardKind.Wipeout);
+                    if (shell.Card == ShellHud.CardKind.Wipeout)
+                    {
+                        // Down in the snow there is one thing to do: nothing else is said, and the ski tray shuts.
+                        noteUntil = 0;
+                        note.AddToClassList("hidden");
+                        phoneHud?.OpenSkis(false);
+                    }
                     finishCard.EnableInClassList("hidden", shell.Card != ShellHud.CardKind.Finish);
-                    if (shell.Card == ShellHud.CardKind.Wipeout) { wipeTitle.text = shell.CardTitle.ToUpperInvariant(); wipeText.text = shell.CardText; }
                     if (shell.Card == ShellHud.CardKind.Finish) { finishTitle.text = shell.CardTitle.ToUpperInvariant(); finishText.text = shell.CardText; }
                 }
             }
@@ -574,8 +592,7 @@ namespace Ski.Game
             SkiPrefs.SaveHowToSeen();
         }
 
-        /// <summary>The phone layout's frame: the scale and safe area when the screen changes, the signposts kept under
-        /// the HUD, the how-to put away by the menu.</summary>
+        /// <summary>The phone layout's frame: the scale and safe area when the screen changes, the how-to put away by the menu.</summary>
         void Phone(float now)
         {
             if (Screen.width != scaledWidth || Screen.height != scaledHeight) ScaleForPhone();
@@ -591,10 +608,6 @@ namespace Ski.Game
                 over.style.bottom = b / unit;
                 menu.Inset(l / unit, t / unit, r / unit, b / unit);
             }
-            var column = topLeft.layout.yMax;
-            // Under the skier too, and under a trick's name: a signpost over them hides the one thing being steered.
-            var tall = over.layout.height;
-            guideCeiling = Mathf.Max(Mathf.Max(float.IsNaN(column) ? 0 : column, 52) + 20, float.IsNaN(tall) ? 0 : tall * .43f);
             if (howto != null && !howtoFading)
             {
                 // It waits behind the title, and its time runs once skiing.
@@ -687,10 +700,12 @@ namespace Ski.Game
                 var g = guides[k];
                 g.Element.EnableInClassList("hidden", !pick.Shown);
                 if (!pick.Shown) continue;
-                var top = Math.Max((float)pick.Top, guideCeiling);
-                g.Element.style.top = k == 0 && phoneHud != null ? phoneHud.Clear(top, 40) : top;
+                // The phone's stay along the bottom (Yardsale.uss): the arrow does the pointing.
+                if (!phone) g.Element.style.top = (float)pick.Top;
                 g.Arrow.style.rotate = new Rotate(new Angle((float)pick.Angle, AngleUnit.Radian));
-                g.Kind.text = signposts.KindName(pick.Kind).ToUpperInvariant();
+                var place = signposts.KindName(pick.Kind);
+                g.Kind.text = place.ToUpperInvariant();
+                if (paint != null && place != g.Place) { g.Place = place; PaintGuide(g); }
                 g.Metres.text = pick.Metres + " m";
             }
         }

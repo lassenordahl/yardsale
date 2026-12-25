@@ -56,7 +56,7 @@ namespace Ski.Tests.Sim
                 if (t < .05 || Math.Abs(Math.Abs(u) - Superpipe.LipHalf) < .05 || Math.Abs(Math.Abs(u) - Superpipe.LipHalf - Superpipe.DeckM) < .05) continue;
                 if (Math.Abs(v + Superpipe.BehindM) < .05 || Math.Abs(v) < .05 || Math.Abs(v - Superpipe.LengthM) < .05) continue;
                 var (x, z) = p.World(u, v);
-                if (!Superpipe.InFootprint(u, v)) { Assert.That(!p.Surface(x, z, out _, out _, out _), "nothing outside the footprint"); continue; }
+                if (!p.InFootprint(u, v)) { Assert.That(!p.Surface(x, z, out _, out _, out _), "nothing outside the footprint"); continue; }
                 Assert.That(p.Surface(x, z, out _, out var gx, out var gz));
                 // The banks' slope is by differences; on the pipe proper it is exact.
                 var bank = Math.Abs(u) > Superpipe.Edge || v < 0 || v > Superpipe.LengthM;
@@ -230,7 +230,12 @@ namespace Ski.Tests.Sim
             Assert.That(pipe.Pitch / DEG, Is.InRange(Superpipe.PitchMinDeg, Superpipe.PitchMaxDeg));
             Assert.That(world.Landmarks.ContainsKey("Pipe"));
             foreach (var tree in world.Trees) Assert.That(!pipe.Covers(tree.X, tree.Z), $"a tree at ({tree.X:0.00}, {tree.Z:0.00}) under the pipe");
-            foreach (var lamp in world.Lamps) Assert.That(!pipe.Covers(lamp.X, lamp.Z), $"a floodlight at ({lamp.X:0.00}, {lamp.Z:0.00}) in the pipe");
+            foreach (var lamp in world.Lamps)
+            {
+                pipe.Local(lamp.X, lamp.Z, out var lu, out var lv);
+                Assert.That(!pipe.Covers(lamp.X, lamp.Z) || (Math.Abs(lu) > Superpipe.Edge + 2 && pipe.Surface(lamp.X, lamp.Z, out var y, out _, out _) && y < pipe.SnowBefore(lu, lv) + 1.1 * M),
+                    $"a floodlight at ({lamp.X:0.00}, {lamp.Z:0.00}) in the pipe, or buried by its bank");
+            }
             for (var v = 0.0; v <= Superpipe.LengthM; v += 5)
                 for (var u = -Superpipe.LipHalf; u <= Superpipe.LipHalf; u += 2.5)
                 {

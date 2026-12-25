@@ -92,7 +92,7 @@ namespace Ski.Game
             // Beyond the web game: bouncier gates, and a clock from the first gate to the finish line.
             if (Session.Gates != null) Session.Gates.Spring = GateSpring.Bouncy;
             Race = new RaceClock(world.Courses, world.Runs);
-            hudRace = new HudRace(hud.TopLeft, Race, "G");
+            hudRace = new HudRace(hud.TopLeft, Race, "G", MobileTier.Phone);
             Session.Drop("Summit");
             EffectsView.Attach(this, rig.transform); // M8-lights hook: spray, the skier's shadow, chevrons, N for night
             Ready = true;
@@ -140,6 +140,10 @@ namespace Ski.Game
             Frames++;
         }
 
+        /// <summary>How long a fall is watched before a tap stands the skier up (s).</summary>
+        public const float DownFor = .5f;
+        float downAt;
+
         void Commands()
         {
             if (Input.Pressed(SkiCommand.Restart)) Session.Restart();
@@ -147,7 +151,10 @@ namespace Ski.Game
             if (Input.Pressed(SkiCommand.Beacon)) Session.PlantBeacon();
             if (Input.Pressed(SkiCommand.ClearBeacon)) Session.ClearBeacon();
             if (Input.Pressed(SkiCommand.Summit)) Session.Summit();
-            if (Input.Pressed(SkiCommand.StandUp) && Session.WipedOut) Session.StandUp();
+            // A thumb already on its way down when the skier falls is steering, not asking to stand.
+            var stand = Input.Pressed(SkiCommand.StandUp);
+            if (!Session.WipedOut) downAt = Time.unscaledTime;
+            else if (stand && (!MobileTier.Phone || Time.unscaledTime - downAt > DownFor)) Session.StandUp();
             // M9 shell: the picker keeps the ski with the feel; F opens the feel panel.
             if (Input.Pressed(SkiCommand.Ski1)) hud.PickSki(0);
             if (Input.Pressed(SkiCommand.Ski2)) hud.PickSki(1);

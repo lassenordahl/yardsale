@@ -73,6 +73,10 @@ namespace Ski.Sim.Play
         /// <summary>Counts abandoned runs (off the course too far, dropped elsewhere), for the HUD's note.</summary>
         public int Abandoned { get; private set; }
 
+        /// <summary>Whether the last step was within about 65 m of the active course's first gate: until the clock runs, the
+        /// only place it means anything.</summary>
+        public bool AtStart { get; private set; }
+
         bool has;
         double lastX, lastZ;
         int near;
@@ -108,6 +112,7 @@ namespace Ski.Sim.Play
         /// <summary>One frame: the skier's feet moved to (x, z) (mountain units) over dt seconds.</summary>
         public void Step(double dt, double x, double z)
         {
+            AtStart = Active != null && JsMath.Hypot(x - Active.Start.X, z - Active.Start.Z) < 5;
             if (!has || JsMath.Hypot(x - lastX, z - lastZ) > Teleport)
             {
                 if (has && State == Phase.Running) Abandon();

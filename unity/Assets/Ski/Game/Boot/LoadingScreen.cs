@@ -54,7 +54,7 @@ namespace Ski.Game
             var paint = new Paintwork(SkiPrefs.LoadSigns());
             var map = new VisualElement();
             map.AddToClassList("fill");
-            paint.Map(map);
+            paint.Map(map, "title");
             root.Add(map);
             var screen = new VisualElement();
             screen.AddToClassList("screen");

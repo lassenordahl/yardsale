@@ -1,13 +1,18 @@
 #!/usr/bin/env python3
 """Paint the menu's trail map (unity/Assets/Ski/Game/Resources/UI/Map) in every palette of MenuTheme.cs.
 
-    tools/dev capture trailmap --size 1170x2532 --output artifacts/runs/map --args="-ski-trees 1 -ski-cam-turn -42 ..."
-    tools/assets/trail_map.py artifacts/runs/map
+    tools/dev capture trailmap --size 1170x2532 --output artifacts/runs/title \
+        --args="-ski-hour 12 -ski-cam-turn 200 -ski-cam-dist 1100 -ski-cam-up 110 -ski-cam-look 175 -ski-cam-side 70"
+    tools/assets/trail_map.py artifacts/runs/title title
+    tools/dev capture trailmap --size 1170x2532 --output artifacts/runs/map \
+        --args="-ski-hour 12 -ski-cam-turn -4 -ski-cam-dist 1150 -ski-cam-up 740 -ski-cam-look 200 -ski-fov 46"
+    tools/assets/trail_map.py artifacts/runs/map map
 
-The capture is the real mountain, seen from across the valley: where the light falls, where the rock shows. Everything
-else is a painter's: the picture is laid in with thousands of brush strokes that follow the fall of the slope, from wide
-to fine, under a brushed sky; then the runs, the lifts, and a little tree for each tree (map.json says where). The
-strokes are the same in every palette, only the paint changes. pins.json is where each drop is, for the menu.
+The capture is the real mountain at midday, seen from across the valley, for the title from the superpipe's side and for
+the trail map from high in front, where every drop shows: every ridge, cliff, hut and lake where it is. This paints that picture: thousands of brush strokes that follow the fall of the slope, wide to
+fine, the last of them where the painting is still furthest from the mountain, under a brushed sky; then the runs at
+their real width, the lakes, the lifts, and a little tree for each tree (map.json says where). The strokes are the same
+in every palette, only the paint changes. pins.json is where each drop is, for the menu.
 """
 import json
 import math
@@ -16,7 +21,7 @@ import sys
 from pathlib import Path
 
 import numpy as np
-from PIL import Image, ImageFilter
+from PIL import Image, ImageDraw
 
 ROOT = Path(__file__).resolve().parents[2]
 OUT = ROOT / "unity/Assets/Ski/Game/Resources/UI/Map"
@@ -81,7 +86,7 @@ class Canvas:
 
 
 def main():
-    folder = Path(sys.argv[1])
+    folder, view = Path(sys.argv[1]), sys.argv[2]
     data = json.loads((folder / "map.json").read_text())
     shot = np.asarray(Image.open(next(folder.glob("*trailmap*.png"))).convert("RGB").resize((W, H), Image.LANCZOS), np.float32) / 255
     rng = np.random.default_rng(178)
@@ -97,18 +102,45 @@ def main():
     sky = yy < ridge[None, :]
 
     light = shot @ np.array([.3, .59, .11], np.float32)
-    cool = shot[..., 2] - shot[..., 0]
-    rock = step(.46, .26, light) * ~sky
-    snow = np.where(rock > .3, blur(np.where(rock > .3, .62, light), 14), light)
-    lit = np.clip(step(.50, .88, snow) - .25 * step(-.12, .10, cool), 0, 1)
-    lit = blur(np.where(sky, .6, lit), 3) * .75 + blur(np.where(sky, .6, lit), 16) * .25
-    lit = np.clip((lit - .42) * 1.25 + .5, 0, 1)
+    warm = shot[..., 0] - shot[..., 2]
+    # Rock (and every built thing) is what is neither the snow's cream nor its blue shade: warm, or dark.
+    rock = np.clip(step(.15, .24, warm) + step(.50, .40, light) + step(.035, .08, warm) * step(.91, .82, light), 0, 1) * ~sky
+    rock = blur(rock, 1.5)
+    snow = np.where(rock > .3, blur(np.where(rock > .3, .82, light), 14), light)
+    lit = np.clip((np.where(sky, .8, snow) - .46) / (.985 - .46), 0, 1)
+    lit = np.clip(lit + .55 * (lit - blur(lit, 26)), 0, 1)  # the form a little stronger than the light makes it
     depth = np.clip((yy - ridge[None, :]) / (H - ridge[None, :] + 1), 0, 1)
 
     target = np.where((lit > .5)[..., None, None], mix(P("Shade"), P("Snow"), np.clip(lit * 2 - 1, 0, 1)), mix(P("Deep"), P("Shade"), np.clip(lit * 2, 0, 1)))
-    target = mix(target, P("Rock") * .55 + P("Deep") * .45, blur(rock, 2) * (.85 - .45 * depth))
+    # The rock as it is, leaning to the palette's; a little deeper, as paint goes.
+    stone = np.clip((shot[:, :, None, :] - .5) * 1.12 + .44, 0, 1) * .72 + P("Rock") * .28
+    target = mix(target, stone, rock)
     # The valley falls away into blue shade, where the buttons go.
-    target = mix(target, P("Deep") * .7 + P("Shade") * .3, .62 * step(.45, 1, depth))
+    target = mix(target, P("Deep") * .6 + P("Shade") * .4, .55 * step(.62, 1, depth))
+
+    def polygon(ring, grow=1.0):
+        pts = [(q[0] * W, q[1] * H) for q in ring if q]
+        if len(pts) < 5:
+            return None
+        cx, cy = np.mean(pts, 0)
+        img = Image.new("L", (W, H))
+        ImageDraw.Draw(img).polygon([(cx + (x - cx) * grow, cy + (y - cy) * grow) for x, y in pts], fill=255)
+        return np.asarray(img, np.float32) / 255
+
+    # The groomed runs, as wide as they are: smooth, pale, combed down their length (the comb goes on in strokes below).
+    groomed = np.zeros((H, W), np.float32)
+    for run in data["runs"]:
+        img = Image.new("L", (W, H))
+        draw = ImageDraw.Draw(img)
+        for a, b in zip(run, run[1:]):
+            if a and b and len(a) > 6 and len(b) > 6:
+                draw.polygon([(q[k] * W, q[k + 1] * H) for q, k in ((a, 3), (a, 5), (b, 5), (b, 3))], fill=255)
+        groomed = np.maximum(groomed, blur(np.asarray(img, np.float32) / 255, 1.5))
+    target = mix(target, P("Snow") * .80 + P("Shade") * .20, groomed * .8 * (1 - rock))
+    lakes = [m for m in (polygon(ring) for ring in data["lakes"]) if m is not None]
+    water = P("Accent") * .55 + P("Deep") * .15
+    for m in lakes:
+        target = mix(target, water, blur(m, 1.2))
 
     # Sky: washes side to side, darker up top, banks of cloud behind the ridge.
     t = np.clip(yy / (H * .40), 0, 1)
@@ -123,8 +155,13 @@ def main():
     sx, sy = top[0] * W, top[1] * H
     soft = blur(light, 10)
     gy, gx = np.gradient(soft)
-    for long, wide, count in ((60, 17, 2200), (34, 9, 6500), (20, 5.2, 13000), (12, 3.2, 12000)):
+    # Wide to fine; the finest go where the picture is still furthest from the mountain (its cliffs, huts and gullies).
+    for long, wide, count in ((60, 17, 2200), (34, 9, 6500), (19, 4.6, 14000), (11, 2.6, 26000), (6, 1.6, 34000)):
         xs, ys = rng.random(count) * W, rng.random(count) * H
+        if wide < 4:
+            off = np.abs(canvas.c - target).mean((-1, -2)) * ~sky + 1e-9
+            pick = rng.choice(W * H, count, p=(off / off.sum()).ravel())
+            xs, ys = pick % W + rng.random(count), pick // W + rng.random(count)
         for x, y in zip(xs, ys):
             i, j = min(H - 1, int(y)), min(W - 1, int(x))
             if sky[i, j]:
@@ -137,10 +174,10 @@ def main():
                 along = math.atan2(gx[i, j], -gy[i, j])  # along the edge of light and shade
                 along += math.pi * round((fall - along) / math.pi)
                 strong = min(1, math.hypot(gx[i, j], gy[i, j]) * 90)
-                angle = fall + (along - fall) * .7 * strong + rng.normal(0, .12)
+                angle = fall + (along - fall) * (.7 if wide > 4 else .95) * strong + rng.normal(0, .12)
                 k = 1
             # Every stroke is mixed on the palette: a touch lighter or darker, warmer or cooler than what it covers.
-            c = target[i, j] * (1 + rng.normal(0, .028)) + np.array([1, 0, -1], np.float32) * rng.normal(0, .010)
+            c = target[i, j] * (1 + rng.normal(0, .028 if wide > 2 else .015)) + np.array([1, 0, -1], np.float32) * rng.normal(0, .010)
             canvas.stroke(x, y, angle, long * k * rng.uniform(.7, 1.2), wide * rng.uniform(.8, 1.2), c, .92)
 
     # A cool line of paint under the skyline, and light caught along it.
@@ -159,28 +196,48 @@ def main():
             if .2 < d < 60:
                 canvas.stroke((x0 + x1) / 2, (y0 + y1) / 2, math.atan2(y1 - y0, x1 - x0), d * .75 + wide, wide, colour, opacity)
 
-    # Trees first behind, then in front: a shadow, a dark spire of dabs, a lit side. Drawn bigger than life, as maps do.
-    trees = sorted(data["trees"], key=lambda q: q[1])
-    wood = [tuple(q) for q in trees]
-    for x, y, metre, tall, form in trees:  # company for each, so the woods read as woods
-        for _ in range(2):
-            wood.append((x + rng.normal(0, .013), y + rng.normal(0, .006), metre, tall * rng.uniform(.6, 1), form))
-    clear = np.zeros((H, W), bool)
+    # The comb of the snowcats, and the shaded edge of each run on the side away from the light.
     for run in data["runs"]:
-        for q in run:
-            if q:
-                x, y = int(q[0] * W), int(q[1] * H)
-                clear[max(0, y - 11):y + 12, max(0, x - 16):x + 17] = True
+        whole = [q for q in run if q and len(q) > 6]
+        for a, b in zip(whole[::3], whole[3::3]):
+            dx, dy = (b[0] - a[0]) * W, (b[1] - a[1]) * H
+            if not .5 < math.hypot(dx, dy) < 60:
+                continue
+            for t in np.linspace(.08, .92, max(2, int(abs(a[5] - a[3]) * W / 3.2))):
+                x, y = (a[3] + (a[5] - a[3]) * t) * W + dx / 2, (a[4] + (a[6] - a[4]) * t) * H + dy / 2
+                canvas.stroke(x, y, math.atan2(dy, dx), math.hypot(dx, dy) * .62, .7, P("Shade") * .75 + P("Deep") * .25, .5)
+    # Lakes: a light along the near shore, a dark one at the far.
+    for m in lakes:
+        ys, xs = np.nonzero(m > .5)
+        for _ in range(int(len(xs) / 22)):
+            k = rng.integers(len(xs))
+            near = (ys[k] - ys.min()) / max(1, np.ptp(ys))
+            canvas.stroke(xs[k], ys[k], rng.normal(0, .06), rng.uniform(3, 8), 1.0, water * (.72 + .5 * near) + .05 * near, .7)
+    # The superpipe: down its length in strokes, one wall in the light, one in shade, its floor between; then its lips.
+    left, right = data["pipe"] if data["pipe"] else ([], [])
+    for (a, b), (c, d) in zip(zip(left, left[1:]), zip(right, right[1:])):
+        if not (a and b and c and d):
+            continue
+        for t in np.linspace(0, 1, 12):
+            x, y = (a[0] + (c[0] - a[0]) * t) * W, (a[1] + (c[1] - a[1]) * t) * H
+            dx, dy = (b[0] - a[0]) * W, (b[1] - a[1]) * H
+            tone = P("Deep") * .7 + P("Shade") * .3 if t < .3 else P("Shade") if t < .45 else P("Snow") * .75 + P("Shade") * .25 if t < .7 else P("Snow")
+            if data["pins"]["Pipe"] and a[1] > c[1]:  # the wall nearer the eye is seen from behind: its light side is the far one
+                tone = P("Snow") if t < .3 else P("Snow") * .75 + P("Shade") * .25 if t < .55 else P("Shade") if t < .7 else P("Deep") * .7 + P("Shade") * .3
+            canvas.stroke(x + dx / 2, y + dy / 2, math.atan2(dy, dx) + rng.normal(0, .03), math.hypot(dx, dy) * .8, 1.7, tone * rng.uniform(.97, 1.03), .85)
+    for lip in (left, right):
+        path(lip, P("Accent"), 1.5, 1, .95)
 
-    for run in data["runs"]:
-        path(run, P("Snow"), 9, 3, .55)
+    # A tree for each tree: a shadow, a dark spire of dabs, a lit side. Drawn half as big again as life, as maps do.
+    wood = [tuple(q) for q in data["trees"]]
+    clear = groomed > .4
 
     for x, y, metre, tall, form in sorted(wood, key=lambda q: q[1]):
         px, py = x * W, y * H
         i, j = int(py), int(px)
         if not (0 <= i < H and 0 <= j < W) or sky[i, j] or clear[i, j]:
             continue
-        h = min(34, max(10, tall * metre * H * 1.5)) * rng.uniform(.8, 1.15)
+        h = min(34, max(7, tall * metre * H * 1.6)) * rng.uniform(.85, 1.15)
         larch = form == 4
         dark = P("Fir") if not larch else P("Rock") * .6 + P("Accent") * .4
         lit_side = P("FirLit")
@@ -196,7 +253,7 @@ def main():
 
     # Runs in a confident line of the brush; lifts thin and straight, a tick at each tower.
     for n, run in enumerate(data["runs"]):
-        path(run, P(RUN_LOOK.get(n, "Accent")), 2.1, 4, .9)
+        path(run, P(RUN_LOOK.get(n, "Accent")), 1.7, 4, .9)
     for lift in data["lifts"]:
         path(lift, P("Ink"), 1.3, 1, .95)
         for q in lift:
@@ -208,8 +265,9 @@ def main():
     final = np.clip(canvas.c + grain[..., None, None], 0, 1)
     OUT.mkdir(parents=True, exist_ok=True)
     for i in range(len(pal)):
-        Image.fromarray((final[:, :, i] * 255).astype(np.uint8), "RGB").save(OUT / f"map-{i}.jpg", quality=88, subsampling=0)
-    (OUT / "pins.json").write_text(json.dumps({k: v[:2] for k, v in data["pins"].items()}) + "\n")
+        Image.fromarray((final[:, :, i] * 255).astype(np.uint8), "RGB").save(OUT / f"{view}-{i}.jpg", quality=88, subsampling=0)
+    if view == "map":
+        (OUT / "pins.json").write_text(json.dumps({k: v[:2] for k, v in data["pins"].items()}) + "\n")
     print(f"{len(pal)} maps in {OUT}")
 
 

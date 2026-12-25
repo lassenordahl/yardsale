@@ -25,8 +25,11 @@ namespace Ski.Sim.World
         // --- the shape, metres ---
         public const double WallM = 6.7, LipToLipM = 20, RadiusM = 6.7, MaxWallDeg = 80, LengthM = 160;
         public const double DeckM = 3.5, EntryM = 12, ExitM = 14;
-        /// <summary>How far the banks run from the decks' edge, the top and the bottom back to the snow as it was (metres).</summary>
-        public const double BankM = 10, BehindM = 10, RunOutM = 20;
+        /// <summary>The furthest the banks run from the decks' edge, the top and the bottom back to the snow as it was
+        /// (metres), and the room a site must have for them. On the mountain each runs as far as the open snow does
+        /// (<see cref="Widen"/>): the longer the way back, the gentler.</summary>
+        public const double BankM = 30, BehindM = 24, RunOutM = 34;
+        const double LeastBankM = 10, LeastBehindM = 10, LeastRunOutM = 20;
         public const double PitchMinDeg = 16, PitchMaxDeg = 20;
         /// <summary>Half the lip-to-lip width, metres.</summary>
         public const double LipHalf = LipToLipM / 2;
@@ -60,6 +63,11 @@ namespace Ski.Sim.World
         /// <summary>The snow as it was before the pipe, every metre over the footprint and a metre round it (mountain units), u fastest; null for a flat site.</summary>
         readonly float[] snow;
         readonly int nu, nv;
+        /// <summary>How far each side's bank runs, every metre along from <see cref="V0"/> (left, then right); null: all the way.</summary>
+        double[][] bank;
+        /// <summary>How far this pipe's snow runs past its top and its bottom (metres).</summary>
+        public double Behind { get; private set; } = BehindM;
+        public double RunOut { get; private set; } = RunOutM;
         const double U0 = -(Edge + BankM + 1), V0 = -BehindM - 1;
 
         /// <param name="snowAt">The snow before the pipe (mountain units), sampled once over the footprint; null when only
@@ -133,7 +141,107 @@ namespace Ski.Sim.World
             SmoothD(v / EntryM) / EntryM * Smooth((LengthM - v) / ExitM) - Smooth(v / EntryM) * SmoothD((LengthM - v) / ExitM) / ExitM;
 
         /// <summary>Whether (u, v) metres is inside the footprint, banks included.</summary>
-        public static bool InFootprint(double u, double v) => Math.Abs(u) < Edge + BankM && v > -BehindM && v < LengthM + RunOutM;
+        public bool InFootprint(double u, double v) => v > -Behind && v < LengthM + RunOut && Out(u, v) < 1;
+
+        /// <summary>How wide the bank is at v metres along, on u's side.</summary>
+        public double BankAt(double u, double v)
+        {
+            if (bank == null) return BankM;
+            var side = bank[u < 0 ? 0 : 1];
+            var f = Math.Max(0, Math.Min(side.Length - 1.000001, v - V0));
+            var i = (int)f;
+            return side[i] + (side[i + 1] - side[i]) * (f - i);
+        }
+
+        /// <summary>How far out over the banks (u, v) is: 0 or less on the pipe proper, 1 at the footprint's edge. Round at
+        /// the corners, so no fold runs out from them.</summary>
+        double Out(double u, double v)
+        {
+            var side = Math.Max(0, (Math.Abs(u) - Edge) / BankAt(u, v));
+            var end = v < 0 ? -v / Behind : v > LengthM ? (v - LengthM) / RunOut : 0;
+            return end <= 0 ? side : Math.Sqrt(side * side + end * end);
+        }
+
+        /// <summary>The footprint's half width at v metres along, on u's side.</summary>
+        public double HalfWidth(double u, double v)
+        {
+            var end = v < 0 ? -v / Behind : v > LengthM ? (v - LengthM) / RunOut : 0;
+            return Edge + BankAt(u, v) * Math.Sqrt(Math.Max(0, 1 - end * end));
+        }
+
+        /// <summary>Run each bank out as far as nothing is in its way, up to <see cref="BankM"/>, and never with a jog in it.</summary>
+        void Widen(Func<double, double, bool> taken)
+        {
+            bool Row(double v)
+            {
+                for (var u = -Edge - 3; u <= Edge + 3.01; u += 3.3) { var (x, z) = World(u, v); if (taken(x, z)) return false; }
+                return true;
+            }
+            double behind = LeastBehindM, runOut = LeastRunOutM;
+            while (behind < BehindM && Row(-behind - 2)) behind += 2;
+            while (runOut < RunOutM && Row(LengthM + runOut + 2)) runOut += 2;
+            var n = (int)Math.Ceiling(LengthM + RunOutM + 1 - V0) + 1;
+            var sides = new double[2][];
+            const int step = 2, near = 8;
+            for (var side = 0; side < 2; side++)
+            {
+                var open = new double[n];
+                for (var i = 0; i < n; i += step)
+                {
+                    var d = LeastBankM;
+                    while (d < BankM)
+                    {
+                        var (x, z) = World((side == 0 ? -1 : 1) * (Edge + d + 2), V0 + i);
+                        if (taken(x, z)) break;
+                        d += 2;
+                    }
+                    for (var k = i; k < Math.Min(n, i + step); k++) open[k] = Math.Min(BankM, d);
+                }
+                // The least within reach, then its average over the same reach: smooth, and nowhere wider than is open.
+                var least = new double[n];
+                var smooth = new double[n];
+                for (var i = 0; i < n; i++)
+                {
+                    least[i] = BankM;
+                    for (var k = Math.Max(0, i - near); k <= Math.Min(n - 1, i + near); k++) least[i] = Math.Min(least[i], open[k]);
+                }
+                for (var i = 0; i < n; i++)
+                {
+                    double sum = 0; var count = 0;
+                    for (var k = Math.Max(0, i - near); k <= Math.Min(n - 1, i + near); k++) { sum += least[k]; count++; }
+                    smooth[i] = sum / count;
+                }
+                sides[side] = smooth;
+            }
+            (bank, Behind, RunOut) = (sides, behind, runOut);
+        }
+
+        /// <summary>How much steeper than the snow they are laid on the banks get (rise over run, at worst): what makes one
+        /// site better than another.</summary>
+        double Steepest(Func<double, double, double> surface)
+        {
+            const double step = 5;
+            int across = (int)(2 * (Edge + BankM) / step) + 1, along = (int)((BehindM + LengthM + RunOutM) / step) + 1;
+            double[] was = new double[across], now = new double[across], wasUp = new double[across], nowUp = new double[across];
+            double worst = 0;
+            for (var j = 0; j < along; j++)
+            {
+                for (var i = 0; i < across; i++)
+                {
+                    double u = i * step - Edge - BankM, v = j * step - BehindM;
+                    var (x, z) = World(u, v);
+                    was[i] = surface(x, z) / M;
+                    var blend = Blend(u, v);
+                    now[i] = blend >= 1 ? was[i] : (Y0 / M + Built(u, v, out _, out _)) * (1 - blend) + was[i] * blend;
+                    var pipe = blend <= 0;
+                    if (i > 0 && !pipe) worst = Math.Max(worst, (Math.Abs(now[i] - now[i - 1]) - Math.Abs(was[i] - was[i - 1])) / step);
+                    if (j > 0 && !pipe) worst = Math.Max(worst, (Math.Abs(now[i] - nowUp[i]) - Math.Abs(was[i] - wasUp[i])) / step);
+                }
+                (was, wasUp) = (wasUp, was);
+                (now, nowUp) = (nowUp, now);
+            }
+            return worst;
+        }
 
         /// <summary>The snow before the pipe at (u, v) metres (mountain units).</summary>
         public double SnowBefore(double u, double v)
@@ -164,13 +272,7 @@ namespace Ski.Sim.World
         }
 
         /// <summary>0 on the pipe proper, rising to 1 where the banks meet the snow as it was.</summary>
-        static double Blend(double u, double v)
-        {
-            var side = Smooth((Math.Abs(u) - Edge) / BankM);
-            var top = v < 0 ? Smooth(-v / BehindM) : 0;
-            var bottom = v > LengthM ? Smooth((v - LengthM) / RunOutM) : 0;
-            return Math.Max(side, Math.Max(top, bottom));
-        }
+        double Blend(double u, double v) => Smooth(Out(u, v));
 
         /// <summary>The surface at (u, v) metres (mountain units), and how much of it is the snow as it was.</summary>
         double HeightAt(double u, double v, out double blend)
@@ -198,7 +300,8 @@ namespace Ski.Sim.World
             else
             {
                 // On the banks: the blend's slope by differences (a gentle, smooth thing), rise per metre.
-                const double e = 0.05;
+                // Over a ski's length, not the facets of the snow it was laid on.
+                const double e = 0.5;
                 y = HeightAt(u, v, out _);
                 du = (HeightAt(u + e, v, out _) - HeightAt(u - e, v, out _)) / (2 * e * M);
                 dv = (HeightAt(u, v + e, out _) - HeightAt(u, v - e, out _)) / (2 * e * M);
@@ -209,12 +312,30 @@ namespace Ski.Sim.World
             return true;
         }
 
+        /// <summary>How packed the snow is at (mx, mz): 1 on the pipe, easing to 0 half way out over its banks, where the
+        /// snow is as it fell; and how much of the cover there is the pipe's own (1 on it, 0 at the footprint's edge).</summary>
+        public double Pack(double u, double v, out double own)
+        {
+            own = 0;
+            if (!InFootprint(u, v)) return 0;
+            var blend = Blend(u, v);
+            own = 1 - blend;
+            return Smooth(1 - 2 * blend);
+        }
+
+        public double PackAt(double mx, double mz)
+        {
+            Local(mx, mz, out var u, out var v);
+            return Pack(u, v, out _);
+        }
+
         /// <summary>Whether (x, z) is in the pipe's footprint, banks included, with a pad (mountain units).</summary>
         public bool Covers(double x, double z, double pad = 0)
         {
             Local(x, z, out var u, out var v);
             var p = pad / M;
-            return Math.Abs(u) <= Edge + BankM + p && v >= -BehindM - p && v <= LengthM + RunOutM + p;
+            if (v < -Behind - p || v > LengthM + RunOut + p) return false;
+            return Math.Abs(u) <= HalfWidth(u, Math.Max(-Behind, Math.Min(LengthM + RunOut, v))) + p;
         }
 
         /// <summary>
@@ -241,7 +362,7 @@ namespace Ski.Sim.World
                 for (var dv = -Reach; dv <= Reach; dv += Reach)
                     for (var du = -Reach; du <= Reach + 1e-9; du += .25)
                         if (InFootprint(u + du, v + dv)) low = Math.Min(low, HeightAt(u + du, v + dv, out _));
-                var top = low - Under * M * (1 - blend);
+                var top = low - (Under * (1 - blend) + .05 * Math.Min(1, 20 * (1 - blend))) * M;
                 if (p[3 * i + 1] <= top) continue;
                 index.Add(i);
                 was.Add(p[3 * i + 1]);
@@ -379,46 +500,98 @@ namespace Ski.Sim.World
                     }
                 }
             ranked.Sort((a, b) => a.score != b.score ? a.score.CompareTo(b.score) : a.x != b.x ? a.x.CompareTo(b.x) : a.z.CompareTo(b.z));
-            // Of the first dozen clear sites, the one that moves the least snow on a fine fit.
-            (double earth, int at) best = (double.PositiveInfinity, -1);
-            for (int i = 0, clear = 0; i < ranked.Count && clear < 12; i++)
+            // Of the first few dozen clear sites, the one whose banks are gentlest on a fine fit, each run out as far as
+            // the snow round it is open.
+            (double steep, int at) best = (double.PositiveInfinity, -1);
+            for (int i = 0, clear = 0; i < ranked.Count && clear < 40; i++)
             {
                 var c = ranked[i];
                 if (!Clear(w, new Superpipe(c.x, c.z, c.dx, c.dz, 0, PitchMinDeg * DEG, null), trees)) continue;
                 clear++;
-                Fit(surface, c.x, c.z, c.dx, c.dz, out var earth, 4);
-                if (earth < best.earth) best = (earth, i);
+                var p = Fit(surface, c.x, c.z, c.dx, c.dz, out var earth, 4);
+                if (earth > most) continue;
+                p.Widen((x, z) => Taken(w, p, surface, x, z, trees));
+                var steep = p.Steepest(surface);
+                if (steep < best.steep) best = (steep, i);
             }
-            if (best.at < 0 || best.earth > most) return null;
+            if (best.at < 0) return null;
+            // Then nudged about, a few metres and degrees, to where its banks come out gentlest.
             var site = ranked[best.at];
-            return Fit(surface, site.x, site.z, site.dx, site.dz, out _, 1);
-            return null;
+            for (var step = .5; step > .1; step /= 2)
+            {
+                var from = site;
+                for (var turn = -1; turn <= 1; turn++)
+                    for (var i = -2; i <= 2; i++)
+                        for (var j = -2; j <= 2; j++)
+                        {
+                            double a = turn * step * 8 * DEG, dx = from.dx * Math.Cos(a) + from.dz * Math.Sin(a), dz = from.dz * Math.Cos(a) - from.dx * Math.Sin(a);
+                            double x = from.x + i * step, z = from.z + j * step;
+                            if (!Clear(w, new Superpipe(x, z, dx, dz, 0, PitchMinDeg * DEG, null), trees)) continue;
+                            var p = Fit(surface, x, z, dx, dz, out var earth, 4);
+                            if (earth > most) continue;
+                            p.Widen((px, pz) => Taken(w, p, surface, px, pz, trees));
+                            var steep = p.Steepest(surface);
+                            if (steep < best.steep) (best.steep, site) = (steep, (earth, x, z, dx, dz));
+                        }
+            }
+            var pipe = Fit(surface, site.x, site.z, site.dx, site.dz, out _, 1);
+            pipe.Widen((x, z) => Taken(w, pipe, surface, x, z, trees));
+            return pipe;
         }
 
         /// <summary>
-        /// Whether the footprint, banks included, is open core: nothing built, no run (or its netting), lift, floodlight,
-        /// ice, kicker or tree on it.
+        /// Whether the pipe and the least banks it needs are on open core: nothing built, no run (or its netting), lift,
+        /// floodlight, ice, kicker or tree there.
         /// Bare rock may go under it (the pipe is cut through it and packed snow laid on).
         /// </summary>
         static bool Clear(WorldResult w, Superpipe p, List<Tree> trees)
         {
-            const double half = Edge + BankM;
-            for (var v = -BehindM; v <= LengthM + RunOutM; v += 4)
-                for (var k = -4; k <= 4; k++)
+            const double half = Edge + LeastBankM;
+            for (var v = -LeastBehindM; v <= LengthM + LeastRunOutM; v += 4)
+                for (var k = -6; k <= 6; k++)
                 {
-                    var (x, z) = p.World(k * half / 4, v);
-                    if (Math.Max(Math.Abs(x), Math.Abs(z)) > 28) return false; // on the core, where the world's surface is the snow
-                    if (w.Occupied != null && w.Occupied(x, z, .05)) return false;
-                    if (w.Excluded != null && w.Excluded(x, z, .22)) return false; // the piste's netting and masts stand just outside it
-                    if (w.NearLift != null && w.NearLift(x, z, .3)) return false;
-                    if (Chute.InIce(x, z, w.Chute) || (w.Ramps != null && global::Ski.Sim.World.World.OnDeck(w, x, z))) return false;
+                    var (x, z) = p.World(k * half / 6, v);
+                    if (Ground(w, x, z)) return false;
                 }
+            bool On(double x, double z, double pad)
+            {
+                p.Local(x, z, out var u, out var v);
+                return Math.Abs(u) <= half + pad / M && v >= -LeastBehindM - pad / M && v <= LengthM + LeastRunOutM + pad / M;
+            }
             if (w.Lamps != null)
                 foreach (var l in w.Lamps)
-                    if (p.Covers(l.X, l.Z, .1)) return false;
+                    if (On(l.X, l.Z, .1)) return false;
             foreach (var t in trees)
-                if (t.X >= p.MinX && t.X <= p.MaxX && t.Z >= p.MinZ && t.Z <= p.MaxZ && p.Covers(t.X, t.Z, .08)) return false;
+                if (t.X >= p.MinX && t.X <= p.MaxX && t.Z >= p.MinZ && t.Z <= p.MaxZ && On(t.X, t.Z, .08)) return false;
             return true;
+        }
+
+        /// <summary>Whether something there keeps the pipe's snow off it.</summary>
+        static bool Ground(WorldResult w, double x, double z) =>
+            Math.Max(Math.Abs(x), Math.Abs(z)) > 28 // on the core, where the world's surface is the snow
+            || (w.Occupied != null && w.Occupied(x, z, .05))
+            || (w.Excluded != null && w.Excluded(x, z, .22)) // the piste's netting and masts stand just outside it
+            || (w.NearLift != null && w.NearLift(x, z, .3))
+            || Chute.InIce(x, z, w.Chute) || (w.Ramps != null && global::Ski.Sim.World.World.OnDeck(w, x, z));
+
+        /// <summary>The snow over a floodlight's foot, once the pipe is built, that its mast can stand in (metres).</summary>
+        const double Bury = 1;
+
+        /// <summary>Whether the bank must stop short of (x, z). A floodlight only stops one that would bury it: where the snow
+        /// is dug away its mast stands taller (PipePaint carries it down to the new snow).</summary>
+        static bool Taken(WorldResult w, Superpipe p, Func<double, double, double> surface, double x, double z, List<Tree> trees)
+        {
+            if (Ground(w, x, z)) return true;
+            const double r = 2.5 * M;
+            if (w.Lamps != null)
+                foreach (var l in w.Lamps)
+                {
+                    if (Math.Abs(l.X - x) >= r || Math.Abs(l.Z - z) >= r) continue;
+                    p.Local(l.X, l.Z, out var u, out var v);
+                    if (p.Y0 + p.Built(u, v, out _, out _) * M > surface(l.X, l.Z) + Bury * M) return true;
+                }
+            foreach (var t in trees) if (Math.Abs(t.X - x) < r && Math.Abs(t.Z - z) < r) return true;
+            return false;
         }
     }
 }

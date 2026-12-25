@@ -25,6 +25,10 @@ namespace Ski.Game
         public readonly List<double[]> Banners = new();
         /// <summary>Beyond the web game: pictures on quads by texture (Resources/Textures), the finish and superpipe banners.</summary>
         public readonly Dictionary<string, List<double[]>> Signs = new();
+        /// <summary>Where the floodlights' light lies on the snow (NightLights.Drape).</summary>
+        public List<Ski.Sim.Look.NightLights.Lit> Lit;
+        /// <summary>The superpipe's snow, a piece of the ground.</summary>
+        public GroundMeshes.Part PipeSnow;
         public List<Tarns.Sheet> Tarns;
         public AnimalTracks Tracks;
         /// <summary>Each race course on its own, to be redrawn as its gates fold (gates.mjs).</summary>
@@ -119,15 +123,18 @@ namespace Ski.Game
             var finish = FinishPaint.Paint(w.Courses, w.Runs, surface);
             r.Add(finish.Mesh.Named("Finish lines"));
             r.Signs["FinishBanner"] = finish.Banners;
+            PipePaint.Snow pipeSnow = null;
             if (w.Pipe != null)
             {
-                var pipe = PipePaint.Paint(w.Pipe);
-                var snow = pipe.Snow.Named("Superpipe");
-                snow.NoShadow = true;
-                r.Add(snow);
+                var pipe = PipePaint.Paint(w.Pipe, w.Lamps);
+                var g = pipeSnow = pipe.Ground;
+                r.PipeSnow = GroundMeshes.Convert("Superpipe", g.Position, g.Normal, g.Cover, null, g.Cover.Length, g.Index, g.Index.Length, g.Groom, ownCover: g.Own);
                 r.Add(pipe.Trim.Named("Superpipe copings and posts"));
                 r.Signs["PipeBanner"] = pipe.Banners;
             }
+            // The floodlights' pools, on the triangles of the snow they light.
+            r.Lit = w.Pipe != null ? Ski.Sim.Look.NightLights.Drape(w.Lamps, (w.Mesh.Position, w.Mesh.Index), (pipeSnow.Position, pipeSnow.Index))
+                : Ski.Sim.Look.NightLights.Drape(w.Lamps, (w.Mesh.Position, w.Mesh.Index));
             r.Tracks = w.Tracks;
             r.Tarns = Ski.Sim.Paint.Tarns.Sheets(w.Ponds.List, w.BareSurface);
             r.Add(Ski.Sim.Paint.Tarns.Boulders(w.Ponds.List, w.BareSurface));
@@ -168,6 +175,8 @@ namespace Ski.Game
             resort.transform.SetParent(parent, false);
             foreach (var batch in build.Static.Values)
                 if (!batch.Empty) PaintedMeshes.Spawn(resort.transform, PaintedMeshes.Upload(batch));
+            if (build.PipeSnow != null)
+                GroundMeshes.Spawn(resort.transform, GroundMeshes.Upload(build.PipeSnow, keepReadable: false)).GetComponent<MeshRenderer>().shadowCastingMode = ShadowCastingMode.Off;
             foreach (var (line, chair) in build.Lifts)
             {
                 var mesh = PaintedMeshes.Upload(chair);

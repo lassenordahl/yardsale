@@ -24,6 +24,7 @@ namespace Ski.Game
             ShotCapture.Shots["wipeout"] = _ => Wipeout();
             ShotCapture.Shots["phone"] = _ => Phone();
             ShotCapture.Shots["screens"] = c => Screens(c.Output);
+            ShotCapture.Shots["snow"] = c => Snow(c.Output);
             ShotCapture.Shots["loading"] = _ => Loading();
         }
 
@@ -36,8 +37,8 @@ namespace Ski.Game
             game.FixedDt = 1.0 / 60;
             game.Input = new ScriptedSkiInput { Script = script };
             var start = Time.realtimeSinceStartup;
-            while (!game.Ready && Time.realtimeSinceStartup - start < 60) yield return null;
-            if (!game.Ready) yield break;
+            while (!game.Ready && Time.realtimeSinceStartup - start < 150) yield return null;
+            if (!game.Ready) { Debug.LogError("[Ski] Shot: the mountain was not ready in 150 s."); yield break; } // a busy machine must not pass with no pictures
             yield return null; // the shell builds on its first frame
             game.Hud.Chrome = !MobileTier.Phone; // the phone layout starts with the menu put away
             game.Chase.Cam.Distance = LaunchArgs.Float("-ski-cam-dist", MobileTier.Phone ? (float)game.Chase.Cam.Distance : 2.5f);
@@ -120,6 +121,43 @@ namespace Ski.Game
                       $"ski {Skis.Ids[game.Hud.SkiIndex]}, race {game.Race.State} {game.Race.Elapsed:0.0} s, fov {game.Chase.Fov:0.0}.");
         }
 
+        /// <summary>The snow where one kind meets another, seen from over the skier as it is skied: every drop, and each
+        /// end and side of the superpipe, in one run (<c>snow-&lt;place&gt;.png</c>).</summary>
+        static IEnumerator Snow(string output)
+        {
+            SkiGame game = null;
+            yield return Start(_ => default, g => game = g);
+            if (game == null) yield break;
+            if (game.Hud.Menu != null) game.Hud.Menu.Close();
+            var pipe = game.Mountain.Core.World.Pipe;
+            var places = new System.Collections.Generic.List<(string name, double x, double z, double heading)>();
+            var only = LaunchArgs.Value("-ski-only", null);
+            foreach (var v in game.Session.Views) places.Add((v.name, double.NaN, 0, 0));
+            if (pipe != null)
+                foreach (var (name, u, v) in new[] { ("pipe-top", 0.0, -14.0), ("pipe-left", -24.0, 60.0), ("pipe-right", 24.0, 90.0), ("pipe-in", 0, 70), ("pipe-end", 0, 165), ("pipe-side-low", 26, 150) })
+                {
+                    var (x, z) = pipe.World(u, v);
+                    places.Add((name, x, z, Math.Atan2(pipe.Dx, pipe.Dz)));
+                }
+            // The core's edge, and out on the streamed mountain.
+            for (var k = 0; k < 8; k++)
+            {
+                double a = k * Math.PI / 4 + .2, r = k % 2 == 0 ? 27 : 46;
+                places.Add(("out-" + k, Math.Sin(a) * r, Math.Cos(a) * r, a));
+            }
+            foreach (var place in places)
+            {
+                if (only != null && !place.name.Contains(only)) continue;
+                game.FixedDt = 1.0 / 60;
+                if (double.IsNaN(place.x)) game.Session.Drop(place.name);
+                else game.Session.Spawn(place.x, place.z, place.heading, .5);
+                var from = game.Frames;
+                while (game.Frames < from + LaunchArgs.Int("-ski-frames", 80)) yield return null;
+                yield return Settle(game);
+                yield return Picture(output, "snow-" + place.name.ToLowerInvariant().Replace(' ', '-'));
+            }
+        }
+
         /// <summary>Every phone screen in every sign style, from one mountain (a capture each would build it again):
         /// <c>&lt;style&gt;-&lt;screen&gt;.png</c>. Run it like the phone shot, with <c>-ski-phone</c>.</summary>
         static IEnumerator Screens(string output)
@@ -155,6 +193,9 @@ namespace Ski.Game
                 }
             }
             hud.Menu.Close();
+            hud.Paint.Set(0);
+            hud.OpenSkis();
+            yield return Picture(output, "0-Tray");
             game.Session.ClearBeacon();
             hud.Paint.Set(0);
             for (var i = 0; i < 200; i++) yield return null;

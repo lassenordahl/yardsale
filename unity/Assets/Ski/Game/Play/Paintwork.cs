@@ -40,35 +40,19 @@ namespace Ski.Game
 
         static Texture2D Picture(string path) => Resources.Load<Texture2D>("UI/" + path);
 
-        /// <summary>A sign: flat colour, corners just rounded, and a thin line inside the edge in <paramref name="line"/>.</summary>
-        public void Sign(VisualElement e, Func<Palette, uint> color, Func<Palette, uint> line, float radius = 7)
+        /// <summary>A flat patch of colour the mountain shows through, its corners just rounded. Nothing else: no edge, no
+        /// line, so a few of them together stay quiet.</summary>
+        void Patch(VisualElement e, Func<Palette, uint> color, double alpha, float radius)
         {
             e.style.borderTopLeftRadius = e.style.borderTopRightRadius = e.style.borderBottomLeftRadius = e.style.borderBottomRightRadius = radius;
-            Job(() => { e.style.backgroundColor = (Color)Rgb(color(Palette)); e.MarkDirtyRepaint(); });
-            e.generateVisualContent += ctx =>
-            {
-                const float inset = 4;
-                float w = e.layout.width, h = e.layout.height, r = Mathf.Max(1, radius - 3);
-                if (!(w > 3 * inset) || !(h > 3 * inset)) return;
-                var p = ctx.painter2D;
-                p.strokeColor = Rgb(line(Palette));
-                p.lineWidth = 1.4f;
-                float x0 = inset, y0 = inset, x1 = w - inset, y1 = h - inset;
-                p.BeginPath();
-                p.MoveTo(new Vector2(x0 + r, y0));
-                p.ArcTo(new Vector2(x1, y0), new Vector2(x1, y1), r);
-                p.ArcTo(new Vector2(x1, y1), new Vector2(x0, y1), r);
-                p.ArcTo(new Vector2(x0, y1), new Vector2(x0, y0), r);
-                p.ArcTo(new Vector2(x0, y0), new Vector2(x1, y0), r);
-                p.ClosePath();
-                p.Stroke();
-            };
+            Fill(e, color, (float)alpha);
         }
 
-        /// <summary>A printed sheet; the one button that matters; any other sign.</summary>
-        public void Sheet(VisualElement e) => Sign(e, p => p.Paper, p => p.Ink, 9);
-        public void Button(VisualElement e) => Sign(e, p => p.Primary, p => p.OnPrimary);
-        public void Plate(VisualElement e) => Sign(e, p => p.Plate, p => p.OnPlate);
+        /// <summary>A printed sheet, its paper tinted by what is on it; the one button that matters; any other sign, in its
+        /// topic's colour.</summary>
+        public void Sheet(VisualElement e, Topic topic = Topic.Ride) => Patch(e, p => MenuTheme.Over(MenuTheme.Color(p, topic), .10, p.Paper), MenuTheme.SheetOpacity, 12);
+        public void Button(VisualElement e) => Patch(e, p => p.Primary, MenuTheme.ButtonOpacity, 9);
+        public void Plate(VisualElement e, Topic topic = Topic.Ride) => Patch(e, p => MenuTheme.Color(p, topic), MenuTheme.SignOpacity, 9);
 
         public void Ink(VisualElement e, Func<Palette, uint> color) => Job(() => e.style.color = (Color)Rgb(color(Palette)));
 
@@ -91,14 +75,15 @@ namespace Ski.Game
             }
         }
 
-        /// <summary>The painted trail map, filling the element.</summary>
-        public void Map(VisualElement e)
+        /// <summary>The painted mountain, filling the element: "title" from the superpipe's side, "map" from where every
+        /// drop can be seen. A screen shorter than the picture loses sky from the map, valley from the title.</summary>
+        public void Map(VisualElement e, string view)
         {
             e.style.backgroundPositionX = new BackgroundPosition(BackgroundPositionKeyword.Center);
-            e.style.backgroundPositionY = new BackgroundPosition(BackgroundPositionKeyword.Top);
+            e.style.backgroundPositionY = new BackgroundPosition(view == "map" ? BackgroundPositionKeyword.Bottom : BackgroundPositionKeyword.Top);
             e.style.backgroundSize = new BackgroundSize(BackgroundSizeType.Cover);
             e.style.backgroundRepeat = new BackgroundRepeat(Repeat.NoRepeat, Repeat.NoRepeat);
-            Job(() => e.style.backgroundImage = Picture($"Map/map-{Style}"));
+            Job(() => e.style.backgroundImage = Picture($"Map/{view}-{Style}"));
         }
 
         /// <summary>The logo, painted: its art, and its lettering over it.</summary>
@@ -121,46 +106,59 @@ namespace Ski.Game
         {
             TrailSign.Green => new Color32(0x1f, 0x8a, 0x4c, 255),
             TrailSign.Blue => new Color32(0x1b, 0x5f, 0xb4, 255),
-            TrailSign.Park => new Color32(0xe0, 0x7a, 0x1f, 255),
+            TrailSign.Park => new Color32(0xb8, 0x5a, 0x0c, 255),
             _ => new Color32(0x12, 0x14, 0x18, 255),
         };
 
-        /// <summary>A trail's mark: green circle, blue square, black diamond or two, the park's orange oval. All take the
-        /// same width, so names line up.</summary>
-        public static VisualElement Mark(TrailSign sign, float size)
+        /// <summary>A trail's number on its mark, as a trail map prints it: green circle, blue square, black diamond or two,
+        /// the park's orange oval. A pin on the painting has a white edge.</summary>
+        public VisualElement Mark(TrailSign sign, string number, bool pin)
         {
             var e = new VisualElement { pickingMode = PickingMode.Ignore };
-            e.style.width = size * 1.7f;
-            e.style.height = size;
-            e.style.flexShrink = 0;
+            e.AddToClassList("mark");
             e.generateVisualContent += ctx =>
             {
                 var p = ctx.painter2D;
                 p.fillColor = SignColor(sign);
-                float cx = size * .85f, h = size / 2;
-                void Shape(params Vector2[] q)
+                p.strokeColor = new Color32(255, 255, 255, 255);
+                p.lineWidth = 3;
+                p.lineJoin = LineJoin.Round;
+                float x = e.layout.width / 2, y = e.layout.height / 2;
+                void Done(bool edge)
                 {
-                    p.BeginPath();
-                    p.MoveTo(q[0]);
-                    for (var i = 1; i < q.Length; i++) p.LineTo(q[i]);
                     p.ClosePath();
+                    if (edge) p.Stroke();
                     p.Fill();
                 }
-                void Diamond(float x, float a) => Shape(new(x, h - a), new(x + a, h), new(x, h + a), new(x - a, h));
+                void Diamond(float cx, float a, bool edge)
+                {
+                    p.BeginPath();
+                    p.MoveTo(new(cx, y - a)); p.LineTo(new(cx + a, y)); p.LineTo(new(cx, y + a)); p.LineTo(new(cx - a, y));
+                    Done(edge);
+                }
                 switch (sign)
                 {
-                    case TrailSign.Green: p.BeginPath(); p.Arc(new(cx, h), h * .86f, 0, 360); p.ClosePath(); p.Fill(); break;
-                    case TrailSign.Blue: { var a = h * .76f; Shape(new(cx - a, h - a), new(cx + a, h - a), new(cx + a, h + a), new(cx - a, h + a)); break; }
-                    case TrailSign.Black: Diamond(cx, h); break;
-                    case TrailSign.DoubleBlack: Diamond(cx - h * .8f, h * .92f); Diamond(cx + h * .8f, h * .92f); break;
+                    case TrailSign.Green: p.BeginPath(); p.Arc(new(x, y), 10.5f, 0, 360); Done(pin); break;
+                    case TrailSign.Blue:
+                        p.BeginPath();
+                        p.MoveTo(new(x - 9.5f, y - 9.5f)); p.LineTo(new(x + 9.5f, y - 9.5f)); p.LineTo(new(x + 9.5f, y + 9.5f)); p.LineTo(new(x - 9.5f, y + 9.5f));
+                        Done(pin);
+                        break;
+                    case TrailSign.Black: Diamond(x, 13.5f, pin); break;
+                    case TrailSign.DoubleBlack: Diamond(x + 7, 11, pin); Diamond(x - 1, 13.5f, true); break; // one behind the other
                     default:
                         p.BeginPath();
-                        p.Arc(new(cx - h * .5f, h), h * .62f, 90, 270);
-                        p.Arc(new(cx + h * .5f, h), h * .62f, 270, 450);
-                        p.ClosePath(); p.Fill();
+                        p.Arc(new(x - 4, y), 9, 90, 270);
+                        p.Arc(new(x + 4, y), 9, 270, 450);
+                        Done(pin);
                         break;
                 }
             };
+            var n = new Label(number) { pickingMode = PickingMode.Ignore };
+            n.AddToClassList("mark-number");
+            if (sign == TrailSign.DoubleBlack) n.style.left = -2;
+            n.style.color = Color.white;
+            e.Add(n);
             return e;
         }
     }

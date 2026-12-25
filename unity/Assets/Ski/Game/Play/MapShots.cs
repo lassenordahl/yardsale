@@ -84,6 +84,8 @@ namespace Ski.Game
             while (mountain.Forest == null) yield return null;
             var summit = mountain.Summit();
             mountain.Focus = summit;
+            // The painter puts each tree in itself, and needs to see the rock and snow behind them.
+            mountain.Forest.enabled = LaunchArgs.Has("-ski-map-trees");
             var camera = Stage.Camera;
             float turn = LaunchArgs.Float("-ski-cam-turn", 0) * Mathf.Deg2Rad, back = LaunchArgs.Float("-ski-cam-dist", 1500), up = LaunchArgs.Float("-ski-cam-up", 250);
             camera.fieldOfView = LaunchArgs.Float("-ski-fov", 50);
@@ -96,16 +98,18 @@ namespace Ski.Game
             var eye = camera.transform.position;
             // Where a place falls in the picture (0..1, y down) and how many of the picture's heights a metre spans
             // there, or null when the mountain stands in front of it.
-            List<object> At(double x, double z, double lift)
+            // The snow as it is skied: the superpipe is laid over the world's own ground.
+            double Snow(double x, double z) => w.Pipe != null && w.Pipe.Surface(x, z, out var y, out _, out _) ? y : w.Surface(x, z);
+            List<object> At(double x, double z, double lift, bool seen = false)
             {
-                var p = SceneUnits.Point(x, w.Surface(x, z), z) + Vector3.up * (float)lift;
+                var p = SceneUnits.Point(x, Snow(x, z), z) + Vector3.up * (float)lift;
                 var v = camera.WorldToViewportPoint(p);
                 if (v.z <= 0 || v.x < -.05f || v.x > 1.05f || v.y < -.05f || v.y > 1.05f) return null;
-                for (var i = 1; i < 60; i++)
+                for (var i = 1; i < 60 && !seen; i++)
                 {
                     var q = Vector3.Lerp(p, eye, i / 90f * i / 60f);
                     var (mx, _, mz) = SceneUnits.ToSim(q);
-                    if (SceneUnits.Point(mx, w.Surface(mx, mz), mz).y > q.y + 4) return null;
+                    if (SceneUnits.Point(mx, Snow(mx, mz), mz).y > q.y + 4) return null;
                 }
                 var metre = 1 / (2 * v.z * Mathf.Tan(camera.fieldOfView * Mathf.Deg2Rad / 2));
                 return new List<object> { Math.Round(v.x, 4), Math.Round(1 - v.y, 4), Math.Round(metre, 6) };
@@ -119,7 +123,16 @@ namespace Ski.Game
             foreach (var run in w.Runs)
             {
                 var line = new List<object>();
-                for (double d = 0; d < run.Length; d += .15) { var r = run.At(d); line.Add(At(r.X, r.Z, 1)); }
+                for (double d = 0; d < run.Length; d += .15) 
+                {
+                    var r = run.At(d);
+                    var at = At(r.X, r.Z, 1);
+                    // And its two edges there, so it is painted as wide as it is.
+                    if (at != null)
+                        foreach (var side in new[] { -1, 1 })
+                            if (At(r.X + side * r.Dz * r.HalfWidth, r.Z - side * r.Dx * r.HalfWidth, 1) is { } edge) { at.Add(edge[0]); at.Add(edge[1]); }
+                    line.Add(at);
+                }
                 runs.Add(line);
             }
             var lifts = new List<object>();
@@ -129,11 +142,26 @@ namespace Ski.Game
                 foreach (var t in route) line.Add(At(t.X, t.Z, 10));
                 lifts.Add(line);
             }
+            var lakes = new List<object>();
+            foreach (var tarn in w.Ponds.List)
+            {
+                var ring = new List<object>();
+                foreach (var q in Ponds.ShoreRing(tarn, 1)) ring.Add(At(q.x, q.z, 1));
+                lakes.Add(ring);
+            }
+            var pipe = new List<object>();
+            if (pins.ContainsKey("Pipe"))
+                foreach (var side in new[] { -1, 1 })
+                {
+                    var lip = new List<object>();
+                    for (var v = Superpipe.EntryM; v <= Superpipe.LengthM - Superpipe.ExitM; v += 4) { var (x, z) = w.Pipe.World(side * Superpipe.LipHalf, v); lip.Add(At(x, z, 2, true)); }
+                    pipe.Add(lip);
+                }
             var trees = new List<object>();
             foreach (var grove in mountain.Groves.Map.Values)
                 foreach (var t in grove)
                     if (!t.Debris && At(t.X, t.Z, 5) is { } at) { at.Add(Math.Round(t.H / Units.Metre, 1)); at.Add((double)(int)t.Form); trees.Add(at); }
-            File.WriteAllText(Path.Combine(output, "map.json"), Json.Write(new Dictionary<string, object> { ["pins"] = pins, ["runs"] = runs, ["lifts"] = lifts, ["trees"] = trees }));
+            File.WriteAllText(Path.Combine(output, "map.json"), Json.Write(new Dictionary<string, object> { ["pins"] = pins, ["runs"] = runs, ["lifts"] = lifts, ["lakes"] = lakes, ["pipe"] = pipe, ["trees"] = trees }));
             Debug.Log($"[Ski] Trail map: {pins.Count} pins, {trees.Count} trees, {runs.Count} runs, {mountain.Tiles.Live} tiles.");
         }
     }

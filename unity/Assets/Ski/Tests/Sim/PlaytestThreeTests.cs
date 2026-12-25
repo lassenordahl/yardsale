@@ -12,10 +12,13 @@ namespace Ski.Tests.Sim
     {
         const double DEG = Math.PI / 180;
 
-        static RideTuning Before()
+        // Playtest 3's tuning, and playtest 2's before it: the knobs still do what they did (the game rides PlaytestFiveTests').
+        static RideTuning Before() => new() { Pace = 0.7, PowderGain = 1.3, PowderDragGain = 1.1, FloatGain = 0.9, PowderBlend = 4, RaceHook = true };
+        static RideTuning Then()
         {
-            var t = RideTuning.Owner();
-            t.Quick = t.TurnRadius = 1;
+            var t = Before();
+            t.Quick = 1.6;
+            t.TurnRadius = 0.75;
             return t;
         }
 
@@ -38,8 +41,8 @@ namespace Ski.Tests.Sim
         {
             foreach (var ski in new[] { "race", "allMountain", "powder" })
             {
-                double first = Answer(Before(), slope, speed, 8, ski), firstNow = Answer(RideTuning.Owner(), slope, speed, 8, ski);
-                double turn = Answer(Before(), slope, speed, 45, ski), turnNow = Answer(RideTuning.Owner(), slope, speed, 45, ski);
+                double first = Answer(Before(), slope, speed, 8, ski), firstNow = Answer(Then(), slope, speed, 8, ski);
+                double turn = Answer(Before(), slope, speed, 45, ski), turnNow = Answer(Then(), slope, speed, 45, ski);
                 var web = Answer(null, slope, speed / .7, 45, ski);
                 Console.WriteLine($"{ski}, {slope}° at {speed} m/s: 8° in {first:0.00} → {firstNow:0.00} s, 45° in {turn:0.00} → {turnNow:0.00} s (web at its own pace {web:0.00})");
                 Assert.That(firstNow, Is.LessThan(first * .85), $"{ski}: the first of the turn");
@@ -54,7 +57,7 @@ namespace Ski.Tests.Sim
         {
             var r = Run(Plane(22), new RunOptions
             {
-                Seconds = 20, Tune = RideTuning.Owner(), Ski = ski, Speed = 6,
+                Seconds = 20, Tune = Then(), Ski = ski, Speed = 6,
                 Input = (t, _) => new RideInput { Steer = (int)(t / .8) % 2 == 0 ? 1 : -1 },
             });
             Assert.IsFalse(r.S.Crashed, $"{ski} fell in linked turns");

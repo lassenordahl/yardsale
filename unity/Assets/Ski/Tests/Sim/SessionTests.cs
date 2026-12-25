@@ -76,10 +76,18 @@ namespace Ski.Tests.Sim
             var notes = new System.Collections.Generic.List<string>();
             session.OnNote += notes.Add;
             session.Drop("Summit");
-            for (var i = 0; i < 240; i++) session.Frame(1 / 60.0, default, 0, 0);
+            void Ski(int frames)
+            {
+                for (var i = 0; i < frames || session.WipedOut || !session.S.Grounded; i++)
+                {
+                    if (session.WipedOut) session.StandUp();
+                    session.Frame(1 / 60.0, default, 0, 0);
+                }
+            }
+            Ski(240);
             session.PlantBeacon();
             var first = session.Beacon.Value;
-            for (var i = 0; i < 120; i++) session.Frame(1 / 60.0, default, 0, 0);
+            Ski(120);
             session.PlantBeacon();
             var second = session.Beacon.Value;
             Assert.AreNotEqual((first.X, first.Z), (second.X, second.Z));

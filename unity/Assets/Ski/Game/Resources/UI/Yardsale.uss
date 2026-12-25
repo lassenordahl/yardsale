@@ -25,9 +25,8 @@
 .main-sign { width: 190px; max-width: 100%; height: 48px; flex-shrink: 0; }
 .main-sign .head { font-size: 18px; }
 .strip { flex-direction: row; align-items: stretch; width: 100%; max-width: 284px; height: 40px; margin-top: 10px; flex-shrink: 0; }
-.strip-way { flex-grow: 1; flex-basis: 0; }
+.strip-way { flex-grow: 1; flex-basis: 0; margin: 0 3px; }
 .strip-way .head { font-size: 10.5px; }
-.strip-rule { width: 1px; margin: 10px 0; }
 .header-sign { width: 220px; height: 40px; align-items: center; justify-content: center; flex-shrink: 0; }
 .header-sign .head { font-size: 15px; }
 .back { position: absolute; left: 0; top: 0; bottom: 0; width: 46px; }
@@ -38,11 +37,11 @@
 .on-howto .sheet, .on-settings .sheet { padding-top: 5px; } /* a label brings its own space */
 .pause-sheet .say.small { margin: 3px 0 14px 0; }
 .choices { flex-direction: row; width: 100%; }
-.choice { border-width: 1.5px; border-radius: 5px; }
+.choice { border-radius: 7px; }
 .segment { flex-grow: 1; flex-basis: 0; height: 34px; margin: 0 3px; }
 .segment .say { font-size: 12px; }
-.ski { width: 100%; height: 62px; margin: 4px 0; }
-.ski .head { font-size: 15px; margin-bottom: 2px; }
+.ski { width: 100%; height: 88px; margin: 4px 0; }
+.ski .head { font-size: 14px; margin-top: 6px; margin-bottom: 1px; }
 .on-settings .strip { margin-top: 20px; }
 .on-howto .say { font-size: 13px; }
 .on-howto .label { margin-top: 13px; margin-bottom: 2px; }
@@ -51,22 +50,25 @@
 
 /* --- the trail map --- */
 /* All thirteen drops without scrolling on any upright iPhone from the 12 on; a shorter screen scrolls. */
-.legend { width: 100%; max-width: 310px; height: 246px; max-height: 45%; padding: 11px 4px 11px 18px; flex-shrink: 0; }
+.legend { width: 100%; max-width: 310px; height: 246px; max-height: 52%; padding: 11px 4px 11px 18px; flex-shrink: 0; }
 .legend-list { flex-grow: 1; }
 .legend-list .unity-scroll-view__content-container { flex-direction: row; flex-wrap: wrap; }
 .trail { width: 50%; height: 32px; flex-direction: row; justify-content: flex-start; }
-.trail-number { flex-shrink: 0; width: 20px; height: 20px; border-radius: 10px; align-items: center; justify-content: center; margin: 0 2px 0 0; }
-.trail-number .say.small { font-size: 11px; }
+.mark { width: 34px; height: 30px; flex-shrink: 0; }
+.mark-number { position: absolute; left: 0; right: 0; top: 0; bottom: 0; margin: 0; padding: 0; font-size: 11px; -unity-text-align: middle-center; }
 .trail-name { margin-left: 2px; font-size: 12.5px; white-space: nowrap; }
 .pin { position: absolute; width: 34px; height: 34px; margin-left: -17px; margin-top: -17px; }
-.pin-number { width: 23px; height: 23px; border-radius: 11.5px; border-width: 2px; border-color: rgb(255, 255, 255); align-items: center; justify-content: center; }
-.pin-number .say.small { font-size: 11px; }
 
 /* --- skiing --- */
 .key-sign { position: absolute; top: 6px; width: 42px; height: 42px; }
 .pause-button { left: 14px; }
 .beacon-button { right: 14px; }
-.beacon-back { right: 14px; top: 56px; }
+.ski-button { right: 14px; top: 56px; }
+.beacon-back { right: 14px; top: 106px; }
+.ski-tray { position: absolute; right: 14px; top: 204px; padding: 9px; }
+.ski-tray.hidden { display: none; }
+.tray-ski { width: 172px; height: 48px; border-radius: 5px; }
+.tray-name { margin: 5px 0 0 0; padding: 0; font-size: 11px; }
 .speed-place { position: absolute; left: 0; right: 0; top: 6px; align-items: center; }
 .speed { width: 118px; height: 42px; margin: 0; padding: 0; font-size: 19px; white-space: nowrap; -unity-text-align: middle-center; }
 .run { position: absolute; left: 20px; top: 72px; height: 38%; width: 90px; }
@@ -84,14 +86,19 @@
 .phone .card Label { font-size: 13.5px; -unity-text-align: middle-center; white-space: normal; }
 .phone .card .buttons { width: 100%; margin-top: 14px; }
 .phone .card .chip { border-width: 0; min-height: 42px; flex-grow: 1; flex-basis: 0; font-size: 14px; margin: 6px 4px 0 4px; }
-.phone .guide { padding: 8px 12px; }
-.phone .guide.left { left: 44px; } /* beside the height line */
+/* Along the bottom, one in each corner, out of the way of what is being skied. */
+.phone .guide { padding: 7px 10px; bottom: 4px; height: 42px; }
+.phone .guide.left { left: 14px; }
+.phone .guide.right { right: 14px; }
+.phone .guide .words, .phone .guide.right .words { flex-direction: column; margin: 0 7px; align-items: flex-start; }
+.phone .guide.right .words { align-items: flex-end; }
+.phone .guide .kind { font-size: 11.5px; margin: 0; }
+.phone .guide .metres { font-size: 11px; margin: 0; opacity: 1; }
 .phone .guide .kind, .phone .guide .metres { text-shadow: 0 0 0 rgba(0, 0, 0, 0); }
 .phone .howto { padding: 18px 18px; align-items: center; }
 .phone .howto Label { -unity-text-align: middle-center; margin: 3px 0; }
-/* Under the skier, who is a quarter of the way down, never over them. */
-.phone .note, .phone .hike { padding: 10px 16px; top: 38%; font-size: 13px; }
-.phone .noting .guide { visibility: hidden; }
+/* Over the signposts. A trick's name is up by the skier, under them. */
+.phone .note, .phone .hike { padding: 10px 14px; top: auto; bottom: 76px; font-size: 12px; white-space: nowrap; }
 .phone .trick { font-size: 18px; padding: 10px 18px; top: 36%; }
 /* The feel panel is a workbench, not a sign: the web's, in the middle, with the HUD out of its way. */
 .phone .feel { top: 60px; left: 20px; right: 20px; width: auto; max-width: none; }

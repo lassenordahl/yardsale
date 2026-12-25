@@ -1,5 +1,6 @@
 using System;
 using Ski.Sim.Play;
+using Ski.Sim.Ride;
 using UnityEngine;
 using UnityEngine.UIElements;
 
@@ -7,7 +8,7 @@ namespace Ski.Game
 {
     /// <summary>
     /// What the phone shows while skiing: the speed on a sign at the top middle; pause at its left; the flag that leaves
-    /// a beacon at its right, with the way back to it below once there is one; and down the left edge the mountain as a
+    /// a beacon at its right, the skis below it, and the way back to the beacon once there is one; and down the left edge the mountain as a
     /// line, summit to base, with the skier and the beacon on it. Set only when what it shows changes.
     /// </summary>
     public sealed class PhoneHud
@@ -21,16 +22,27 @@ namespace Ski.Game
         long kmh = -1, leftShown = -1;
         float down, beacon = -1;
 
-        public PhoneHud(VisualElement over, Paintwork paint, Action pause, Action plant, Action goBack)
+        public PhoneHud(VisualElement over, Paintwork paint, Action pause, Action plant, Action goBack, Func<int> ski, Action<int> pickSki)
         {
             this.paint = paint;
-            Key(over, pause, "pause-button", (p, c) => { Line(p, 3.6f, c + new Vector2(-4, -6), c + new Vector2(-4, 6)); Line(p, 3.6f, c + new Vector2(4, -6), c + new Vector2(4, 6)); });
-            Key(over, plant, "beacon-button", (p, c) =>
+            Key(over, pause, "pause-button", Topic.Ride, (p, c) => { Line(p, 3.6f, c + new Vector2(-4, -6), c + new Vector2(-4, 6)); Line(p, 3.6f, c + new Vector2(4, -6), c + new Vector2(4, 6)); });
+            Key(over, plant, "beacon-button", Topic.Beacon, (p, c) =>
             {
                 Line(p, 2.2f, c + new Vector2(-6, -9), c + new Vector2(-6, 9));
                 Flag(p, c + new Vector2(-6, -9), 14, 10);
             });
-            back = Key(over, goBack, "beacon-back", (p, c) =>
+            Key(over, () => OpenSkis(tray.ClassListContains("hidden")), "ski-button", Topic.Skis, (p, c) =>
+            {
+                // A pair, side by side, tips up and turned out.
+                foreach (var side in new[] { -1, 1 })
+                {
+                    Vector2 At(float x, float y) => c + new Vector2(side * x, y);
+                    p.lineWidth = 3.4f;
+                    p.BeginPath(); p.MoveTo(At(3.6f, 11)); p.LineTo(At(3.6f, -5)); p.BezierCurveTo(At(3.6f, -8), At(4.4f, -10), At(7, -11.5f)); p.Stroke();
+                    Line(p, 2.2f, At(6.6f, 2), At(3.6f, 2));
+                }
+            });
+            back = Key(over, goBack, "beacon-back", Topic.Beacon, (p, c) =>
             {
                 // Up and back round to the left, as an undo is drawn.
                 p.lineWidth = 2.4f;
@@ -54,11 +66,67 @@ namespace Ski.Game
             over.Add(run);
             left = new Label { pickingMode = PickingMode.Ignore };
             left.AddToClassList("run-left");
-            paint.Fill(left, p => p.Plate);
+            paint.Fill(left, p => p.Plate, (float)MenuTheme.SignOpacity);
             paint.Ink(left, p => p.OnPlate);
             run.Add(left);
             paint.Job(run.MarkDirtyRepaint);
             Beacon = -1;
+
+            // The skis there are, each as it is painted: tap one and it is on.
+            tray = new VisualElement();
+            tray.AddToClassList("ski-tray");
+            paint.Sheet(tray, Topic.Skis);
+            over.Add(tray);
+            for (var i = 0; i < Skis.All.Length; i++)
+            {
+                var index = i;
+                var row = new Button(() => { pickSki(index); OpenSkis(false); }) { focusable = false };
+                row.AddToClassList("tap");
+                row.AddToClassList("tray-ski");
+                tray.Add(row);
+                row.Add(Topsheet(Skis.Ids[i], 1));
+                var name = new Label(Skis.All[i].Name.ToUpperInvariant()) { pickingMode = PickingMode.Ignore };
+                name.AddToClassList("tray-name");
+                paint.Head(name);
+                row.Add(name);
+                void Mark()
+                {
+                    var on = ski() == index;
+                    row.style.backgroundColor = (Color)Paintwork.Rgb(MenuTheme.Color(paint.Palette, Topic.Skis), on ? .92f : 0);
+                    name.style.color = (Color)Paintwork.Rgb(on ? paint.Palette.OnPlate : paint.Palette.Ink);
+                }
+                paint.Job(Mark);
+                marks += Mark;
+            }
+            OpenSkis(false);
+        }
+
+        readonly VisualElement tray;
+        readonly Action marks;
+
+        public void OpenSkis(bool open)
+        {
+            if (open) marks();
+            if (tray.ClassListContains("hidden") == open) tray.EnableInClassList("hidden", !open);
+        }
+
+        /// <summary>A ski lying on its side, from its own painted art (the topsheet is the picture's first 94 rows of 320).</summary>
+        public static VisualElement Topsheet(string id, float scale)
+        {
+            var def = Skis.Get(id);
+            var e = new VisualElement { pickingMode = PickingMode.Ignore };
+            e.style.width = (float)def.Length * 84 * scale;
+            e.style.height = (float)def.Widest * 150 * scale;
+            e.style.flexShrink = 0;
+            e.style.backgroundImage = Resources.Load<Texture2D>("Textures/Skier/ski-" + id);
+            e.style.backgroundSize = new BackgroundSize(Length.Percent(100), Length.Percent(100 * 320 / 94f));
+            e.style.backgroundPositionY = new BackgroundPosition(BackgroundPositionKeyword.Top);
+            e.style.backgroundRepeat = new BackgroundRepeat(Repeat.NoRepeat, Repeat.NoRepeat);
+            // The tail squared off, or turned up like the tip on a twin; the tip round.
+            var tail = id == "powder" ? 9 : 3;
+            e.style.borderTopLeftRadius = e.style.borderBottomLeftRadius = tail * scale;
+            e.style.borderTopRightRadius = e.style.borderBottomRightRadius = 11 * scale;
+            return e;
         }
 
         /// <summary>Where the beacon is, 0 at the summit to 1 at the base; less than 0 for none.</summary>
@@ -72,13 +140,13 @@ namespace Ski.Game
             }
         }
 
-        Button Key(VisualElement over, Action tap, string place, Action<Painter2D, Vector2> icon)
+        Button Key(VisualElement over, Action tap, string place, Topic topic, Action<Painter2D, Vector2> icon)
         {
             var b = new Button(tap) { focusable = false };
             b.AddToClassList("tap");
             b.AddToClassList("key-sign");
             b.AddToClassList(place);
-            paint.Plate(b);
+            paint.Plate(b, topic);
             b.generateVisualContent += ctx =>
             {
                 var p = ctx.painter2D;
@@ -105,13 +173,13 @@ namespace Ski.Game
         const float Top = 16, End = 8;
         float Y(float t) => Top + t * (run.layout.height - Top - End);
 
-        /// <summary>The run as the map draws one: a line of paint, solid as far as it has been skied, a peak at its head.</summary>
+        /// <summary>The way down: a straight line, solid as far as it has been skied, a peak at its head.</summary>
         void Run(MeshGenerationContext ctx)
         {
             if (!(run.layout.height > Top + End)) return;
             var p = ctx.painter2D;
             const float x = 9;
-            Vector2 At(float t) => new(x + Mathf.Sin(t * 9) * 2.4f, Y(t));
+            Vector2 At(float t) => new(x, Y(t));
             void Trail(float to, float wide, Color c)
             {
                 p.strokeColor = c;
@@ -119,7 +187,7 @@ namespace Ski.Game
                 p.lineCap = LineCap.Round;
                 p.BeginPath();
                 p.MoveTo(At(0));
-                for (var i = 1; i <= 24; i++) p.LineTo(At(to * i / 24));
+                p.LineTo(At(to));
                 p.Stroke();
             }
             var pal = paint.Palette;
@@ -144,13 +212,6 @@ namespace Ski.Game
             p.strokeColor = Paintwork.Rgb(pal.Paper);
             p.lineWidth = 2;
             p.BeginPath(); p.Arc(At(down), 5.5f, 0, 360); p.Fill(); p.Stroke();
-        }
-
-        /// <summary>A signpost at the left that wants to be at <paramref name="top"/>, moved off the metres.</summary>
-        public float Clear(float top, float tall)
-        {
-            float a = run.layout.y + Y(down) - 14, b = a + 28;
-            return top + tall > a && top < b ? b + 6 : top;
         }
 
         /// <param name="base_">How far the base is from the summit, metres.</param>

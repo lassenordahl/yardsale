@@ -17,7 +17,9 @@ namespace Ski.Tests.Sim
     public sealed class PlaytestTwoTests
     {
         const double DEG = Math.PI / 180;
-        static RideTuning Owner => RideTuning.Owner();
+        // Playtest 2's own tuning: the game now rides the web's pace and turns (PlaytestFiveTests); these hold what each
+        // knob does.
+        static RideTuning Owner => new() { Pace = 0.7, PowderGain = 1.3, PowderDragGain = 1.1, FloatGain = 0.9, PowderBlend = 4, RaceHook = true };
 
         static RunResult Ride(IRideTerrain terrain, double seconds, RideTuning tune, InputFn input = null, string ski = null, double speed = 0,
             double yaw = 0, UntilFn until = null, Action<Rider, RunLog> frame = null) =>
@@ -82,7 +84,7 @@ namespace Ski.Tests.Sim
 
         static RideTuning NoHook()
         {
-            var t = RideTuning.Owner();
+            var t = Owner;
             t.RaceHook = false;
             return t;
         }

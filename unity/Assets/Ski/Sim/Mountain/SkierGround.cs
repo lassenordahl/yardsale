@@ -56,6 +56,7 @@ namespace Ski.Sim.Mountain
         {
             this.seed = seed;
             outer = new Winter(seed);
+            outer.Reserve(20000);
             winterH = outer.Surface;
             axis = grid.AxisCopy();
             wild = new Wild(outer);
@@ -74,6 +75,7 @@ namespace Ski.Sim.Mountain
             World = world;
             seed = world.Seed;
             outer = new Winter(seed);
+            outer.Reserve(20000);
             winterH = outer.Surface;
             this.axis = axis;
             wild = new Wild(outer);
@@ -126,8 +128,8 @@ namespace Ski.Sim.Mountain
             if (pipe != null && pipe.Surface(mx, mz, out var py, out _, out _))
             {
                 y = py;
-                hard = 1;
-                onRamp = true;
+                hard = pipe.PackAt(mx, mz);
+                onRamp = hard > 0.15;
             }
             var ramps = World?.Ramps;
             if (ramps == null) return y;

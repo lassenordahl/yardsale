@@ -242,7 +242,7 @@ namespace Ski.Sim.Ride
                     // on skis that land switch), wound a little harder when it is tight. With no room for
                     // either it is a shifty: the skis are thrown out and come back.
                     double rate = F.FlickSpin * K.Ride.Spin * (0.6 + 0.4 * power), reach = rate * 1.3 * T;
-                    double goal = reach > TAU * 0.9 ? TAU : K.Ride.SwitchOk && reach > Math.PI * 0.9 ? Math.PI : 0;
+                    double goal = reach > TAU * Tune.SpinRoom ? TAU : K.Ride.SwitchOk && reach > Math.PI * Tune.SpinRoom ? Math.PI : 0;
                     if (goal != 0)
                     {
                         s.SpinMomentum = -side * Clamp(goal / (0.8 * T) / 1.3, rate * 0.5, rate * 1.5);

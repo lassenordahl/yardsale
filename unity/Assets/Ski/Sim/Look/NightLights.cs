@@ -47,6 +47,77 @@ namespace Ski.Sim.Look
             return g;
         }
 
+        /// <summary>A pool's reach along the way its lamp points and across it (units), as BuildPools has it.</summary>
+        const double Along = 1.45, Across = 1.1;
+
+        /// <summary>A square of lit snow: corners, how much light falls on each (every lamp's together), triangles.</summary>
+        public sealed class Lit
+        {
+            public readonly List<float> Pos = new(), Light = new();
+            public readonly List<int> Index = new();
+        }
+
+        /// <summary>
+        /// The same pools laid on the snow's own triangles, in squares of ground. <see cref="BuildPools"/>'s fans are coarser
+        /// than the snow, whose bumps came up through them and cut hard-edged holes in the light (playtest 5).
+        /// </summary>
+        public static List<Lit> Drape(IReadOnlyList<Lamp> lamps, params (float[] pos, int[] index)[] snow)
+        {
+            const double cell = 1.5, square = 8;
+            (int, int) Cell(double x, double z, double size) => ((int)Math.Floor(x / size), (int)Math.Floor(z / size));
+            var near = new Dictionary<(int, int), List<Lamp>>();
+            foreach (var lamp in lamps)
+            {
+                var (cx, cz) = Cell(lamp.Tx, lamp.Tz, cell);
+                for (var i = cx - 1; i <= cx + 1; i++)
+                    for (var j = cz - 1; j <= cz + 1; j++)
+                    {
+                        if (!near.TryGetValue((i, j), out var list)) near[(i, j)] = list = new List<Lamp>();
+                        list.Add(lamp);
+                    }
+            }
+            var result = new List<Lit>();
+            foreach (var (p, index) in snow)
+            {
+                var light = new float[p.Length / 3];
+                for (var k = 0; k < light.Length; k++)
+                {
+                    double x = p[3 * k], z = p[3 * k + 2], sum = 0;
+                    if (!near.TryGetValue(Cell(x, z, cell), out var list)) continue;
+                    foreach (var lamp in list)
+                    {
+                        double ax = lamp.Tx - lamp.X, az = lamp.Tz - lamp.Z, al = JsMath.Hypot(ax, az), dx = x - lamp.Tx, dz = z - lamp.Tz;
+                        if (al == 0) al = 1;
+                        double u = (dx * ax + dz * az) / al / Along, v = (dz * ax - dx * az) / al / Across, f = 1 - Math.Sqrt(u * u + v * v);
+                        if (f <= 0) continue;
+                        var s = f * f * (3 - 2 * f);
+                        sum += .6 * s + .2 * s * s;
+                    }
+                    light[k] = (float)sum;
+                }
+                var squares = new Dictionary<(int, int), (Lit lit, Dictionary<int, int> at)>();
+                for (var t = 0; t < index.Length; t += 3)
+                {
+                    int a = index[t], b = index[t + 1], c = index[t + 2];
+                    if (light[a] + light[b] + light[c] <= 0) continue;
+                    var key = Cell(p[3 * a], p[3 * a + 2], square);
+                    if (!squares.TryGetValue(key, out var q)) { squares[key] = q = (new Lit(), new Dictionary<int, int>()); result.Add(q.lit); }
+                    for (var e = 0; e < 3; e++)
+                    {
+                        var k = index[t + e];
+                        if (!q.at.TryGetValue(k, out var n))
+                        {
+                            q.at[k] = n = q.lit.Light.Count;
+                            q.lit.Pos.Add(p[3 * k]); q.lit.Pos.Add(p[3 * k + 1]); q.lit.Pos.Add(p[3 * k + 2]);
+                            q.lit.Light.Add(light[k]);
+                        }
+                        q.lit.Index.Add(n);
+                    }
+                }
+            }
+            return result;
+        }
+
         /// <summary>Lamp heads that glow (dim ones, at cabins, do not), haze over each pool, and cabin windows.</summary>
         public static (List<(double x, double y, double z)> heads, List<(double x, double y, double z)> haze) Glows(IReadOnlyList<Lamp> lamps)
         {

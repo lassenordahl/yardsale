@@ -20,9 +20,11 @@ namespace Ski.Game
         RaceClock.Course shownCourse;
         long shownTime = -1;
         bool shownVisible;
+        readonly bool phone;
 
-        public HudRace(VisualElement picture, RaceClock clock, string restartKey)
+        public HudRace(VisualElement picture, RaceClock clock, string restartKey, bool phone = false)
         {
+            this.phone = phone;
             this.clock = clock;
             box = new VisualElement { pickingMode = PickingMode.Ignore };
             box.AddToClassList("box");
@@ -56,7 +58,8 @@ namespace Ski.Game
         public void Update()
         {
             var c = clock.Active;
-            var visible = c != null;
+            // On the phone it is there for the race: at the start, and while the clock runs or has just stopped.
+            var visible = c != null && (!phone || clock.State != RaceClock.Phase.Ready || clock.AtStart);
             if (visible != shownVisible)
             {
                 shownVisible = visible;
@@ -69,7 +72,7 @@ namespace Ski.Game
             if (phase == shownPhase && c == shownCourse && t == shownTime) return;
             if (phase != shownPhase || c != shownCourse)
             {
-                course.text = c.Name.ToUpperInvariant() + (phase == RaceClock.Phase.Ready ? " · START AT THE FIRST GATE" : "");
+                course.text = c.Name.ToUpperInvariant() + (phase == RaceClock.Phase.Ready && !phone ? " · START AT THE FIRST GATE" : "");
                 box.EnableInClassList("finished", finished);
                 best.EnableInClassList("new", finished && clock.NewBest);
                 best.text = finished && clock.NewBest

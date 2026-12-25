@@ -17,45 +17,51 @@ namespace Ski.Game
     {
         static readonly int GlowsId = Shader.PropertyToID("_Glows"), OpacityId = Shader.PropertyToID("_Opacity");
 
-        MeshRenderer pools;
+        GameObject pools;
         readonly List<(GraphicsBuffer buffer, int count, double strength, MaterialPropertyBlock block)> glows = new();
         RenderParams rp;
 
-        public static NightView Create(Transform parent, WorldResult world)
+        public static NightView Create(Transform parent, WorldResult world, List<NightLights.Lit> lit)
         {
             var view = new GameObject("Night").AddComponent<NightView>();
             view.transform.SetParent(parent, false);
-            view.Build(world);
+            view.Build(world, lit);
             return view;
         }
 
-        void Build(WorldResult world)
+        void Build(WorldResult world, List<NightLights.Lit> lit)
         {
             var surface = world.Surface;
             var lamps = world.Lamps;
-            var g = NightLights.BuildPools(lamps, surface);
-            var n = g.Fall.Count;
-            var verts = new Vector3[n];
-            var uv = new Vector2[n];
-            for (var i = 0; i < n; i++)
+            var n = 0;
+            var material = new Material(Resources.Load<Shader>("Shaders/NightPools")) { name = "Night pools" };
+            pools = new GameObject("Pools");
+            pools.transform.SetParent(transform, false);
+            foreach (var g in lit)
             {
-                verts[i] = SceneUnits.Point(g.Pos[3 * i], g.Pos[3 * i + 1], g.Pos[3 * i + 2]);
-                uv[i] = new Vector2(g.Fall[i], 0);
+                var verts = new Vector3[g.Light.Count];
+                var uv = new Vector2[verts.Length];
+                for (var i = 0; i < verts.Length; i++)
+                {
+                    verts[i] = SceneUnits.Point(g.Pos[3 * i], g.Pos[3 * i + 1], g.Pos[3 * i + 2]);
+                    uv[i] = new Vector2(g.Light[i], 0);
+                }
+                n += verts.Length;
+                var mesh = new Mesh { name = "Night pools", indexFormat = IndexFormat.UInt32 };
+                mesh.SetVertices(verts);
+                mesh.SetUVs(0, uv);
+                mesh.SetIndices(g.Index, MeshTopology.Triangles, 0);
+                mesh.RecalculateBounds();
+                mesh.UploadMeshData(true);
+                var go = new GameObject("Pool");
+                go.transform.SetParent(pools.transform, false);
+                go.AddComponent<MeshFilter>().sharedMesh = mesh;
+                var r = go.AddComponent<MeshRenderer>();
+                r.sharedMaterial = material;
+                r.shadowCastingMode = ShadowCastingMode.Off;
+                r.receiveShadows = false;
             }
-            var mesh = new Mesh { name = "Night pools", indexFormat = IndexFormat.UInt32 };
-            mesh.SetVertices(verts);
-            mesh.SetUVs(0, uv);
-            mesh.SetIndices(g.Index, MeshTopology.Triangles, 0);
-            mesh.RecalculateBounds();
-            mesh.UploadMeshData(true);
-            var go = new GameObject("Pools");
-            go.transform.SetParent(transform, false);
-            go.AddComponent<MeshFilter>().sharedMesh = mesh;
-            pools = go.AddComponent<MeshRenderer>();
-            pools.sharedMaterial = new Material(Resources.Load<Shader>("Shaders/NightPools")) { name = "Night pools" };
-            pools.shadowCastingMode = ShadowCastingMode.Off;
-            pools.receiveShadows = false;
-            pools.enabled = false;
+            pools.SetActive(false);
 
             rp = new RenderParams(new Material(Resources.Load<Shader>("Shaders/Glow")) { name = "Night glows" })
             {
@@ -87,7 +93,7 @@ namespace Ski.Game
         void Update()
         {
             var lamps = Stage.Time.Lamps;
-            pools.enabled = lamps > 0;
+            if (pools.activeSelf != lamps > 0) pools.SetActive(lamps > 0);
             if (lamps <= 0) return;
             foreach (var (_, count, strength, block) in glows)
             {

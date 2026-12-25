@@ -73,11 +73,11 @@ namespace Ski.Game
         /// when it is null) and the triangles over them.
         /// </summary>
         public static Part Convert(string name, float[] p, float[] n, float[] snow, int[] map, int count, int[] triangles, int triangleCount,
-            float[] groom = null, float[] glacier = null, float[] shelter = null)
+            float[] groom = null, float[] glacier = null, float[] shelter = null, float[] ownCover = null)
         {
             var part = new Part { Name = name, VertexCount = count, IndexCount = triangleCount, Vertices = ArrayPool<GroundVertex>.Shared.Rent(count) };
             // world.mjs: the outcrops (benches.mjs) are drawn with coverOn = 0.
-            var ownCover = name == Outcrops;
+            var outcrops = name == Outcrops;
             var v = part.Vertices;
             float3 min = float.MaxValue, max = float.MinValue;
             for (var i = 0; i < count; i++)
@@ -91,7 +91,7 @@ namespace Ski.Game
                     Snow = (half)snow[s],
                     Glacier = (half)(glacier != null ? glacier[s] : 0),
                     Shelter = (half)(shelter != null ? shelter[s] : 0),
-                    OwnCover = (half)(ownCover ? 1 : 0),
+                    OwnCover = (half)(ownCover != null ? ownCover[s] : outcrops ? 1 : 0),
                 };
                 if (groom != null) v[i].Groom = new float4(groom[4 * s], groom[4 * s + 1], groom[4 * s + 2], groom[4 * s + 3]);
                 min = math.min(min, position);

@@ -66,6 +66,8 @@
          translate: 0 -50%; transition-property: top; transition-duration: 0.25s; transition-timing-function: linear; }
 .guide.left { left: 10px; }
 .guide.right { right: 10px; flex-direction: row-reverse; }
+.guide .words { flex-direction: row; align-items: center; }
+.guide.right .words { flex-direction: row-reverse; }
 .guide .arrow { width: 16px; height: 16px; transition-property: rotate; transition-duration: 0.25s; transition-timing-function: linear; }
 .guide .kind { font-size: 13px; -unity-font-style: bold; letter-spacing: 0.65px; margin: 0 8px; text-shadow: 0 1px 3px rgba(12, 18, 28, 0.985); }
 .guide .metres { font-size: 13px; opacity: 0.8; text-shadow: 0 1px 3px rgba(12, 18, 28, 0.985); }

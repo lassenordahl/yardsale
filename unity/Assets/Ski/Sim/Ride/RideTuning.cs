@@ -3,10 +3,12 @@ using System;
 namespace Ski.Sim.Ride
 {
     /// <summary>
-    /// The owner's departures from the web feel (playtest 2, 2026-12-21), laid over the faithful port. <see cref="Web"/>
+    /// The owner's departures from the web feel, laid over the faithful port. Playtest 5 (2026-12-24) took the pace and the
+    /// turns back to the web's ("the swinginess and speed that I have on my tools page"); what is left is deeper-looking
+    /// powder that no longer slows the skier, and a bigger jump. The knobs of playtests 2 and 3 stay, at the web's values. <see cref="Web"/>
     /// changes nothing, so the parity goldens still ride the JS rider; the game rides <see cref="Owner"/>.
     ///
-    /// Pace: everything about 30% slower, with the same lines. Speeds scale by p and the accelerations that make them
+    /// Pace: everything slower, with the same lines. Speeds scale by p and the accelerations that make them
     /// by p² (gravity, the grip and brake caps, the carve's drive), so terminal speeds are p times the web's and every
     /// arc a speed draws keeps its radius: a turn is the same shape, ridden slower. Times the player feels at their
     /// fingers (edge in and out, swing, spin rates) are kept. In the air gravity scales by p^1.5, so a kicker throws the
@@ -28,6 +30,11 @@ namespace Ski.Sim.Ride
         public double Quick = 1;
         /// <summary>Multiplies every ski's turn radius: under 1 turns tighter (playtest 3).</summary>
         public double TurnRadius = 1;
+        /// <summary>How much more turn than a full (or a half) one the air must have room for before a one-legged jump winds up
+        /// for it (the web's .9 comes round late when the air is only just enough). Below it the skis are thrown out and back.</summary>
+        public double SpinRoom = .9;
+        /// <summary>Multiplies the lift-off speed of a jump (playtest 5).</summary>
+        public double PopGain = 1;
         /// <summary>The race ski's hook damping and quick release (<see cref="SkiRide.Hook"/>).</summary>
         public bool RaceHook;
 
@@ -36,8 +43,9 @@ namespace Ski.Sim.Ride
         /// <summary>What the game rides.</summary>
         public static RideTuning Owner() => new()
         {
-            Pace = 0.7, PowderGain = 1.3, PowderDragGain = 1.1, FloatGain = 0.9, PowderBlend = 4, RaceHook = true,
-            Quick = 1.6, TurnRadius = 0.75,
+            // Deeper to look at, no slower: the drag goes down as the skis go deeper.
+            PowderGain = 1.3, PowderDragGain = 0.66, FloatGain = 0.9, PowderBlend = 4,
+            PopGain = 1.4, SpinRoom = 1.25,
         };
 
         /// <summary>The feel the rider rides: <paramref name="from"/> (what the feel panel edits) paced, into
@@ -62,7 +70,7 @@ namespace Ski.Sim.Ride
             into.AirGravity *= air;
             into.DropGravity *= air;
             into.AirDrag *= p;
-            into.PopSpeed *= p;
+            into.PopSpeed *= p * PopGain;
             // A landing's speed into the snow goes as the root of the air's gravity.
             into.CrashImpact *= Math.Pow(p, 0.75);
             into.RockCrash *= p;

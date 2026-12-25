@@ -52,6 +52,14 @@ namespace Ski.Sim.Mountain
             foreach (var grid in foundationCache.Values) grid.Clear();
         }
 
+        /// <summary>Room for this many knots at once: a run over new ground then grows the cache without garbage.</summary>
+        public void Reserve(int count)
+        {
+            knots.EnsureCapacity(count);
+            powderKnots.EnsureCapacity(count);
+            sites.EnsureCapacity(count);
+        }
+
         void SnowSurfaceInit()
         {
             foreach (var site in Sites)

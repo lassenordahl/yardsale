@@ -127,6 +127,8 @@ namespace Ski.Game
             double lo = coreAxis[0], hi = coreAxis[coreAxis.Length - 1];
             Powder = new Ski.Sim.Mountain.Powder((x, z) => x >= lo && x < hi && z >= lo && z < hi ? world.Surface(x, z) : winter.Surface(x, z), lo, hi, (int)seed);
             litter.AddRange(Ski.Sim.World.World.FineLitter(world, (x, z) => SkierGround.CoverAt(coreAxis, mesh.Snow, winter, x, z), coreAxis, Powder.DepthAt));
+            // The superpipe is cut and kept clear by hand: none of it lies there (it would hang where the snow was dug).
+            if (world.Pipe != null) litter.RemoveAll(it => world.Pipe.Covers(it.X, it.Z));
             Litter = litter;
             var resort = ResortBuild.Build(world);
             PrepareMs = (DateTime.UtcNow - started).TotalMilliseconds;

@@ -31,7 +31,7 @@ namespace Ski.Sim.Snow
         static readonly byte[] BlankData = MakeBlank();
         public static byte[] Blank => BlankData;
 
-        readonly Dictionary<long, TileData> tiles = new();
+        readonly Dictionary<long, TileData> tiles = new(2600); // all it will ever hold: growing it mid-run is garbage
         readonly long[] slotOwner;
         int wtx, wtz;
         public bool WindowMoved { get; private set; } = true;

@@ -21,9 +21,14 @@ namespace Ski.Sim.Play
         public uint SkyTop, SkyLow, Cloud, Snow, Shade, Deep, Fir, FirLit, Rock;
     }
 
+    /// <summary>What a sign is about. Each has its own colour in every style, so a sign is known before it is read: the
+    /// ride (speed, pause), the trails, the skis, the settings, the how-to, the beacon, a race, a danger, the park's
+    /// jumps, deep snow and lakes.</summary>
+    public enum Topic { Ride, Trails, Skis, Settings, HowTo, Beacon, Race, Danger, Park, Snow }
+
     /// <summary>
     /// The sign styles to choose from. On a real trail map the mountain is painted and the signs are printed: flat
-    /// colour, a thin line inside the edge, plain capitals. Each is after a map the owner named (playtest 3).
+    /// colour, plain capitals. Each is after a map the owner named (playtest 3).
     /// </summary>
     public static class MenuTheme
     {
@@ -36,6 +41,50 @@ namespace Ski.Sim.Play
             // After Park City's: wide, light capitals, navy and brick red, a map in pale blues and spring greens.
             new() { Name = "Wasatch", Head = new[] { "Avenir Next|Medium" }, Body = new[] { "Avenir Next|Medium" }, Tracking = 3, Paper = 0xf8f8f5, Ink = 0x1b2a4e, Primary = 0x96292a, OnPrimary = 0xffffff, Plate = 0x1b2a4e, OnPlate = 0xffffff, Accent = 0x24659f, LogoInk = 0xffffff, LogoArt = 0x96292a, SkyTop = 0x2a6b9a, SkyLow = 0xdaeef1, Cloud = 0xffffff, Snow = 0xfafcf8, Shade = 0xa3cbe0, Deep = 0x5f94bc, Fir = 0x3b5c3f, FirLit = 0x93ab60, Rock = 0x78756b },
         };
+
+        /// <summary>How solid a small sign, a printed sheet and the main button are: the mountain shows through them all.
+        /// Light adds up in linear colour, so snow comes through a dark sign more than the number suggests.</summary>
+        public const double SignOpacity = .88, SheetOpacity = .70, ButtonOpacity = .95;
+
+        /// <summary>A topic's colour. The ride's is the style's own.</summary>
+        public static uint Color(Palette p, Topic topic) => topic switch
+        {
+            Topic.Trails => 0x1b5131,
+            Topic.Skis => 0x58307a,
+            Topic.Settings => 0x3c4654,
+            Topic.HowTo => 0x5f410f,
+            Topic.Beacon => 0x81280c,
+            Topic.Race => 0x7e1b3c,
+            Topic.Danger => 0xffc62e,
+            Topic.Park => 0x6c3800,
+            Topic.Snow => 0x0e4980,
+            _ => p.Plate,
+        };
+
+        /// <summary>The words on it: white, but dark on a danger's yellow, as on the road.</summary>
+        public static uint On(Palette p, Topic topic) => topic == Topic.Danger ? p.Ink : p.OnPlate;
+
+        /// <summary>A signpost's topic, from the kind of place it points at.</summary>
+        public static Topic Of(string place) => place switch
+        {
+            "Cliff drop" or "Drop" or "Ice chute" => Topic.Danger,
+            "Terrain park" or "Kicker" or "Knoll" or "Rollers" or "Superpipe" or "Ski jump" => Topic.Park,
+            "Giant slalom" or "Slalom" => Topic.Race,
+            "Powder field" or "Pillows" or "Moguls" or "Frozen lake" => Topic.Snow,
+            "Groomed run" or "Catwalk" => Topic.Trails,
+            _ => Topic.Ride,
+        };
+
+        /// <summary>One colour laid over another at an opacity, as the screen does it (in linear light).</summary>
+        public static uint Over(uint top, double alpha, uint under)
+        {
+            uint Mix(int shift)
+            {
+                var v = Channel(top >> shift) * alpha + Channel(under >> shift) * (1 - alpha);
+                return (uint)Math.Round(255 * (v <= .0031308 ? v * 12.92 : 1.055 * Math.Pow(v, 1 / 2.4) - .055));
+            }
+            return Mix(16) << 16 | Mix(8) << 8 | Mix(0);
+        }
 
         static double Channel(uint c)
         {

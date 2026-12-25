@@ -23,6 +23,11 @@ namespace Ski.Sim.Play
         /// <summary>The phone's: a shorter flick, let go sooner.</summary>
         public const double PhoneFlickPx = 28, PhoneFlickHold = .045;
 
+        /// <summary>The least a flick jumps, as a share of a full pop, before its length adds to it (view.js .55). The phone's
+        /// is more: a thumb's short flick is meant as a jump, not as a hop (playtest 5).</summary>
+        public double FlickBase = .55;
+        public const double PhoneFlickBase = .8;
+
         sealed class Finger
         {
             public int Id;
@@ -106,7 +111,7 @@ namespace Ski.Sim.Play
                 if (!f.Flicked && rise > FlickPx)
                 {
                     f.Flicked = true;
-                    NoteFlick(f.Left, Math.Min(1, .55 + rise / 160), t);
+                    NoteFlick(f.Left, Math.Min(1, FlickBase + rise / 160), t);
                     f.Y0 = f.Y; // the flick is spent: it is not also a tuck or a flip
                     f.Head = f.Count = 0;
                     f.Push(t, y);

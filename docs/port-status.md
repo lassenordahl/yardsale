@@ -1196,3 +1196,35 @@ on the iPhone. The store screenshots show the old HUD.
 ![skiing, with a beacon and without](captures/playtest4-hud.jpg)
 
 **Tested.** `check fast` 220, all EditMode tests, `build`, `verify startup`, every screen in two phone shapes.
+
+## Playtest 5 — the web's swing and speed, bigger jumps, one smooth mountain (2026-12-24, Mac)
+
+- **The web's feel.** "I want the swinginess and speed that I have on my tools page": pace, turn-in, turn radius and race
+  hook are the web's again (`RideTuning.Owner`), which takes back playtest 2's slower, wider turns and playtest 3's quicker
+  ones. Packed snow is within 2.5 % of the web's speed and 3° of its turns; deep powder still floats a little more.
+- **Bigger jumps.** `PopGain` 1.4, and a phone flick counts for more (`ShellTouch.PhoneFlickBase`): a one-thumb flick rises
+  1.4 m (was .4), two thumbs 2.2 m (was .6). `SpinRoom` 1.25 keeps the longer air from starting a 360 it cannot finish.
+- **The superpipe belongs to the slope.** Its banks run up to 30 m out, each as far as kickers, trees, water and lamps
+  allow, to a rounded edge, on the gentlest site that is clear (it moved a little). Its snow is painted by the ground's own
+  shader, and the groomed lines fade out over the banks. No litter lies on it.
+- **No more hard patches in the snow.** They were the floodlights' pools: coarse sheets just over the snow, which its bumps
+  cut through. The light now lies on the snow's own triangles (`NightLights.Drape`).
+- **Signposts** sit in the bottom corners. **The height line** is straight. The race clock shows only by the first gate and
+  while a run is timed.
+- **A yardsale** shows no card: "Tap to stand up", and a tap does. There is no way to the summit from there.
+- **Skis** swap under the flag: the ski button opens a tray of the three pairs; steering or a crash shuts it.
+- **Quieter signs, coloured by what they are about** ("a bit too busy, make them have a lower opacity, and they should vary
+  in colors based on their content"). No lines inside the edges; sheets at 70 % and signs at 88 % (in linear light), so the
+  mountain shows through. `MenuTheme.Topic` gives each subject its colour: trails green, skis purple, settings slate, the
+  beacon rust, races wine, kickers brown, snow and lakes blue, dangers road-sign yellow. A trail's number is printed on its
+  difficulty mark, on the map and in the list. `MenuTests` holds every sign's words to 4.5:1 over sunlit snow.
+- **The title is the real mountain**, seen from the superpipe's side at midday: every ridge, cliff, lake, hut, lift, run and
+  tree where it is. The trail map has its own view, high in front, from which all its starts show. Both are painted by
+  `tools/assets/trail_map.py`, stroke by stroke, from a capture of the game; the commands are at the top of that file. If the
+  mountain changes, paint them again.
+
+![the title and the trail map](captures/playtest5-screens.jpg)
+![skiing, the ski tray, after a crash](captures/playtest5-hud.jpg)
+![the superpipe in the slope](captures/playtest5-pipe.jpg)
+
+**Tested.** `check fast` 231, all EditMode tests, `build`, `verify startup`, every screen in two phone shapes, the superpipe from six places. Not yet judged on the phone: smoothness and heat at dusk, when the floodlights light the snow itself.
