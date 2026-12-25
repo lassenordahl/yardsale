@@ -63,6 +63,12 @@ namespace Ski.Sim.Pose
 
         /// <summary>The joints of the last update, stance frame.</summary>
         public readonly Vec[] J = new Vec[Skeleton.JointCount];
+        /// <summary>Stand as racers do (playtest 14; false: the web's poses alone): <see cref="RaceStance"/>.</summary>
+        public bool Racing;
+        double _race, _tilt, _rise;
+        /// <summary>How clear of the snow the hips, a knee and a hand are kept in a turn (m).</summary>
+        const double HipsClear = .19, KneeClear = .10, HandClear = .07;
+
         /// <summary>How far the upper body was lowered to keep the legs in reach, plus the squat.</summary>
         public double Drop;
 
@@ -99,7 +105,8 @@ namespace Ski.Sim.Pose
                 PoseData pop = Get(KTakeoff, false), air = Get(Pick(KAir, _airPick), _airSide);
                 var t = Smooth(0.05, 0.3, s.AirTime);
                 var pa = Blend(pop, air, t);
-                if (s.Tuck > 0.05) pa = Blend(pa, Get(KAir[0], false), s.Tuck * 0.8);
+                var small = Racing ? Math.Max(s.Tuck, Smooth(1, 4.5, Math.Abs(s.PitchRate))) : s.Tuck;
+                if (small > 0.05) pa = Blend(pa, Get(KAir[0], false), small * 0.8);
                 return pa;
             }
 
@@ -199,6 +206,14 @@ namespace Ski.Sim.Pose
             if (width == 0 || double.IsNaN(width)) width = Width[0];
             var lead = Clamp(J[Skeleton.LAnkle].Z - J[Skeleton.RAnkle].Z, -Lead, Lead);
             var lift = Clamp(J[Skeleton.LAnkle].Y - J[Skeleton.RAnkle].Y, -0.25, 0.25) * (s.Grounded ? 0.35 : 1);
+            if (Racing)
+            {
+                Ready(s, dt, cue);
+                // Both feet on the snow, a boot apart, wider the further over; the inside one leads.
+                width += (0.27 + 0.12 * Math.Abs(_tilt) - width) * _race;
+                lead += (0.2 * _tilt - lead) * _race;
+                lift *= 1 - _race;
+            }
             Vec poseL = J[Skeleton.LAnkle], poseR = J[Skeleton.RAnkle];
             J[Skeleton.LAnkle] = new Vec(width / 2, lift / 2, lead / 2);
             J[Skeleton.RAnkle] = new Vec(-width / 2, -lift / 2, -lead / 2);
@@ -208,7 +223,7 @@ namespace Ski.Sim.Pose
                 J[Skeleton.RAnkle].Y += Clamp(footLift(false, J[Skeleton.RAnkle]), -0.45, 0.5);
             }
 
-            var squat = s.Grounded ? Clamp((s.Load - 1) * 0.1, -0.03, 0.22) + 0.2 * s.Charge : -0.1 * s.Spring;
+            var squat = s.Grounded ? Clamp((s.Load - 1) * 0.1, -0.03, 0.22) * (s.Legs != 0 ? .4 : 1) - s.Legs + 0.2 * s.Charge : -0.1 * s.Spring;
             var back = -0.16 * s.Backseat;
             foreach (var k in Upper) { J[k].Y -= squat; J[k].Z += back; }
 
@@ -217,13 +232,21 @@ namespace Ski.Sim.Pose
                 var pitch = Math.Atan2(up.Z, up.Y);
                 PitchAbout(J, Upper, 0, 0, Clamp(Stand * pitch, -0.5, 0.5));
             }
+            if (_race > 0.01 && Racing) RaceStance(s, squat);
             // Wound up, the arms are drawn back behind the hips; let go, they are flung out and up: what shows from above.
             if (s.Charge > 0) { Arm(true, new Vec(.45, -.35, -.85), .85 * Smooth(0, .8, s.Charge)); Arm(false, new Vec(-.45, -.35, -.85), .85 * Smooth(0, .8, s.Charge)); }
             else if (s.Spring > .02) { Arm(true, new Vec(.8, .6, .15), Smooth(0, .6, s.Spring)); Arm(false, new Vec(-.8, .6, .15), Smooth(0, .6, s.Spring)); }
+            else if (Racing && !s.Grounded && Math.Abs(s.SpinRate) > .5)
+            {
+                // A spin is led by the shoulders: one arm swung back, the other brought across.
+                double by = .8 * Smooth(.5, 5, Math.Abs(s.SpinRate)), to = Math.Sign(s.SpinRate);
+                Arm(to > 0, new Vec(.7 * to, -.05, -.7), by);
+                Arm(to < 0, new Vec(.35 * to, -.25, .85), by);
+            }
             var spine = J[Skeleton.Neck] - J[Skeleton.Pelvis];
             var lean = Math.Atan2(spine.Z, spine.Y);
             var most = LeanMax[0] + (LeanMax[1] - LeanMax[0]) * Clamp(Math.Max(s.Tuck, s.Grounded ? 0 : 0.5), 0, 1);
-            if (lean > most) PitchAbout(J, Trunk, J[Skeleton.Pelvis].Y, J[Skeleton.Pelvis].Z, -(lean - most) * 0.85);
+            if (lean > most * (1 - _race) + 2 * _race) PitchAbout(J, Trunk, J[Skeleton.Pelvis].Y, J[Skeleton.Pelvis].Z, -(lean - most) * 0.85);
             {
                 var head = J[Skeleton.HeadJ] - J[Skeleton.Neck];
                 var len = head.Length;
@@ -233,6 +256,16 @@ namespace Ski.Sim.Pose
                 head.Z += HeadUp * (up.Z + 0.12);
                 J[Skeleton.HeadJ] = J[Skeleton.Neck].AddScaled(head.Normalized, len);
             }
+            // The snow round the feet is rarely the plane they stand on: whatever would go under it is lifted out.
+            var clear = Racing && s.Grounded && footLift != null;
+            double SnowAt(Vec a) => footLift(true, a) - AnkleHeight + s.Sink;
+            if (clear)
+            {
+                var need = Math.Max(0, SnowAt(J[Skeleton.Pelvis]) + HipsClear - J[Skeleton.Pelvis].Y);
+                _rise = need > _rise ? need : _rise + (need - _rise) * (1 - Math.Exp(-dt / .15));
+                foreach (var k in Upper) J[k].Y += _rise;
+            }
+            else _rise = 0;
             double drop = 0;
             for (var side = 0; side < 2; side++)
             {
@@ -241,12 +274,21 @@ namespace Ski.Sim.Pose
             }
             if (drop > 0) foreach (var k in Upper) J[k].Y -= drop * 1.15;
 
+            if (Racing)
+                for (var side = 0; side < 2; side++)
+                {
+                    int sh = side == 0 ? Skeleton.LShoulder : Skeleton.RShoulder, el = sh + 2, wr = sh + 4;
+                    if (clear) J[wr].Y = Math.Max(J[wr].Y, SnowAt(J[wr]) + HandClear);
+                    Reach(sh, el, wr);
+                }
+
             for (var side = 0; side < 2; side++)
             {
                 int hi = side == 0 ? Skeleton.LHip : Skeleton.RHip, an = side == 0 ? Skeleton.LAnkle : Skeleton.RAnkle;
                 int kn = side == 0 ? Skeleton.LKnee : Skeleton.RKnee, to = side == 0 ? Skeleton.LToe : Skeleton.RToe;
                 Vec hip = J[hi], ankle = J[an];
                 var hint = J[kn] - (side == 0 ? poseL : poseR) + ankle;
+                if (_race > 0.01 && Racing) hint = hint * (1 - _race) + ((hip + ankle) * .5 + new Vec(.12 * _tilt, 0, .5)) * _race;
                 var axis = ankle - hip;
                 var d = Math.Min(axis.Length, Leg * 0.999);
                 axis = axis.Normalized;
@@ -257,13 +299,112 @@ namespace Ski.Sim.Pose
                 if (o.LengthSq < 1e-6) o = new Vec(0, 0, 1).AddScaled(axis, -axis.Z);
                 o = o.Normalized;
                 J[kn] = hip.AddScaled(axis, a).AddScaled(o, r);
+                if (clear)
+                {
+                    // A knee laid into the snow comes up round the line from hip to foot, as far as it must.
+                    var over = new Vec(0, 1, 0).AddScaled(axis, -axis.Y);
+                    if (over.LengthSq > 1e-6)
+                        for (var k = 1; k <= 5 && J[kn].Y < SnowAt(J[kn]) + KneeClear; k++)
+                            J[kn] = hip.AddScaled(axis, a).AddScaled((o * (1 - k * .2)).AddScaled(over.Normalized, k * .2).Normalized, r);
+                }
                 J[to] = new Vec(ankle.X, ankle.Y, ankle.Z + Skeleton.Foot);
             }
             Drop = drop + squat;
         }
 
+        /// <summary>Set an elbow, and the hand if it is out of reach, so that both halves of the arm are as long as they are.</summary>
+        void Reach(int sh, int el, int wr)
+        {
+            Vec from = J[sh], to = J[wr] - from;
+            var d = Clamp(to.Length, .1, (Skeleton.UpperArm + Skeleton.ForeArm) * .985);
+            to = to.LengthSq < 1e-6 ? new Vec(0, 0, 1) : to.Normalized;
+            var a = (Skeleton.UpperArm * Skeleton.UpperArm - Skeleton.ForeArm * Skeleton.ForeArm + d * d) / (2 * d);
+            var o = J[el] - from;
+            o = o.AddScaled(to, -o.Dot(to));
+            if (o.LengthSq < 1e-6) o = new Vec(0, -1, 0).AddScaled(to, to.Y);
+            J[el] = from.AddScaled(to, a).AddScaled(o.Normalized, Math.Sqrt(Math.Max(0, Skeleton.UpperArm * Skeleton.UpperArm - a * a)));
+            J[wr] = from.AddScaled(to, d);
+        }
+
+        /// <summary>How much of a racer's stance to take this frame, and how far over: as far as the turn's own pull holds a skier up.</summary>
+        void Ready(RiderState s, double dt, in GateCue? cue)
+        {
+            var on = !s.Grounded ? 0 : Smooth(2.5, 8, s.Speed) * (1 - .8 * s.Slide) * (1 - Clamp(s.Skid - .3, 0, .6)) * (1 - Clamp(s.Stumble * 1.5, 0, 1))
+                * (1 - Clamp(Math.Abs(s.Backseat), 0, 1)) * (1 - s.Pushing) * (1 - s.Poling) * (1 - (cue is { } g ? .9 * Clamp(g.W, 0, 1) : 0));
+            _race += (on - _race) * (1 - Math.Exp(-dt / (on > _race ? .12 : .06)));
+            var over = s.Grounded ? Clamp(Math.Atan(s.YawRate * s.Speed / 11) - .22 * s.Edge - .12 * s.Hard * Math.Sign(s.Edge), -1.0, 1.0) : 0;
+            _tilt += (over - _tilt) * (1 - Math.Exp(-dt / .07));
+        }
+
+        static Vec Unit(double x, double y, double z) => new Vec(x, y, z).Normalized;
+
+        /// <summary>
+        /// The stance of someone racing, made and not taken from a photograph: low and forward over the skis; in a turn the
+        /// hips go in and down over the inside ski with the outside leg long, the back stays up over the outside ski and turned a
+        /// little to face down the hill, the hands are held out in front. Softer snow stands it up. Blended over the library's by
+        /// <see cref="_race"/>; the knees follow from the legs' own lengths below.
+        /// </summary>
+        void RaceStance(RiderState s, double squat)
+        {
+            double w = _race, over = _tilt, far = Math.Min(1, Math.Abs(_tilt) / .8);
+            double firm = Clamp(s.Snow.Firm, 0, 1) * (1 - Clamp(s.Sink / .2, 0, 1)), wind = s.Charge, tuck = s.CrouchTime > 0 ? 0 : s.Tuck;
+            // The legs: bent between turns, long on the outside of one.
+            var stand = .90 - .10 * firm;
+            var leg = Leg * Clamp(stand + (.955 - stand) * far - .20 * tuck - .16 * wind, .5, .97);
+            var give = Clamp(squat - .2 * s.Charge, -.1, .3) * .8;
+            // No further over than keeps the hips out of the snow the skis have sunk into.
+            var room = Math.Acos(Clamp((HipsClear + .06 + s.Sink + Math.Max(0, give)) / leg, 0, 1));
+            over = Clamp(over, -room, room);
+            var back = -.07 - .09 * firm - .12 * tuck - .10 * wind;
+            double roll = over * .5, turn = over * .38;
+            Vec Hips(int side)
+            {
+                var a = J[side > 0 ? Skeleton.LAnkle : Skeleton.RAnkle];
+                var high = Math.Sqrt(Math.Max(.01, leg * leg - back * back));
+                return new Vec(a.X + high * Math.Sin(over) - side * Skeleton.Hip * Math.Cos(roll), a.Y + high * Math.Cos(over) + side * Skeleton.Hip * Math.Sin(roll), back);
+            }
+            // From the outside foot; between turns, from both.
+            var left = .5 - .5 * Math.Tanh(over * 7); // leaning to the left (+x) the right foot is outside
+            var pelvis = Hips(1) * left + Hips(-1) * (1 - left);
+            // What the legs take up of the bumps; the turn's own squat is in the stance.
+            pelvis.Y -= give;
+            var bend = .42 + .36 * firm + .55 * tuck + .2 * wind - .12 * far;
+            var up = over * .32;
+            var spine = Unit(Math.Sin(up) * Math.Cos(bend) - Math.Sin(turn) * Math.Sin(bend), Math.Cos(up) * Math.Cos(bend), Math.Sin(bend) * Math.Cos(turn));
+            var hips = Unit(Math.Cos(turn) * Math.Cos(roll), -Math.Sin(roll), Math.Sin(turn));
+            var neck = pelvis.AddScaled(spine, Skeleton.Spine);
+            double face = turn * 1.5;
+            var across = Unit(Math.Cos(face), -Math.Sin(over * .18), Math.Sin(face));
+            across = across.AddScaled(spine, -across.Dot(spine)).Normalized;
+            var ahead = new Vec(-Math.Sin(face), 0, Math.Cos(face));
+            void To(int j, Vec p) => J[j] = J[j] * (1 - w) + p * w;
+            To(Skeleton.Pelvis, pelvis);
+            To(Skeleton.LHip, pelvis.AddScaled(hips, Skeleton.Hip));
+            To(Skeleton.RHip, pelvis.AddScaled(hips, -Skeleton.Hip));
+            To(Skeleton.Neck, neck);
+            To(Skeleton.HeadJ, neck.AddScaled(Unit(spine.X, spine.Y + .8, spine.Z), Skeleton.Head));
+            for (var side = 1; side >= -1; side -= 2)
+            {
+                var shoulder = neck.AddScaled(across, side * Skeleton.Clavicle);
+                // The hands: out in front, the inside one a little higher; in a tuck, together before the face.
+                var inside = Math.Max(0, side * over);
+                var hand = shoulder.AddScaled(across, side * (.17 - .27 * tuck)).AddScaled(ahead, .36 + .08 * tuck);
+                hand.Y += -.27 + .14 * inside + .16 * tuck;
+                var reach = hand - shoulder;
+                var d = Math.Min(reach.Length, (Skeleton.UpperArm + Skeleton.ForeArm) * .97);
+                reach = reach.Normalized;
+                var a = (Skeleton.UpperArm * Skeleton.UpperArm - Skeleton.ForeArm * Skeleton.ForeArm + d * d) / (2 * d);
+                var off = new Vec(across.X * side * .7, -.7, -.15);
+                off = off.AddScaled(reach, -off.Dot(reach)).Normalized;
+                To(side > 0 ? Skeleton.LShoulder : Skeleton.RShoulder, shoulder);
+                To(side > 0 ? Skeleton.LElbow : Skeleton.RElbow, shoulder.AddScaled(reach, a).AddScaled(off, Math.Sqrt(Math.Max(0, Skeleton.UpperArm * Skeleton.UpperArm - a * a))));
+                To(side > 0 ? Skeleton.LWrist : Skeleton.RWrist, shoulder.AddScaled(reach, d));
+            }
+        }
+
         public void Reset()
         {
+            _race = _tilt = _rise = 0;
             _shown = null;
             _release = 0;
             _wasTurning = false;

@@ -141,9 +141,11 @@ namespace Ski.Tests.Sim
             Assert.That(second - notch, Is.InRange(1, high - notch));
             // Hands off and linked turns get down clean. Turned hard to a side and let go, there is rock to be seen and
             // steered round, but not for the first three seconds.
+            // On the mountain the game is played on: the summit of the web's is no longer skied.
+            ground = RangeWorld.Ground(true);
             foreach (var script in new[] { "none", "left", "right", "linked" })
             {
-                var session = new SkiSession(ground) { SizePct = 25 };
+                var session = new SkiSession(ground) { SizePct = 100 };
                 session.Summit();
                 var y0 = session.WorldPosition().Y;
                 var seconds = script is "left" or "right" ? 3 : 7;

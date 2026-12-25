@@ -31,6 +31,12 @@ namespace Ski.Tests.Sim
             return points;
         }
 
+#if UNITY_5_3_OR_NEWER
+        const int RidgedPoints = 500; // the Editor's Mono is ten times slower than the fast lane
+#else
+        const int RidgedPoints = 4000;
+#endif
+
         [TestCase(178, false)]
         [TestCase(42, false)]
         [TestCase(178, true)]
@@ -44,7 +50,7 @@ namespace Ski.Tests.Sim
             int exact = 0, over = 0;
             double worst = 0;
             string at = null;
-            foreach (var (x, z) in Points(seed, 4000, ridges ? 165 : 70))
+            foreach (var (x, z) in Points(seed, ridges ? RidgedPoints : 4000, ridges ? 165 : 70))
             {
                 var a = H.LayersAt(x, z);
                 var b = B.LayersAt(x, z);

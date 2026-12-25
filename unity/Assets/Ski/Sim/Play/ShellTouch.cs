@@ -35,11 +35,45 @@ namespace Ski.Sim.Play
         bool wasBoth;
         double letGoAt = double.NegativeInfinity;
 
+        /// <summary>The phone's thumb is a stick (playtest 14; false: the web's): pulled out to its side it turns harder, and in
+        /// the air it spins and flips the way it is pulled, as far as it is pulled.</summary>
+        public bool Sticks;
+        /// <summary>How far a pull starts to count and is all there is (CSS px).</summary>
+        public const double PullFrom = 12, PullFull = 58, AirFrom = 8, AirFull = 52;
+        /// <summary>In the air only pulling turns: the stick's middle comes after the thumb in about this long (s), so a thumb held
+        /// still, pulled or not, lets the turn go, and pulling on keeps it going.</summary>
+        const double AirFollows = .35;
+        double heldAt = double.NaN;
+        bool airborne;
+        /// <summary>Told each frame by the game. A thumb's pull is measured afresh from where it is as the skis leave the snow,
+        /// and again as they come back: a pull for the one is never taken for the other.</summary>
+        public bool Airborne
+        {
+            get => airborne;
+            set
+            {
+                if (value == airborne) return;
+                airborne = value;
+                if (!Sticks) return;
+                for (var i = 0; i < Max; i++)
+                {
+                    var f = fingers[i];
+                    (f.X0, f.Y0) = (f.X, f.Y);
+                }
+            }
+        }
+
+        static double Pull(double d, double from, double full)
+        {
+            var a = Math.Min(1, Math.Max(0, (Math.Abs(d) - from) / (full - from)));
+            return d < 0 ? -a : a;
+        }
+
         sealed class Finger
         {
             public int Id;
             public bool Live, Left, Flicked;
-            public double Y0, Y;
+            public double Y0, Y, X0, X;
             // The trail of the last 140 ms, a ring (view.js t.trail).
             public readonly double[] TrailT = new double[Trail], TrailY = new double[Trail];
             public int Head, Count;
@@ -98,19 +132,30 @@ namespace Ski.Sim.Play
                 f.Left = x < width * .5;
                 f.Flicked = false;
                 f.Y0 = f.Y = y;
+                f.X0 = f.X = x;
                 f.Head = f.Count = 0;
                 f.Push(t, y);
                 return;
             }
         }
 
-        public void Move(int id, double y, double t)
+        public void Move(int id, double y, double t) => Move(id, double.NaN, y, t);
+
+        public void Move(int id, double x, double y, double t)
         {
             for (var i = 0; i < Max; i++)
             {
                 var f = fingers[i];
                 if (!f.Live || f.Id != id) continue;
                 f.Y = y;
+                if (!double.IsNaN(x)) f.X = x;
+                if (Sticks && airborne)
+                {
+                    // The stick's middle follows a thumb that goes past its edge, so turning back answers at once.
+                    var most = AirFull * 1.25 * pxPerCss;
+                    f.X0 = Math.Min(f.X + most, Math.Max(f.X - most, f.X0));
+                    f.Y0 = Math.Min(f.Y + most, Math.Max(f.Y - most, f.Y0));
+                }
                 // A flick: the thumb travels up fast. 42 px inside 140 ms; harder flicks jump higher.
                 f.Push(t, y);
                 while (f.Count > 1 && t - f.TrailT[f.Head] > .14) { f.Head = (f.Head + 1) % Trail; f.Count--; }
@@ -164,13 +209,37 @@ namespace Ski.Sim.Play
             var downs = 0;
             double slide = 0;
             var flip = 0;
+            double hard = 0, airX = 0, airY = 0;
+            var follow = double.IsNaN(heldAt) ? 0 : 1 - Math.Exp(-Math.Min(.1, Math.Max(0, t - heldAt)) / AirFollows);
+            heldAt = t;
             for (var i = 0; i < Max; i++)
             {
                 var f = fingers[i];
                 if (!f.Live) continue;
                 if (f.Left) left = true; else right = true;
                 var dy = (f.Y - f.Y0) / pxPerCss;
-                slide = Math.Max(slide, Math.Min(1, Math.Max(0, (dy - 14) / 70)));
+                double outward = 0;
+                if (Sticks)
+                {
+                    if (airborne)
+                    {
+                        f.X0 += (f.X - f.X0) * follow;
+                        f.Y0 += (f.Y - f.Y0) * follow;
+                        dy = (f.Y - f.Y0) / pxPerCss;
+                    }
+                    var dx = (f.X - f.X0) / pxPerCss;
+                    if (airborne)
+                    {
+                        double ax = Pull(dx, AirFrom, AirFull), ay = Pull(dy, AirFrom, AirFull);
+                        if (Math.Abs(ax) > Math.Abs(airX)) airX = ax;
+                        if (Math.Abs(ay) > Math.Abs(airY)) airY = ay;
+                        continue;
+                    }
+                    outward = f.Left ? -dx : dx;
+                    hard = Math.Max(hard, Math.Max(0, Pull(outward, PullFrom, PullFull)));
+                }
+                // A thumb pulled out and a little down is turning, not braking.
+                slide = Math.Max(slide, Math.Min(1, Math.Max(0, (dy - 14 - .6 * Math.Max(0, outward)) / 70)));
                 if (Math.Abs(dy) > 34) flip = dy > 0 ? 1 : -1;
                 if (dy < -34) up = true;
                 if (dy > 30) downs++;
@@ -185,13 +254,13 @@ namespace Ski.Sim.Play
             var k = new HeldKeys
             {
                 Left = HeldLeft, Right = HeldRight, Up = up, Space = both && !sweep,
-                Slide = slide, Flip = flip, Sweep = sweep,
+                Slide = slide, Flip = flip, Sweep = sweep, Hard = both ? 0 : hard, Stick = Sticks && airborne, AirX = airX, AirY = airY,
             };
             // Flicks: wait a moment for the other thumb, then jump.
             if (flickCount > 0 && ((flickLeft && flickRight) || t - flickAt > FlickHold))
             {
                 k.JumpPower = flickPower;
-                k.JumpSide = flickLeft && flickRight ? 0 : flickFirstLeft ? -1 : 1;
+                k.JumpSide = flickLeft && flickRight || Sticks ? 0 : flickFirstLeft ? -1 : 1;
                 flickCount = 0;
             }
             return k;

@@ -29,10 +29,10 @@ namespace Ski.Sim.Play
         /// the menu is, for a phone held upright with nothing else on the screen.</summary>
         public static readonly (string bold, string rest)[] PhoneHowTo =
         {
-            ("Hold a side", " to turn that way"), ("Drag down", " to slide and check speed"),
-            ("Hold both thumbs", " to charge a jump, let go to launch"), ("Flick up", " for a quick jump, one thumb to spin"),
+            ("Hold a side", " to turn, pull it out to turn harder"), ("Drag down", " to slide and check speed"),
+            ("Hold both thumbs", " to charge a jump, let go to launch"), ("Flick up", " for a quick jump"),
             ("Both thumbs down", " when slow: pole push"), ("Push a thumb up", " when stopped: hike uphill"),
-            ("", "In the air: press a side to spin, drag to flip"), ("Pause, top left:", " the map, skis, settings"),
+            ("", "In the air: pull sideways to spin, up or down to flip"), ("Pause, top left:", " the map, skis, settings"),
             ("Top right:", " the beacon marks your spot, the skis swap skis"),
         };
 
@@ -47,8 +47,8 @@ namespace Ski.Sim.Play
         /// <summary>The same moves on the menu's How to ski sheet: what you want, and how.</summary>
         public static readonly (string what, string how, string icon)[] PhoneMoves =
         {
-            ("TURN", "Hold the left or right side", "turn"), ("SLOW DOWN", "Drag that thumb down", "slow"), ("JUMP", "Hold both thumbs, then let go", "jump"),
-            ("IN THE AIR", "Press a side to spin, drag to flip", "spin"), ("GET MOVING", "Drag both thumbs down", "push"), ("CLIMB", "Stopped, hold a thumb up", "climb"),
+            ("TURN", "Hold a side. Pull it out to turn harder", "turn"), ("SLOW DOWN", "Drag that thumb down", "slow"), ("JUMP", "Hold both thumbs, then let go", "jump"),
+            ("IN THE AIR", "Pull sideways to spin, up or down to flip", "spin"), ("GET MOVING", "Drag both thumbs down", "push"), ("CLIMB", "Stopped, hold a thumb up", "climb"),
             ("TRY A LINE AGAIN", "Leave a beacon, tap the arrow", "beacon"),
         };
 

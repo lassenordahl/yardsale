@@ -261,23 +261,61 @@ namespace Ski.Sim.Snow
 
         public void ResetStrokes() => prevBodyPts.Clear();
 
+        /// <summary>Beyond the web game: everyone's tracks, drawn under the skier's own. <see cref="At"/> never reads them.</summary>
+        public SharedTracks Shared { get; private set; }
+        byte[] mixed;
+
+        public void Attach(SharedTracks shared)
+        {
+            Shared = shared;
+            mixed ??= new byte[BlankData.Length];
+            WindowMoved = true;
+        }
+
+        void Put(Upload upload, int slot, byte[] own, int y0, int rows)
+        {
+            var under = Shared?.Shown(slot);
+            if (under != null) { SharedTracks.Over(own, under, mixed, y0, rows); own = mixed; }
+            upload(slot, own, y0, rows);
+        }
+
         /// <summary>One upload for the GPU: a tile's rows y0..y0+rows into slot, or the blank tile when data is null.</summary>
         public delegate void Upload(int slot, byte[] data, int y0, int rows);
+
+        /// <summary>A slot's owner when it shows everyone's tracks and none of the skier's.</summary>
+        const long OnlyShared = -2;
+
+        /// <summary>A few of the tiles of everyone's tracks painted since the last frame, nearest first.</summary>
+        void FlushShared(Upload upload)
+        {
+            for (var n = 0; n < Shared.PerFrame && Shared.Take(out var slot, out var tx, out var tz); n++)
+            {
+                // The window has moved off it: the pass below puts what belongs there.
+                if (!InWindow(tx, tz)) continue;
+                tiles.TryGetValue(KeyOf(tx, tz), out var t);
+                Put(upload, slot, t?.Data, 0, Tile);
+                slotOwner[slot] = t?.Key ?? OnlyShared;
+                if (t != null) { t.Y0 = Tile; t.Y1 = -1; Dirty.Remove(t); }
+            }
+        }
 
         /// <summary>flush: what changed, as uploads: the rows written since last time, and any tile new to the window.</summary>
         public void Flush(Upload upload)
         {
+            if (Shared != null) FlushShared(upload);
             if (!WindowMoved && Dirty.Count == 0) return;
             if (WindowMoved)
             {
+                Shared?.Centre(wtx, wtz);
                 for (var tz = wtz - W / 2; tz < wtz + W / 2; tz++)
                     for (var tx = wtx - W / 2; tx < wtx + W / 2; tx++)
                     {
                         var slot = SlotOf(tx, tz);
                         tiles.TryGetValue(KeyOf(tx, tz), out var t);
-                        var want = t?.Key ?? -1;
+                        Shared?.Want(slot, tx, tz);
+                        var want = t?.Key ?? (Shared?.Shown(slot) != null ? OnlyShared : -1);
                         if (slotOwner[slot] == want) continue;
-                        upload(slot, t?.Data, 0, Tile);
+                        Put(upload, slot, t?.Data, 0, Tile);
                         slotOwner[slot] = want;
                         if (t != null) { t.Y0 = Tile; t.Y1 = -1; Dirty.Remove(t); }
                     }
@@ -288,8 +326,8 @@ namespace Ski.Sim.Snow
                 if (InWindow(t.Tx, t.Tz))
                 {
                     var slot = SlotOf(t.Tx, t.Tz);
-                    if (slotOwner[slot] != t.Key) { upload(slot, t.Data, 0, Tile); slotOwner[slot] = t.Key; }
-                    else if (t.Y1 >= t.Y0) upload(slot, t.Data, t.Y0, t.Y1 - t.Y0 + 1);
+                    if (slotOwner[slot] != t.Key) { Put(upload, slot, t.Data, 0, Tile); slotOwner[slot] = t.Key; }
+                    else if (t.Y1 >= t.Y0) Put(upload, slot, t.Data, t.Y0, t.Y1 - t.Y0 + 1);
                 }
                 t.Y0 = Tile;
                 t.Y1 = -1;

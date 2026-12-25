@@ -118,7 +118,9 @@ namespace Ski.Sim.Look
                 if (Trail > 0 && s.Speed > 2.5 && !rock)
                 {
                     // The plume: a puff off each tail, left where it was made, so it strings out into the line just skied.
-                    var plume = Trail * Clamp((s.Speed - 2.5) / 7, 0.15, 1) * (ice != 0 ? 0.35 : 1);
+                    // A clean carve on hard snow cuts two lines, and they are to be seen: most of it stays down.
+                    var clean = firm * Clamp((edge - 0.35) / 0.4, 0, 1) * (1 - Clamp(s.Skid * 3, 0, 1)) * (1 - s.Slide);
+                    var plume = Trail * (1 - 0.7 * clean) * Clamp((s.Speed - 2.5) / 7, 0.15, 1) * (ice != 0 ? 0.35 : 1);
                     for (var side = 0; side < 2; side++)
                     {
                         var c = side == 0 ? left : right;
@@ -127,7 +129,7 @@ namespace Ski.Sim.Look
                         var back = (0.15 + 0.5 * Rng.Next()) * M;
                         double x = c.TailX - fx * back, z = c.TailZ - fz * back;
                         Emit(x, surfaceY(x, z) + 0.06 * M, z, s.V.X * 0.1 * M, 0.5 * M, s.V.Z * 0.1 * M, n, 0.7, 1, Plume);
-                        Shade.Emit(x, surfaceY(x, z) + 0.02 * M, z, s.V.X * 0.05 * M, 0, s.V.Z * 0.05 * M, n, 0.4, 2, PlumeShade);
+                        if (clean < 0.5) Shade.Emit(x, surfaceY(x, z) + 0.02 * M, z, s.V.X * 0.05 * M, 0, s.V.Z * 0.05 * M, n, 0.4, 2, PlumeShade);
                     }
                 }
                 if (firm > 0.05 && s.Speed > 1.5)

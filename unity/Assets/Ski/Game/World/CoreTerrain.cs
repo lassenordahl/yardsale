@@ -144,7 +144,7 @@ namespace Ski.Game
             if (world.Pipe != null) litter.RemoveAll(it => world.Pipe.Covers(it.X, it.Z));
             Litter = litter;
             world.Country = planning.Result;
-            world.Country.Starts(world.Drops);
+            world.Country.Starts(world);
             Survey = new SkierGround(world, coreAxis, new Ski.Sim.World.Groves(), Powder);
             Debug.Log($"[Ski] Country: {world.Country.Places.Count} places, {world.Country.Trails.List.Count - 1} trails and {world.Country.Lifts.Count} lifts.");
             var resort = ResortBuild.Build(world);

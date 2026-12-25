@@ -60,7 +60,7 @@ namespace Ski.Sim.Ride
         {
             double sx = Math.Sin(yaw), cz = Math.Cos(yaw);
             double h = 0;
-            for (var i = 0; i < FOOT.Length; i++) h += FOOT_W[i] * terrain.Height(x + sx * FOOT[i], z + cz * FOOT[i]);
+            for (var i = 0; i < FOOT.Length; i++) h += FOOT_W[i] * terrain.Height(x + sx * FOOT[i] * Tune.Span, z + cz * FOOT[i] * Tune.Span);
             return h;
         }
 
@@ -177,12 +177,15 @@ namespace Ski.Sim.Ride
         {
             events.Add(new RideEvent { Type = RideEvent.Pop, Power = power, Side = side, Late = late });
             if (Charges) s.Spring = Math.Min(1, power);
+            s.Jumped = true;
         }
 
         void BeginAir(V3 f)
         {
             s.Grounded = false;
             s.AirTime = 0;
+            landIn = 9;
+            looked = 0;
             s.SpinRate = s.YawRate * F.SpinCarry;
             s.ArmSpin = s.ArmFlip = false;
             s.Tricked = false;
@@ -304,7 +307,7 @@ namespace Ski.Sim.Ride
             var rail = F.Rails * snow.Firm * engage * (1 - s.Slide) * (s.Stumble > 0 ? 0 : 1);
             // A race ski is laid further over than a wide one can be, so its arc tightens further below its sidecut.
             var edgeDeg = Math.Min(80, F.EdgeMaxDeg * K.Ride.EdgeMax);
-            var radius = Math.Max(2.5, K.Radius * F.RadiusScale * Math.Cos(Math.Abs(s.Edge) * edgeDeg * DEG));
+            var radius = Math.Max(2.5, K.Radius * F.RadiusScale * Math.Cos(Math.Abs(s.Edge) * edgeDeg * DEG)) * (1 - 0.45 * s.Hard);
             // Hiking: held on purpose when nearly stopped. Lasts while it is held and the skier stays slow.
             var hiking = input.Hike && s.Stumble <= 0 && s.Slide < 0.3 && speed < (s.Hiking > 0.5 ? F.HikeSpeed + 2.5 : 2.2);
             // Letting go ends the climb: no skating on up the hill until the skis have come back round.
@@ -318,12 +321,12 @@ namespace Ski.Sim.Ride
             // Sideways hold of the snow under an edged ski (m/s²).
             var gripSnow = snow.Ice != 0 ? 0.45 : Lerp(0.82, 1, snow.Firm);
             if (rockSkid > 0) gripSnow = Lerp(gripSnow, RockSkid.Grip, rockSkid);
-            var capCarve = Lerp(F.GripFlat, F.GripCarve * K.Ride.Grip * gripSnow * Lerp(1, K.Ride.GroomGrip, snow.Firm), engage);
+            var capCarve = Lerp(F.GripFlat, F.GripCarve * K.Ride.Grip * gripSnow * Lerp(1, K.Ride.GroomGrip, snow.Firm) * (1 + 0.7 * s.Hard), engage);
             var wCarve = -Sign(s.Edge) * engage * Math.Max(0, vf) / radius;
             if (Tuned) wCarve *= HookDamp(n, wCarve);
 
             var pf = speed / F.PivotFade;
-            var wPivot = -s.Steer * control * F.PivotRate * K.Ride.Pivot * (1 - 0.45 * softness * (1 - 0.6 * K.Ride.Float))
+            var wPivot = -s.Steer * control * (1 + 0.6 * s.Hard) * F.PivotRate * K.Ride.Pivot * (1 - 0.45 * softness * (1 - 0.6 * K.Ride.Float))
                 / (1 + pf * pf) * (1 - 0.7 * rail * Smooth(3, 8, speed))
                 // Slow skis are not twisted round to point up the hill: only a carve with speed behind it climbs.
                 * (hiking ? 1 : 1 - Smooth(0.02, 0.22, f.Y) * (1 - Smooth(4, 8, speed)) * (s.Steer * Wrap(Math.Atan2(n.X, n.Z) - s.Yaw) < 0 ? 0 : 1));
@@ -510,6 +513,9 @@ namespace Ski.Sim.Ride
             // --- sink ---
             var floatK = Clamp(K.Ride.Float * (0.3 + 0.7 * Smooth(0, F.PlaneSpeed, sp)) * F.FloatMax, 0, 0.95);
             var sinkTo = snow.Depth * (1 - floatK) * Clamp(s.Load, 0.6, 1.5);
+            // Pressed harder than that in a turn, the last of it comes softly.
+            double free = 0.78 * Tune.SinkMost, last = 0.17 * Tune.SinkMost;
+            if (Tune.SinkMost > 0 && sinkTo > free) sinkTo = free + last * (1 - Math.Exp(-(sinkTo - free) / last));
             // Deep snow is a spring: pressed into in a turn, it pushes back, and the skis come up through
             // the surface as the turn is let go before settling into the next one.
             var springy = F.PowderBounce * Smooth(0.12, 0.32, snow.Depth);
@@ -528,6 +534,7 @@ namespace Ski.Sim.Ride
                 s.SinkV = 0;
                 s.Sink = Toward(s.Sink, sinkTo, h, 0.12);
             }
+            if (Tune.SinkMost > 0 && s.Sink > Tune.SinkMost) { s.Sink = Tune.SinkMost; s.SinkV = Math.Min(0, s.SinkV); }
             if (s.Sink > snow.Depth) { s.Sink = snow.Depth; s.SinkV = Math.Min(0, s.SinkV); }
             if (s.Sink < 0) { s.Sink = 0; s.SinkV = Math.Max(0, s.SinkV); }
 
@@ -563,13 +570,22 @@ namespace Ski.Sim.Ride
             var real = s.Floaty || s.AirTime > 0.6;
             if (real && Math.Abs(input.Steer) < 0.1) s.ArmSpin = true;
             if (real && Math.Abs(input.Flip) < 0.1) s.ArmFlip = true;
-            var steering = s.ArmSpin && Math.Abs(input.Steer) > 0.1;
-            var flipping = s.ArmFlip && Math.Abs(input.Flip) > 0.1;
+            var hand = Tune.AirHand > 0;
+            var steering = (s.ArmSpin || input.Stick) && Math.Abs(input.Steer) > (input.Stick ? 0.02 : 0.1);
+            var flipping = (s.ArmFlip || input.Stick) && Math.Abs(input.Flip) > (input.Stick ? 0.02 : 0.1);
+            // How long until the snow? Looked at now and then: it says whether a turn let go of can still be finished.
+            landIn -= h;
+            if (hand && --looked < 0) { looked = 9; landIn = TimeToSnow(); }
+            if (hand)
+            {
+                s.V.X += input.DriftX * AirDrift * h;
+                s.V.Z += input.DriftZ * AirDrift * h;
+            }
             if (steering || flipping) s.Tricked = true;
             var quick = 1 + 0.35 * s.Tuck;
             var vh = JsMath.Hypot(s.V.X, s.V.Z);
 
-            if (steering) { s.SpinRate = Toward(s.SpinRate, -s.Steer * F.SpinRate * K.Ride.Spin * quick, h, F.SpinTau); s.SpinMomentum = 0; }
+            if (steering) { s.SpinRate = Toward(s.SpinRate, -(hand ? steerNow : s.Steer) * F.SpinRate * K.Ride.Spin * quick * (hand ? 1.2 : 1), h, hand ? Tune.AirHand : F.SpinTau); s.SpinMomentum = 0; }
             else if (s.SpinMomentum != 0)
             {
                 // A spin thrown at take-off keeps turning (tucking in speeds it up) until the skis come
@@ -577,7 +593,9 @@ namespace Ski.Sim.Ride
                 var e = Wrap(Math.Atan2(s.V.X, s.V.Z) - s.Yaw);
                 if (K.Ride.SwitchOk && Math.Abs(e) > Math.PI / 2) e = Wrap(e + Math.PI);
                 var need = (s.SpinGoal != 0 ? s.SpinGoal : TAU) - 40 * DEG;
-                if (Math.Abs(s.SpinTotal) > need && Math.Abs(e) < F.AssistDeg * DEG) s.SpinMomentum = 0;
+                // Out of time: square up from here rather than land across the skis.
+                if (hand && landIn < 0.45) s.SpinMomentum = 0;
+                else if (Math.Abs(s.SpinTotal) > need && Math.Abs(e) < F.AssistDeg * DEG) s.SpinMomentum = 0;
                 else s.SpinRate = Toward(s.SpinRate, s.SpinMomentum * quick, h, 0.1);
             }
             else
@@ -586,14 +604,16 @@ namespace Ski.Sim.Ride
                 if (K.Ride.SwitchOk && Math.Abs(e) > Math.PI / 2) e = Wrap(e + Math.PI);
                 // Close to straight: pulled into line. Otherwise the spin keeps going.
                 // With no trick thrown the skis simply follow the flight.
-                if (vh > 1 && Math.Abs(e) < (s.Tricked ? F.AssistDeg : 80) * DEG) s.SpinRate = Toward(s.SpinRate, e * F.AssistRate, h, 0.08);
+                if (hand && s.Tricked && vh > 1) s.SpinRate = Toward(s.SpinRate, Square(e, s.SpinRate, 8), h, Tune.AirHand);
+                else if (vh > 1 && Math.Abs(e) < (s.Tricked ? F.AssistDeg : 80) * DEG) s.SpinRate = Toward(s.SpinRate, e * F.AssistRate, h, 0.08);
                 else s.SpinRate = Toward(s.SpinRate, 0, h, F.SpinStop);
             }
 
-            var n = terrain.Normal(s.P.X, s.P.Z);
+            var n = airN = terrain.Normal(s.P.X, s.P.Z);
             SlopeFrame(n, s.Yaw, out var sf, out _);
             var slopePitch = Math.Asin(Clamp(sf.Y, -1, 1));
-            if (flipping) s.PitchRate = Toward(s.PitchRate, input.Flip * F.FlipRate * quick, h, F.SpinTau);
+            if (flipping) s.PitchRate = Toward(s.PitchRate, input.Flip * F.FlipRate * quick * (hand ? 1.15 : 1), h, hand ? Tune.AirHand : F.SpinTau);
+            else if (hand && s.Tricked) s.PitchRate = Toward(s.PitchRate, Square(Wrap(slopePitch - s.Pitch), s.PitchRate, 6.5), h, Tune.AirHand);
             else
             {
                 var e = Wrap(slopePitch - s.Pitch);
@@ -607,7 +627,7 @@ namespace Ski.Sim.Ride
             airGuide?.GuideAir(s, h);
 
             // A jump you launched (popped, or thrown upward by a lip) floats; rolling off a drop just falls.
-            s.V.Y -= (s.Floaty ? F.AirGravity : F.DropGravity) * h;
+            s.V.Y -= (s.Floaty ? F.AirGravity * (s.Jumped ? Tune.PopPull : 1) : F.DropGravity) * h;
             var k = 1 - F.AirDrag * h;
             s.V.X *= k; s.V.Z *= k;
             s.P = new V3(s.P.X + s.V.X * h, s.P.Y + s.V.Y * h, s.P.Z + s.V.Z * h);
@@ -628,7 +648,8 @@ namespace Ski.Sim.Ride
             var vn = V3.Dot(s.V, n);
             if (vn > 0.4) { s.P.Y = hs; return; } // still rising off the lip
             // The heavy pull that brings a rolled-off drop back to the snow is not how hard it lands.
-            var impact = Math.Max(0, -vn) * (s.Floaty ? 1 : Math.Sqrt(F.AirGravity / F.DropGravity));
+            var impact = Math.Max(0, -vn) * (s.Floaty ? s.Jumped ? 1 / Math.Sqrt(Tune.PopPull) : 1 : Math.Sqrt(F.AirGravity / F.DropGravity));
+            s.Jumped = false;
             var vt = new V3(s.V.X - n.X * vn, s.V.Y - n.Y * vn, s.V.Z - n.Z * vn);
             var sp = V3.Len(vt);
             var total = V3.Len(s.V);
@@ -717,6 +738,31 @@ namespace Ski.Sim.Ride
             if (sw || Math.Abs(yawErr) > 0.5) s.RevertT = 1.0;
         }
 
+        /// <summary>How hard a pull leans the flight its way (m/s²).</summary>
+        const double AirDrift = 3.2;
+        double landIn = 9, steerNow;
+        int looked;
+
+        /// <summary>Follow the flight ahead until it meets the snow (s; 3 at most).</summary>
+        double TimeToSnow()
+        {
+            var g = s.Floaty ? F.AirGravity * (s.Jumped ? Tune.PopPull : 1) : F.DropGravity;
+            for (var t = 0.08; t < 3; t += 0.08)
+                if (s.P.Y + s.V.Y * t - 0.5 * g * t * t < terrain.Height(s.P.X + s.V.X * t, s.P.Z + s.V.Z * t)) return t;
+            return 3;
+        }
+
+        /// <summary>The rate that squares the skier up from <paramref name="e"/> off (radians, the short way): on round the way they
+        /// are turning when there is the time to finish it, else back.</summary>
+        double Square(double e, double rate, double most)
+        {
+            var on = e;
+            if (Math.Abs(rate) > 1.5 && e * rate < 0) on = e + Sign(rate) * TAU;
+            // Only what is left of a turn mostly made, and with time in hand.
+            if (Math.Abs(on) > 200 * DEG || Math.Abs(on) > most * 0.8 * (landIn - 0.12)) on = e;
+            return Clamp(on * 9, -most, most);
+        }
+
         double bite = 1;
 
         void Sub(in RideInput input, double h)
@@ -729,6 +775,8 @@ namespace Ski.Sim.Ride
             // The first moment of a new turn: everything between the thumb and the skis is this much quicker.
             bite = Tune.Bite > 0 && side != 0 && s.Grounded ? 1 + Tune.Bite * Math.Exp(-s.AskedT / RideTuning.BiteFor) : 1;
             s.Steer = Toward(s.Steer, steerIn, h, (Math.Abs(steerIn) > Math.Abs(s.Steer) ? 0.05 : 0.08) / bite);
+            steerNow = steerIn;
+            s.Hard = Toward(s.Hard, s.Grounded && side != 0 ? Clamp(input.Hard, 0, 1) : 0, h, 0.06);
             s.Slide = Toward(s.Slide, Clamp(input.Slide, 0, 1), h, 0.07);
             s.Tuck = Toward(s.Tuck, input.Tuck || input.Crouch ? 1 : 0, h, 0.12);
             if (Math.Abs(steerIn) > 0.1) s.TurnSign = Sign(steerIn);
@@ -739,10 +787,63 @@ namespace Ski.Sim.Ride
             s.Backseat = Toward(s.Backseat, 0, h, 0.35);
             s.Spring = Toward(s.Spring, 0, h, 0.16);
             if (s.Crashed) { s.Charge = 0; return; }
+            var y0 = s.P.Y;
             if (s.Grounded) Ground(input, h);
             else Air(input, h);
+            Stand(h, y0);
+            Show(input, h);
             s.Charge = Charges && !s.Crashed ? Math.Min(1, s.CrouchTime / F.PopCharge) : 0;
         }
+
+        /// <summary>What the body shows and the hand feels of a turn and of a pull in the air.</summary>
+        void Show(in RideInput input, double h)
+        {
+            if (!(Tune.AirHand > 0)) return;
+            var air = !s.Grounded && input.Stick;
+            s.AirLean = Toward(s.AirLean, air ? -steerNow : 0, h, 0.08);
+            s.AirReach = Toward(s.AirReach, air ? Clamp(input.Flip, -1, 1) : 0, h, 0.08);
+            // The turn's pull across the skier, on an edge that holds: it builds as the arc is held, and goes at once.
+            var turn = s.Grounded && s.Stumble <= 0
+                ? Smooth(0.25, 0.8, Math.Abs(s.Edge)) * (1 - s.Slide) * (1 - 0.6 * s.Skid) * Clamp(s.Speed * Math.Abs(s.YawRate) / PressFull, 0, 1) : 0;
+            s.Press = Toward(s.Press, turn, h, turn > s.Press ? 0.45 : 0.07);
+        }
+
+        /// <summary>The sideways pull of a turn that presses as hard as a turn can (m/s²).</summary>
+        const double PressFull = 22;
+
+        /// <summary>The body over the skis: a spring that follows the snow's line but not its bumps, and takes a landing's fall.</summary>
+        void Stand(double h, double y0)
+        {
+            if (!(Tune.Legs > 0)) { s.Legs = 0; s.BodyN = s.N; return; }
+            if (!s.Grounded)
+            {
+                s.Legs = Toward(s.Legs, 0, h, 0.12);
+                s.BodyV = lineV = s.V.Y;
+                Lean(airN, h, 0.3);
+                return;
+            }
+            // Where the body was, over where the snow has now carried the skis.
+            // The deeper they are bent, the harder they push.
+            double off = s.Legs + y0 - s.P.Y, w = Tune.Legs * (1 + 2.5 * off * off / (LegsLow * LegsLow));
+            // The snow's own line down the hill, not each facet of it.
+            lineV = Toward(lineV, s.V.Y, h, 0.11);
+            s.BodyV += (-off * w * w + (lineV - s.BodyV) * 1.7 * w) * h;
+            off += s.BodyV * h;
+            if (off < LegsLow || off > LegsHigh) { off = Clamp(off, LegsLow, LegsHigh); s.BodyV = s.V.Y; }
+            s.Legs = off;
+            Lean(s.N, h, 0.12);
+        }
+
+        V3 airN = V3.Up;
+        double lineV;
+
+        void Lean(V3 to, double h, double tau)
+        {
+            var k = 1 - Math.Exp(-h / tau);
+            s.BodyN = V3.Unit(new V3(s.BodyN.X + (to.X - s.BodyN.X) * k, s.BodyN.Y + (to.Y - s.BodyN.Y) * k, s.BodyN.Z + (to.Z - s.BodyN.Z) * k));
+        }
+
+        const double LegsLow = -.45, LegsHigh = .22;
 
         /// <summary>Seconds of input not yet stepped (under one 1/120 s sub-step): how far the picture should lead the state.</summary>
         public double Lead => acc;
@@ -774,6 +875,8 @@ namespace Ski.Sim.Ride
             s.RockT = 0; s.PoleT = 0; s.Poling = 0; s.SpinMomentum = 0; s.Rest = false; s.WasHiking = false; s.LandT = 9; s.RevertT = 0;
             s.SpinOutT = 0; s.StallT = 0; s.RockSkid = 0; s.PipeSide = 0; s.HasFelt = false; s.AskedSide = 0; s.AskedT = 9;
             s.AirTime = 0; s.Pitch = 0; s.SpinRate = 0; s.PitchRate = 0; s.SpinTotal = 0; s.FlipTotal = 0; s.N = n;
+            s.Hard = s.AirLean = s.AirReach = s.Press = 0; s.Jumped = false; landIn = 9;
+            s.Legs = 0; s.BodyV = lineV = s.V.Y; s.BodyN = n;
             acc = 0;
             events.Clear();
         }

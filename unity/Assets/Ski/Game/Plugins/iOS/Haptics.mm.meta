@@ -20,7 +20,8 @@ PluginImporter:
         DefaultValueInitialized: true
     iOS:
       enabled: 1
-      settings: {}
+      settings:
+        FrameworkDependencies: CoreHaptics;QuartzCore;
   userData: 
   assetBundleName: 
   assetBundleVariant: 

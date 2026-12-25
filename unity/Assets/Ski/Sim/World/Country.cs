@@ -1196,8 +1196,10 @@ namespace Ski.Sim.World
         }
 
         /// <summary>One of each kind to start from by name, facing the way the trail map is seen from (north of south, +z), not far down.</summary>
-        public void Starts(Dictionary<string, Drop> drops)
+        public void Starts(WorldResult w)
         {
+            var drops = w.Drops;
+            Dry(w, "Powder", -13.17, -7.1);
             foreach (PlaceKind kind in Enum.GetValues(typeof(PlaceKind)))
             {
                 if (!Named.TryGetValue(kind, out var name)) continue;
@@ -1214,6 +1216,36 @@ namespace Ski.Sim.World
                 var (x, z) = StartOf(best);
                 drops[name] = new Drop(x, z, Math.Atan2(best.Dx, best.Dz), 4.5);
             }
+        }
+
+        /// <summary>
+        /// The web's own start at (x, z) for this land: the nearest snow to it whose fall line stays out of the lakes for the
+        /// first 90 m, with room to either side.
+        /// </summary>
+        static void Dry(WorldResult w, string name, double x, double z)
+        {
+            const double M = Units.Metre;
+            if (w.Ponds == null) return;
+            bool Runs(double px, double pz)
+            {
+                for (var s = 0; s < 45; s++)
+                {
+                    foreach (var q in w.Ponds.List) if (JsMath.Hypot(px - q.X, pz - q.Z) < 1.6 * q.R + 12 * M) return false;
+                    var (dx, dz) = KeepClear.FallLine(w.Surface, px, pz);
+                    px += 2 * M * dx;
+                    pz += 2 * M * dz;
+                }
+                return true;
+            }
+            for (var ring = 0; ring < 30; ring++)
+                for (var k = 0; k < 16; k++)
+                {
+                    double a = k * Math.PI / 8, px = x + ring * 5 * M * Math.Sin(a), pz = z + ring * 5 * M * Math.Cos(a);
+                    if (!Runs(px, pz)) continue;
+                    var (dx, dz) = KeepClear.FallLine(w.Surface, px, pz);
+                    w.Drops[name] = new Drop(px, pz, Math.Atan2(dx, dz), 4.8);
+                    return;
+                }
         }
 
         static readonly Dictionary<PlaceKind, string> Named = new()

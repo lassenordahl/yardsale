@@ -17,7 +17,7 @@ namespace Ski.Game
         static readonly int InfoId = Shader.PropertyToID("_TrackInfo");
 
         public Snowfield Field;
-        Texture2D window, staging;
+        Texture2D window, staging, blank;
         Snowfield.Upload upload;
 
         public static SnowfieldView Create(Transform parent, Snowfield field)
@@ -31,6 +31,9 @@ namespace Ski.Game
                 name = "Snowfield window", wrapMode = TextureWrapMode.Repeat, filterMode = FilterMode.Bilinear,
             };
             view.staging = new Texture2D(Snowfield.Tile, Snowfield.Tile, GraphicsFormat.R8G8B8A8_UNorm, TextureCreationFlags.None) { name = "Snowfield staging" };
+            view.blank = new Texture2D(Snowfield.Tile, Snowfield.Tile, GraphicsFormat.R8G8B8A8_UNorm, TextureCreationFlags.None) { name = "Snowfield blank" };
+            view.blank.SetPixelData(Snowfield.Blank, 0);
+            view.blank.Apply(false, true);
             view.upload = view.Upload;
             // Every slot starts as untouched snow.
             for (var slot = 0; slot < field.W * field.W; slot++) view.Upload(slot, null, 0, Snowfield.Tile);
@@ -40,10 +43,14 @@ namespace Ski.Game
 
         void Upload(int slot, byte[] data, int y0, int rows)
         {
-            staging.SetPixelData(data ?? Snowfield.Blank, 0);
-            staging.Apply(false, false);
+            // Untouched snow is on the GPU already: moving the window wipes a row of slots at once.
+            if (data != null)
+            {
+                staging.SetPixelData(data, 0);
+                staging.Apply(false, false);
+            }
             int sx = slot % Field.W * Snowfield.Tile, sy = slot / Field.W * Snowfield.Tile;
-            Graphics.CopyTexture(staging, 0, 0, 0, y0, Snowfield.Tile, rows, window, 0, 0, sx, sy + y0);
+            Graphics.CopyTexture(data != null ? staging : blank, 0, 0, 0, y0, Snowfield.Tile, rows, window, 0, 0, sx, sy + y0);
         }
 
         void LateUpdate()
@@ -58,6 +65,8 @@ namespace Ski.Game
         {
             if (window != null) Destroy(window);
             if (staging != null) Destroy(staging);
+            if (blank != null) Destroy(blank);
+            Field?.Shared?.Dispose();
         }
     }
 }

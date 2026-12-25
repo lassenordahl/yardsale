@@ -51,11 +51,11 @@
 .link .say.small { margin: 0; }
 
 /* --- the trail map --- */
-/* All thirteen drops without scrolling on any upright iPhone from the 12 on; a shorter screen scrolls. */
-.legend { width: 100%; max-width: 310px; height: 246px; max-height: 52%; padding: 11px 4px 11px 18px; flex-shrink: 0; }
+/* All eighteen drops without scrolling on any upright iPhone from the 12 on; a shorter screen scrolls. */
+.legend { width: 100%; max-width: 310px; height: 292px; max-height: 52%; padding: 11px 4px 11px 18px; flex-shrink: 0; }
 .legend-list { flex-grow: 1; }
 .legend-list .unity-scroll-view__content-container { flex-direction: row; flex-wrap: wrap; }
-.trail { width: 50%; height: 32px; flex-direction: row; justify-content: flex-start; }
+.trail { width: 50%; height: 30px; flex-direction: row; justify-content: flex-start; }
 .mark { width: 34px; height: 30px; flex-shrink: 0; }
 .mark-number { position: absolute; left: 0; right: 0; top: 0; bottom: 0; margin: 0; padding: 0; font-size: 11px; -unity-text-align: middle-center; }
 .trail-name { margin-left: 2px; font-size: 12.5px; white-space: nowrap; }

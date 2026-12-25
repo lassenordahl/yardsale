@@ -50,6 +50,21 @@ namespace Ski.Sim.Ride
         public double ChargeGain;
         /// <summary>What a crouch let go at once jumps, as a share of the web's full pop.</summary>
         public const double ChargeLeast = .5;
+        /// <summary>How stiffly the legs hold the body over the skis (1/s; playtest 14; 0: the web's, which has none). The skis
+        /// follow the snow; the body rides over the bumps on a spring, and sinks into a landing.</summary>
+        public double Legs;
+        /// <summary>How much longer than the web's a stretch of snow the skis bridge, and how much further it may fall away under
+        /// them before they leave it: steep, broken ridges are ridden, not hopped down.</summary>
+        public double Span = 1, AbsorbGain = 1;
+        /// <summary>How quickly the skier answers a pull in the air (s; playtest 14; 0: the web's). Let go, they square up to the
+        /// flight by themselves, on round the way they were turning if there is the time.</summary>
+        public double AirHand;
+        /// <summary>A jump's gravity against the air's (a kicker's is as it was): with <see cref="PopGain"/>, off the snow faster and as long up there.</summary>
+        public double PopPull = 1;
+        /// <summary>How much harder than the web's a landing may be before it goes wrong: the jumps are that much higher.</summary>
+        public double SoftLanding = 1;
+        /// <summary>The deepest the skis ride under the snow (m; 0: as deep as it is): over it, the skier went out of sight in a turn.</summary>
+        public double SinkMost;
         /// <summary>The race ski's hook damping and quick release (<see cref="SkiRide.Hook"/>).</summary>
         public bool RaceHook;
 
@@ -59,10 +74,11 @@ namespace Ski.Sim.Ride
         public static RideTuning Owner() => new()
         {
             // Deeper to look at, no slower: the drag goes down as the skis go deeper.
-            PowderGain = 1.3, PowderDragGain = 0.66, FloatGain = 0.9, PowderBlend = 4,
+            PowderGain = 1.3, PowderDragGain = 0.76, SinkMost = .42, FloatGain = 0.9, PowderBlend = 4,
             // Playtest 11: "going a little too fast, 90% is what I need", and a turn that starts when the thumb lands.
             Pace = .9, Bite = 4, DriveGain = .75,
-            PopGain = 1.44, SpinRoom = 1.25, ChargeTime = 1.8, ChargeGain = 1.3,
+            PopGain = 1.95, PopPull = 1.3, AirHand = .07, SoftLanding = 1.25, SpinRoom = 1.25, ChargeTime = 1.45, ChargeGain = 1.3,
+            Legs = 9, Span = 1.9, AbsorbGain = 1.6,
         };
 
         /// <summary>The feel the rider rides: <paramref name="from"/> (what the feel panel edits) paced, into
@@ -90,13 +106,14 @@ namespace Ski.Sim.Ride
             into.PopSpeed *= p * PopGain;
             into.PopCharge *= ChargeTime;
             // A landing's speed into the snow goes as the root of the air's gravity.
-            into.CrashImpact *= Math.Pow(p, 0.75);
+            into.CrashImpact *= Math.Pow(p, 0.75) * SoftLanding;
             into.RockCrash *= p;
             into.TreeCrash *= p;
             into.Yardsale *= p;
             into.SkimSpeed *= p;
             into.PlaneSpeed *= p;
             into.FloatMax *= FloatGain;
+            into.Absorb *= AbsorbGain;
             into.EdgeIn /= Quick;
             into.EdgeOut /= Quick;
             into.EdgeCross /= Quick;

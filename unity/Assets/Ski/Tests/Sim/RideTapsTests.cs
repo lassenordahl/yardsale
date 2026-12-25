@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using NUnit.Framework;
+using Ski.Sim;
 using Ski.Sim.Play;
 using Ski.Sim.Ride;
 using Ski.Sim.Mountain;
@@ -68,6 +69,36 @@ namespace Ski.Tests.Sim
             session.S.Grounded = false;
             For(1);
             Assert.IsEmpty(felt, "nothing in the air");
+        }
+
+        [Test]
+        public void PressureBuildsWithTheTurnAndLetsGoAsAPush()
+        {
+            var hum = new List<(double k, double grain)>();
+            taps.Hum = (k, grain) => hum.Add((k, grain));
+            For(1, t => session.S.Press = t);
+            Assert.That(hum.Count, Is.GreaterThan(20));
+            Assert.That(hum.Zip(hum.Skip(1), (a, b) => b.k >= a.k).All(up => up), "it only builds");
+            Assert.That(hum[^1].k, Is.GreaterThan(.7));
+            session.S.Press = 0;
+            For(1);
+            Assert.AreEqual(0, hum[^1].k);
+            Assert.That(felt.All(f => f.tap == Tap.Soft));
+            Assert.AreEqual(1, felt.Count, "the edge lets go once");
+        }
+
+        [Test]
+        public void TheAirFeelsLikeWindAndCountsTheTurns()
+        {
+            var hum = new List<(double k, double grain)>();
+            taps.Hum = (k, grain) => hum.Add((k, grain));
+            session.S.Grounded = false;
+            For(1, t => { session.S.AirTime = t; session.S.V = new V3(0, 9 * (1 - 2 * t), 0); session.S.SpinTotal = t * 2 * Math.PI; });
+            Assert.That(hum.Max(h => h.k), Is.LessThan(.25), "thin");
+            Assert.That(hum.Where(h => h.k > 0).All(h => h.grain == 1), "and crisp");
+            CollectionAssert.AreEqual(new[] { Tap.Tick, Tap.Tick, Tap.Tick, Tap.Rigid }, felt.Select(f => f.tap), "a click each quarter, a knock for the whole");
+            taps.Quiet();
+            Assert.AreEqual(0, hum[^1].k);
         }
 
         [Test]

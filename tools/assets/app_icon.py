@@ -1,94 +1,61 @@
 #!/usr/bin/env python3
-"""Draw the app icon (two skis left standing in the snow under a peak) at 1024 x 1024, no alpha.
+"""Paint the app icon: the logo (logos.py) on nothing but the painted sky of the title (trail_map.py), 1024 x 1024.
 
-Drawn at 2x and scaled down. The App Store rejects an icon with an alpha channel and rounds the corners itself.
+The logo's tagline is left out: at the size of an icon it is a smudge. The App Store rejects an icon with an alpha
+channel and rounds the corners itself.
 """
-import math
-import random
 from pathlib import Path
 
-from PIL import Image, ImageDraw, ImageFilter
+import numpy as np
+from PIL import Image
 
-N = 2048
+import logos
+import trail_map
+from trail_map import Canvas, blur, noise, step
+
+N = 1024
+trail_map.W = trail_map.H = N  # the canvas is this picture's size
 OUT = Path(__file__).resolve().parents[2] / "unity/Assets/Ski/Settings/AppIcon.png"
 
 
 def mix(a, b, t):
-    return tuple(round(x + (y - x) * t) for x, y in zip(a, b))
+    return a + (b - a) * np.asarray(t, np.float32)[..., None]
 
 
-def hexc(h):
-    return tuple(int(h[i:i + 2], 16) for i in (1, 3, 5))
+def rgb(value):
+    return np.array([(value >> 16 & 255) / 255, (value >> 8 & 255) / 255, (value & 255) / 255], np.float32)
 
 
-def poly(img, points, fill, texture=0, seed=0):
-    """A flat shape with soft brush strokes of nearby tones inside it, like the game's painted models."""
-    mask = Image.new("L", img.size, 0)
-    ImageDraw.Draw(mask).polygon(points, fill=255)
-    layer = Image.new("RGB", img.size, fill)
-    if texture:
-        d, r = ImageDraw.Draw(layer), random.Random(seed)
-        xs, ys = [p[0] for p in points], [p[1] for p in points]
-        for _ in range(260):
-            x, y = r.uniform(min(xs), max(xs)), r.uniform(min(ys), max(ys))
-            a, l = -0.5 + r.uniform(-0.2, 0.2), r.uniform(60, 240)
-            tone = mix(fill, (255, 255, 255) if r.random() < 0.5 else (20, 24, 70), r.uniform(0, texture))
-            d.line([x, y, x + l * math.cos(a), y + l * math.sin(a)], fill=tone, width=r.randint(10, 34))
-    img.paste(layer, (0, 0), mask)
+# The Carson signs' colours (MenuTheme.cs).
+TOP, LOW, CLOUD, INK, ART = map(rgb, (0x2B69AD, 0xC4DCEF, 0xFFFDF8, 0xFFFDF6, 0xC9431D))
 
 
-def ski(img, foot, angle, length, width, body, stripe, seed):
-    """A ski standing in the snow: foot at the bottom, a rounded tip, a waist, a stripe and a binding."""
-    def at(u, v):  # u up the ski, v across it
-        s, c = math.sin(angle), math.cos(angle)
-        return (foot[0] + u * s + v * c, foot[1] - u * c + v * s)
-
-    left, right = [], []
-    for i in range(61):
-        t = i / 60
-        w = width * (0.5 - 0.09 * math.sin(math.pi * min(1, t / 0.86)))
-        if t > 0.86:
-            w *= math.sqrt(max(0, 1 - ((t - 0.86) / 0.14) ** 2))
-        left.append(at(t * length, -w))
-        right.append(at(t * length, w))
-    outline = left + right[::-1]
-    shadow = Image.new("L", img.size, 0)
-    ImageDraw.Draw(shadow).polygon([(x + 34, y + 26) for x, y in outline], fill=80)
-    img.paste((26, 33, 72), (0, 0), shadow.filter(ImageFilter.GaussianBlur(16)))
-    poly(img, outline, body, 0.16, seed)
-    q = width * 0.5
-    for a, b, colour in ((0.70, 0.745, stripe), (0.765, 0.785, stripe)):
-        poly(img, [at(a * length, -q * .86), at((a + .035) * length, q * .86), at((b + .035) * length, q * .86), at(b * length, -q * .86)], colour)
-    for a, b in ((0.36, 0.42), (0.47, 0.55)):
-        poly(img, [at(a * length, -q * .62), at(a * length, q * .62), at(b * length, q * .62), at(b * length, -q * .62)], (28, 31, 44))
+def sky(rng):
+    """The title's sky: deep up top, paler and with a bank of cloud low on the right, in long strokes from wide to fine."""
+    yy, xx = np.mgrid[0:N, 0:N].astype(np.float32) / N
+    bank = blur(noise(N, N, 170, rng) * .6 + noise(N, N, 70, rng) * .4, 7)
+    near, side = step(.30, 1.0, yy), step(.25, .95, xx)
+    target = mix(TOP * .74, TOP * .86 + LOW * .14, near)
+    target = mix(target, LOW, .55 * near * (.35 + .65 * side))
+    target = mix(target, CLOUD, .85 * step(.46, .62, bank + .12 * near) * step(.62, .95, yy + .22 * (xx - .5)))
+    target = target * (1 + .12 * (bank - .5))[..., None]
+    canvas = Canvas(target.astype(np.float32)[..., None, :], rng)
+    for long, wide, count in ((120, 26, 1500), (90, 15, 3200), (60, 8, 6000)):
+        for x, y in zip(rng.random(count) * N, rng.random(count) * N):
+            c = target[int(y), int(x)] * (1 + rng.normal(0, .045)) + np.array([1, 0, -1], np.float32) * rng.normal(0, .012)
+            canvas.stroke(x, y, rng.normal(-.10, .15), long * rng.uniform(.7, 1.2), wide * rng.uniform(.8, 1.2), c[None].astype(np.float32), .92)
+    return Image.fromarray((np.clip(canvas.c[..., 0, :], 0, 1) * 255).astype(np.uint8), "RGB")
 
 
 def main():
-    img = Image.new("RGB", (N, N))
-    d = ImageDraw.Draw(img)
-    top, middle, low = hexc("#2f77b8"), hexc("#a8d3ee"), hexc("#fbd0a0")
-    for y in range(N):
-        d.line([0, y, N, y], fill=mix(top, middle, y / (N * 0.4)) if y < N * 0.4 else mix(middle, low, min(1, (y / N - 0.4) / 0.28)))
-    # The mountain: a sunlit side and a blue-violet one.
-    peak = (1130, 330)
-    poly(img, [(-100, 1500), (420, 930), (640, 1010), peak, (1420, 720), (1600, 800), (2200, 1450), (2200, 1700), (-100, 1700)], hexc("#fff1dc"), 0.10, 1)
-    poly(img, [peak, (1420, 720), (1600, 800), (2200, 1450), (2200, 1700), (1330, 1700), (1180, 1240), (1290, 960), (1110, 700)], hexc("#7d8fcb"), 0.16, 2)
-    poly(img, [(420, 930), (640, 1010), (560, 1210), (690, 1420), (600, 1700), (330, 1700), (470, 1300)], hexc("#a9b6e2"), 0.14, 3)
-    # The slope in front.
-    front = [(-50, 1480)] + [(x, 1480 + 90 * math.sin(x / 430) - x * 0.03) for x in range(0, N + 60, 40)] + [(N + 50, N + 50), (-50, N + 50)]
-    poly(img, front, hexc("#f4f8ff"), 0.07, 4)
-    ski(img, (1290, 1780), -0.40, 1500, 235, hexc("#ffc928"), hexc("#1a2148"), 6)
-    ski(img, (760, 1800), 0.36, 1540, 235, hexc("#ff5a1f"), hexc("#fff6e2"), 5)
-    # Snow heaped where they went in.
-    r = random.Random(9)
-    for x0, y0, w in ((770, 1800, 330), (1290, 1785, 330)):
-        for k in range(26):
-            u = r.uniform(-1, 1)
-            s = 60 + 70 * (1 - abs(u)) * r.random()
-            x, y = x0 + u * w, y0 + 40 + 40 * abs(u) - r.random() * 40
-            d.ellipse([x - s + 10, y - s + 26, x + s + 10, y + s + 26], fill=hexc("#cbd8f2"))
-            d.ellipse([x - s, y - s, x + s, y + s], fill=hexc("#ffffff"))
-    img = img.resize((N // 2, N // 2), Image.LANCZOS)
+    img = sky(np.random.default_rng(7))
+    ink, art = logos.Hand(178, (N, N)), logos.Hand(12, (N, N))
+    logos.mountain(art, (520, 150), (96, 650), (940, 650), 92)
+    ink.word("YARDSALE", 626, 150, 46, .12, 890, 30)
+    for hand, colour in ((art, ART), (ink, INK)):
+        layer = hand.image()
+        value = np.asarray(layer.split()[0], np.float32)[..., None] / 235
+        img.paste(Image.fromarray((np.clip(value * colour, 0, 1) * 255).astype(np.uint8), "RGB"), (0, 0), layer.split()[3])
     img.save(OUT)
     print(f"Wrote {OUT}")
 

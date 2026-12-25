@@ -38,13 +38,14 @@ namespace Ski.Tests.Sim
             RiderState web = Ride(slope, 12, null, null, "allMountain", 8, deep).S, owner = Ride(slope, 12, RideTuning.Owner(), null, "allMountain", 8, deep).S;
             Console.WriteLine($"{slope} degrees of powder: {web.Speed:0.0} and {owner.Speed:0.0} m/s, {web.Sink:0.00} and {owner.Sink:0.00} m deep");
             Assert.That(owner.Speed / web.Speed, Is.InRange(.9, 1.12));
-            Assert.That(owner.Sink, Is.GreaterThan(web.Sink * 1.15));
+            // Deeper than the web's, until playtest 14: the skier went out of sight in a turn. Deep, and no deeper than it takes to see them.
+            Assert.That(owner.Sink, Is.InRange(.32, .42));
         }
 
         /// <summary>A thumb's flick 40 px long, as the phone reads it, off a 12 degree slope at 10 m/s: height and time in the air.</summary>
         static (double height, double air, string landing) Flick(RideTuning tune, double flickBase, bool both)
         {
-            var touch = new ShellTouch { FlickPx = ShellTouch.PhoneFlickPx, FlickHold = ShellTouch.PhoneFlickHold, FlickBase = flickBase };
+            var touch = new ShellTouch { FlickPx = ShellTouch.PhoneFlickPx, FlickHold = ShellTouch.PhoneFlickHold, FlickBase = flickBase, Sticks = flickBase == ShellTouch.PhoneFlickBase };
             foreach (var id in both ? new[] { 1, 2 } : new[] { 1 }) { touch.Begin(id, id == 1 ? 10 : 380, 300, 390, 1); touch.Move(id, 280, 1.03); touch.Move(id, 260, 1.06); }
             var k = touch.Held(1.12);
             Assert.That(k.JumpPower, Is.GreaterThan(0));

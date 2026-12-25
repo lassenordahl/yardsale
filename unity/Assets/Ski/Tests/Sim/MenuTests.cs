@@ -122,7 +122,7 @@ namespace Ski.Tests.Sim
         public void TheMapsPinsStandApartAndOnTheMap()
         {
             var pins = (System.Collections.Generic.Dictionary<string, object>)Ski.Sim.Json.Parse(File.ReadAllText(Path.Combine(Ui, "Map", "pins.json")));
-            foreach (var preset in SkiSession.Presets) Assert.That(pins.Keys, Does.Contain(preset.name), "a drop the map does not show");
+            foreach (var drop in new SkiSession(RangeWorld.Ground(true)).Views) Assert.That(pins.Keys, Does.Contain(drop.name), "a drop the map does not show");
             var x = pins.Values.Select(p => Ski.Sim.Json.Num(((System.Collections.Generic.List<object>)p)[0]) * 362).ToArray();
             var y = pins.Values.Select(p => Ski.Sim.Json.Num(((System.Collections.Generic.List<object>)p)[1]) * 784).ToArray();
             TrailMap.Spread(x, y, 34, 24, 149, 338, 417);

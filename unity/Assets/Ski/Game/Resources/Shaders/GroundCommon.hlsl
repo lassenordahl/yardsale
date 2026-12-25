@@ -173,7 +173,7 @@ float3 raceDye(float3 snowColor, float4 track)
     }
     float fade = smoothstep(.75, 1.12, s) * (1. - smoothstep(course.x + .08, course.x + .61, s));
     float dye = max(line_, crest) * fade * smoothstep(.3, .85, track.z) * (.72 + .28 * grain);
-    return lerp(snowColor, snowColor * float3(.3, .64, .98), dye * .55);
+    return lerp(snowColor, snowColor * float3(.3, .64, .98), dye * .36);
 }
 
 // ---- catwalks.mjs turnArcs ----

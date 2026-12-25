@@ -10,6 +10,17 @@ namespace Ski.Game
     public static class RoundedBox
     {
         static readonly Dictionary<(int, int, int, int), Mesh> Cache = new();
+        static readonly Dictionary<(int, int, int, int), Mesh> Tapered = new();
+
+        /// <summary>A box that narrows or widens along its length: its far end (+y) is <paramref name="taper"/> of its near one.</summary>
+        public static Mesh Get(float w, float l, float d, int segments, float radius, float taper)
+        {
+            if (Mathf.Approximately(taper, 1)) return Get(w, l, d, segments, radius);
+            var key = (Mathf.RoundToInt(w * 1000), Mathf.RoundToInt(l * 1000), Mathf.RoundToInt(d * 1000), Mathf.RoundToInt(radius * 10000) * 1000 + Mathf.RoundToInt(taper * 100) * 10 + segments);
+            if (Tapered.TryGetValue(key, out var mesh)) return mesh;
+            mesh = Build(w, l, d, segments, radius, taper);
+            return Tapered[key] = mesh;
+        }
 
         /// <summary>One mesh per size (millimetres), shared.</summary>
         public static Mesh Get(float w, float l, float d, int segments, float radius)
@@ -34,7 +45,7 @@ namespace Ski.Game
             return a;
         }
 
-        public static Mesh Build(float w, float l, float d, int segments, float radius)
+        public static Mesh Build(float w, float l, float d, int segments, float radius, float taper = 1)
         {
             var half = new Vector3(w / 2, l / 2, d / 2);
             var r = Mathf.Min(radius, Mathf.Min(half.x, Mathf.Min(half.y, half.z)) * 0.999f);
@@ -84,6 +95,13 @@ namespace Ski.Game
                 }
             }
             var mesh = new Mesh { name = $"RoundedBox {w:0.###}x{l:0.###}x{d:0.###}" };
+            if (taper != 1)
+                for (var i = 0; i < verts.Count; i++)
+                {
+                    var p = verts[i];
+                    var k = Mathf.Lerp(1, taper, p.y / l + .5f);
+                    verts[i] = new Vector3(p.x * k, p.y, p.z * k);
+                }
             mesh.SetVertices(verts);
             mesh.SetNormals(normals);
             mesh.SetUVs(0, uvs);

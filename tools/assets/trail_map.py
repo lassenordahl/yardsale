@@ -1,16 +1,15 @@
 #!/usr/bin/env python3
 """Paint the menu's trail map (unity/Assets/Ski/Game/Resources/UI/Map) in every palette of MenuTheme.cs.
 
-    tools/dev capture trailmap --size 1170x2532 --output artifacts/runs/title \
-        --args="-ski-hour 12 -ski-cam-turn 139 -ski-cam-dist 1400 -ski-cam-up 150 -ski-cam-look 215 -ski-cam-wide 1.35"
+    tools/dev capture trailmap --timeout 900 --size 1170x2532 --output artifacts/runs/title \
+        --args="-ski-map-reach 78 -ski-hour 12 -ski-cam-turn -128 -ski-cam-dist 1700 -ski-cam-up 120 -ski-cam-look 300 -ski-cam-wide 1.1"
     tools/assets/trail_map.py artifacts/runs/title title
-    tools/dev capture trailmap --size 1170x2532 --output artifacts/runs/map \
-        --args="-ski-hour 12 -ski-cam-turn -4 -ski-cam-dist 1150 -ski-cam-up 740 -ski-cam-look 200 -ski-fov 46"
+    tools/dev capture trailmap --timeout 900 --size 1170x2532 --output artifacts/runs/map \
+        --args="-ski-map-reach 78 -ski-hour 12 -ski-cam-turn -128 -ski-cam-dist 1700 -ski-cam-up 1150 -ski-cam-look 320 -ski-fov 50"
     tools/assets/trail_map.py artifacts/runs/map map
 
-The capture is the real mountain at midday, seen from across the valley, for the title straight up the superpipe, which
-runs down the middle under the summit, and for
-the trail map from high in front, where every drop shows: every ridge, cliff, hut and lake where it is. This paints that picture: thousands of brush strokes that follow the fall of the slope, wide to
+The capture is the real mountain at midday, seen from across the valley over the main village, for the title from
+low down, and for the trail map from high in front, where every drop shows: every ridge, cliff, hut and lake where it is. This paints that picture: thousands of brush strokes that follow the fall of the slope, wide to
 fine, the last of them where the painting is still furthest from the mountain, under a brushed sky; then the runs at
 their real width, the lakes, the lifts, and a little tree for each tree (map.json says where). The strokes are the same
 in every palette, only the paint changes. The title's mountain is
@@ -177,7 +176,7 @@ def main():
         return None if 0 <= i < H and 0 <= j < W and sky[i, j] else q
     for kind in ("runs", "lifts", "lakes"):
         data[kind] = [[grounded(q) for q in line] for line in data[kind]]
-    data["pins"] = {k: q for k, q in data["pins"].items() if grounded(q)}
+    data["pins"] = {k: q for k, q in data["pins"].items() if view == "map" or grounded(q)}  # a start round the back keeps its pin
 
     light = shot @ np.array([.3, .59, .11], np.float32)
     warm = shot[..., 0] - shot[..., 2]
@@ -192,8 +191,8 @@ def main():
     lit = np.clip(lit + .55 * (lit - blur(lit, 26)), 0, 1)  # the form a little stronger than the light makes it
     if title:
         # Lit from the left: a face in the sun, a face in blue shade, and every rib between them.
-        face = blur(shape.face, 1.6)
-        form = step(.12, .74, face + .9 * (face - blur(face, 40)))
+        face = blur(shape.face, 2.6)
+        form = step(-.12, .56, face + .9 * (face - blur(face, 40)))
         lit = np.clip(lit * (.16 + .84 * form), 0, 1)
     depth = np.clip((yy - ridge[None, :]) / (H - ridge[None, :] + 1), 0, 1)
 
@@ -399,7 +398,7 @@ def main():
     for i in range(len(pal)):
         Image.fromarray((final[:, :, i] * 255).astype(np.uint8), "RGB").save(OUT / f"{view}-{i}.jpg", quality=88, subsampling=0)
     if view == "map":  # what is lower lies under the list of trails: it is in the list only
-        (OUT / "pins.json").write_text(json.dumps({k: v[:2] for k, v in data["pins"].items() if v[1] < .7}) + "\n")
+        (OUT / "pins.json").write_text(json.dumps({k: [min(.92, max(.08, v[0])), min(.68, v[1])] for k, v in data["pins"].items()}) + "\n")
     print(f"{len(pal)} maps in {OUT}")
 
 

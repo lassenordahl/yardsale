@@ -45,6 +45,21 @@ namespace Ski.Sim.World
             return (1 - Smooth((d - Near) / (Far - Near))) * Smooth(open / 1.4);
         }
 
+        /// <summary>
+        /// How much of the way off the summit there is at (x, z), 0 to 1: the saddle and the gully down into the bowl. The
+        /// land is too steep there to hold snow of its own, and it is where every run from the top starts.
+        /// </summary>
+        public static double WayOff(double x, double z)
+        {
+            var (t, off, d) = Massif.OnCrest(x, z);
+            if (d >= Far) return 0;
+            var open = Math.Abs(t) - 1.6 - (off < 0 ? .55 * -off : .15 * off);
+            return (1 - Smooth((d - Near) / (Far - Near))) * (1 - Smooth((open + .7) / .7));
+        }
+
+        /// <summary>What lies on the way off, at least (units: 80 cm).</summary>
+        const double Laid = .06;
+
         static void Shape(GroundMesh g, Massif land, List<(double x, double z, double near, double far)> stands, BuriedCabins.Drifts undo)
         {
             var p = g.Position;
@@ -52,6 +67,13 @@ namespace Ski.Sim.World
             for (var i = 0; i < g.Count; i++)
             {
                 double x = p[3 * i], z = p[3 * i + 2];
+                var laid = Laid * WayOff(x, z);
+                if (laid > g.Snow[i])
+                {
+                    undo?.Record(i, p[3 * i + 1], g.Snow[i]);
+                    g.Snow[i] = (float)laid;
+                    continue; // no rock where the way off is
+                }
                 var w = At(x, z);
                 if (w <= 0) continue;
                 foreach (var s in stands)

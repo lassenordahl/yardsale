@@ -148,50 +148,135 @@ class Sheet:
         self.word(text, (SIZE[0] - across * height) / 2, y, height, width, gap, **k)
         return height
 
-    def save(self, name):
-        img = Image.merge("RGBA", [self.value] * 3 + [self.alpha.filter(ImageFilter.GaussianBlur(.6))]).resize(self.size, Image.LANCZOS)
-        img.save(OUT / name, optimize=True)
+    def image(self):
+        return Image.merge("RGBA", [self.value] * 3 + [self.alpha.filter(ImageFilter.GaussianBlur(.6))]).resize(self.size, Image.LANCZOS)
 
 
-def lerp(a, b, t):
-    return np.asarray(a, float) * (1 - t) + np.asarray(b, float) * t
+def smooth(a, b, x):
+    t = np.clip((x - a) / (b - a), 0, 1)
+    return t * t * (3 - 2 * t)
 
 
-def peak(s, top, left, right):
-    """A mountain: the shaded face in strokes falling with its right ridge, a gap of light down the middle."""
-    top, left, right = map(np.array, (top, left, right))
-    for i in range(7):
-        t = i / 7
-        a, b = lerp(top, left, t * .96), lerp(right, left, t * .96)
-        kink = lerp(a, b, .5) + np.array([-16 + 22 * (i % 2), 8])
-        end = .98 if i < 1 else s.rng.uniform(.62, .97)
-        s.pull(curve([a, kink, lerp(a, b, end)]), 44 - 2 * i, .95, tone=-.045 * (i % 3))
-    s.pull(curve([left, lerp(left, top, .5) + np.array([10, 10]), top + np.array([4, -6])]), 26, .3)
+def grain(rng, n, cell):
+    """Smooth noise 0..1 along n samples, a feature every `cell` of them."""
+    k = max(4, int(n / max(cell, 1)) + 4)
+    return np.interp(np.linspace(0, k - 1, n), np.arange(k), rng.random(k))
+
+
+class Hand:
+    """One loaded brush in a hand (playtest 14): pressed down, pulled, and lifted off. The width follows the pressure, the
+    hand is not quite steady, and the paint is thick where the brush lands and runs out in streaks where it leaves."""
+
+    def __init__(self, seed, size):
+        self.size, self.rng = size, np.random.default_rng(seed)
+        self.w, self.h = size[0] * SS, size[1] * SS
+        self.paint = np.zeros((self.h, self.w), np.float32)
+        self.tone = np.full((self.h, self.w), 235, np.float32)
+
+    def stroke(self, points, width, press=(.75, 1, .8), dry=.5, wobble=1.0):
+        """Pull along a curve through `points` (picture pixels). press: how hard at the start, the middle and the end;
+        dry: how much of the end runs out of paint."""
+        rng = self.rng
+        p = curve(points, 90) * SS
+        run = np.concatenate([[0], np.cumsum(np.hypot(*np.diff(p, axis=0).T))])
+        n = int(run[-1] / .45)
+        at = np.linspace(0, run[-1], n)
+        p = np.stack([np.interp(at, run, p[:, 0]), np.interp(at, run, p[:, 1])], 1)
+        wide = width * SS
+        t = np.gradient(p, axis=0)
+        t /= np.maximum(np.hypot(t[:, 0], t[:, 1]), 1e-6)[:, None]
+        side = np.stack([-t[:, 1], t[:, 0]], 1)
+        # The hand: a slow drift and a little shake, never the same twice.
+        p = p + side * ((grain(rng, n, 420 * SS) - .5) * .30 + (grain(rng, n, 90 * SS) - .5) * .035)[:, None] * wide * wobble
+        u = np.linspace(0, 1, n)
+        hard = np.interp(u, [0, .5, 1], press) * (1 + .20 * (grain(rng, n, 330 * SS) - .5))
+        # Down and up: the brush lands round and leaves pointed on one side.
+        ends = at / wide, (run[-1] - at) / wide
+        m = int(wide * 2.2)
+        v = np.linspace(-1, 1, m)
+        slant = .28 * v * rng.choice([-1, 1])
+        hairs = (grain(rng, m, 3.2 * SS) * .55 + grain(rng, m, 1.3 * SS) * .45)
+        # Two edges that wander apart from one another.
+        left, right = (1 + .10 * (grain(rng, n, c * SS) - .6) + .05 * (grain(rng, n, 7 * SS) - .5) for c in (150, 110))
+        for i in range(0, n):
+            half = wide / 2 * hard[i]
+            edge = np.where(v < 0, left[i], right[i])
+            land = np.sqrt(np.clip((ends[0][i] + .03 + slant * .4 + .10 * hairs) / .42, 0, 1))
+            lift = np.clip((ends[1][i] + .02 + slant - .55 * (hairs - .35) * dry) / .30, 0, 1)
+            inside = smooth(1.0, .90, np.abs(v) / np.maximum(edge * land, 1e-3))
+            # Out of paint: hairs run dry one after another toward the end, and skip.
+            left_ = u[i] ** 1.4 * dry - .30 + .30 * dry + .07 * self.skip(i)
+            wet = smooth(left_ - .10, left_ + .10, hairs)
+            a = inside * wet * smooth(0, .5, lift)
+            q = p[i] + side[i] * (v * half)[:, None]
+            x, y = np.round(q[:, 0]).astype(int), np.round(q[:, 1]).astype(int)
+            ok = (x >= 0) & (x < self.w - 1) & (y >= 0) & (y < self.h - 1) & (a > .02)
+            x, y, k = x[ok], y[ok], a[ok].astype(np.float32)
+            # Thick at the edges and where it landed; the hairs' own lines in between.
+            ridge = 226 + 26 * (hairs[ok] - .5) - 26 * smooth(.62, .95, np.abs(v[ok])) + 10 * np.exp(-ends[0][i] * 2.5)
+            for dx, dy in ((0, 0), (1, 0), (0, 1)):
+                np.maximum.at(self.paint, (y + dy, x + dx), k)
+                self.tone[y + dy, x + dx] = self.tone[y + dy, x + dx] * (1 - k) + ridge * k
+
+    def skip(self, i):
+        return math.sin(i * .021) * .5 + math.sin(i * .006 + 2) * .5
+
+    def word(self, text, y, height, width, gap, span, rise=0):
+        """Letters painted one by one: each a little different in size, height and lean, the way a hand sets them down."""
+        rng = self.rng
+        across = sum(LETTERS[c][0] + gap for c in text) - gap
+        height, width = span / across, width * span / across / height
+        x = (self.size[0] - span) / 2
+        for i, ch in enumerate(text):
+            w, strokes = LETTERS[ch]
+            c = (i - (len(text) - 1) / 2) / ((len(text) - 1) / 2)
+            tall = height * (1 + rng.uniform(-.05, .07))
+            turn, up = .05 * c + rng.normal(0, .028), rise * (1 - c * c) + rng.uniform(-.03, .03) * height
+            for q in strokes:
+                q = np.array(q, float) + rng.normal(0, .020, (len(q), 2))
+                q = (q - [w / 2, .5]) * tall
+                q[:, 0] -= q[:, 1] * .10
+                q = q @ np.array([[math.cos(turn), math.sin(turn)], [-math.sin(turn), math.cos(turn)]])
+                q += [x + w * height / 2, y + height / 2 - up]
+                self.stroke([tuple(v) for v in q], width * rng.uniform(.94, 1.08), (.92, 1, rng.uniform(.75, .95)), rng.uniform(.10, .42), .45)
+            x += (w + gap) * height
+        return height
+
+    def image(self):
+        alpha = Image.fromarray((np.clip(self.paint, 0, 1) * 255).astype(np.uint8), "L").filter(ImageFilter.GaussianBlur(.7))
+        tone = Image.fromarray(np.clip(self.tone, 0, 255).astype(np.uint8), "L")
+        return Image.merge("RGBA", [tone] * 3 + [alpha]).resize(self.size, Image.LANCZOS)
+
+
+def mountain(hand, top, left, right, width):
+    """The mountain in three pulls of the brush: up the left side, then two falling away to the right, the long one from the
+    summit and a shorter one under it from part way down."""
+    (tx, ty), (lx, ly), (rx, ry) = top, left, right
+    w, h = rx - lx, (ly + ry) / 2 - ty
+    hand.stroke([(lx, ly), (lx + .24 * w, ly - .46 * h), (tx + .022 * w, ty - .05 * h)], width, (1.05, 1.0, .72), .62)
+    hand.stroke([(tx - .050 * w, ty - .015 * h), (tx + .20 * w, ty + .43 * h), (rx, ry)], width * 1.12, (.80, 1.05, 1.0), 1.0)
+    hand.stroke([(tx - .165 * w, ty + .33 * h), (tx + .015 * w, ty + .66 * h), (tx + .235 * w, ty + 1.03 * h)], width * 1.04, (.85, 1.05, .95), .92)
 
 
 TAG = "BACKCOUNTRY SKIING"
 
 
-def ribbon(s, y):
-    """One pull of the art's colour under the tagline, so it reads over cloud."""
-    s.pull(curve([(150, y + 6), (512, y - 3), (884, y + 2)]), 72, .5)
-
-
 def summit():
-    ink, art = Sheet(178), Sheet(179)
-    peak(art, (520, 26), (150, 372), (900, 372))
-    arch = lambda i, n: 30 * (1 - ((i - (n - 1) / 2) / ((n - 1) / 2)) ** 2)
-    ink.centred("YARDSALE", 372, 140, 36, .13, 900, rise=arch, tilt=lambda i, n: .025 * (i - (n - 1) / 2), dry=.3)
-    ribbon(art, 580)
-    ink.centred(TAG, 558, 44, 8, .24, dry=.1)
-    return ink, art
+    ink, art = Hand(178, SIZE), Hand(12, SIZE)
+    mountain(art, (520, 36), (150, 392), (906, 392), 66)
+    ink.word("YARDSALE", 372, 140, 38, .13, 900, 26)
+    # One pull of the art's colour under the tagline, so it reads over cloud.
+    art.stroke([(140, 590), (512, 578), (892, 586)], 76, (.95, 1, .9), .30, .3)
+    tag = Sheet(178)
+    tag.centred(TAG, 560, 44, 8, .24, dry=.1)
+    return ink.image(), art.image(), tag.image()
 
 
 def main():
     OUT.mkdir(parents=True, exist_ok=True)
-    ink, art = summit()
-    ink.save("summit-ink.png")
-    art.save("summit-art.png")
+    ink, art, tag = summit()
+    Image.alpha_composite(ink, tag).save(OUT / "summit-ink.png", optimize=True)
+    art.save(OUT / "summit-art.png", optimize=True)
     print(f"2 pictures in {OUT}")
 
 

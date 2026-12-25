@@ -1410,3 +1410,33 @@ irregular forests with golden aspens; "wayyyyy more content"; a flat base with v
 - Capture: `resort` (`-ski-only N`: villages, car park, road, summit, the range from two sides).
 
 ![villages, the road out, the summit and the range](captures/playtest13-range.jpg)
+
+## Playtest 14 — the ride: pulls, presses, jumps and a racer's body (2026-12-25, Mac)
+
+The owner's words: steep ridges bump me around; I glitch into the snow in turns; pull sideways to swing harder; jumps should be
+higher and connected; in the air only a pull should turn me; the hand should feel different in the air, and feel pressure build on
+an edge; the body does not look like racing; skis hidden in a carve; a spot on the ground; no carved tracks; a new icon and logo.
+
+- **Steep ground** (`RideTuning.Legs/Span/AbsorbGain`): the body rides on a spring over the skis and the skis read a longer piece
+  of snow. Straight down 24-48 degree ground: 6.9 hops a minute to 3.8, and the shake from 43.5 to about 31 m/s².
+- **Out of the snow**: skis sink 0.42 m at most (`SinkMost`; this replaces playtest 5's deeper powder), the hips, knees and hands are
+  lifted clear of it (a joint was up to 24 cm under), and the figure is drawn 0.6 m nearer the eye (`Toon.shader`), so the drawn
+  snow's triangles no longer hide a ski on its edge.
+- **Thumbs** (`ShellTouch.Sticks`, phone only): pulled out to its side a held turn tightens (81 to 141 degrees in 1.2 s). In the air a
+  thumb is a stick: only pulling turns, a thumb held still does nothing, and a turn let go of squares up to land, finishing it if there is time.
+- **Jumps**: a full charge clears 5.8 m (was 4), off the snow faster; a flick up to 0.18 s before the landing jumps off it.
+- **Haptics** (`RideTaps.Hum`, Core Haptics in `Haptics.mm`): a hum that swells while an edge holds an arc and lets go as a push; in the
+  air a thin flutter, a click each quarter turn and a knock for a whole one. Checked in tests only: how it feels in the hand is for the owner to say.
+- **The body** (`Animator.RaceStance`): on snow at speed, low and forward, hips inside, the outside leg long, hands ahead, poles swept
+  back; tapered limbs and gloves in `SkierView`.
+- **Marks**: a clean carve leaves two blue lines and most of the plume stays down over them; other marks are lighter. No pole marks are
+  drawn in the game; "pole marks" was read as the marks the skis leave.
+- **No landing spot**: only the skier's own shadow is on the snow under a jump.
+- **Logo and icon** (`tools/assets/logos.py`, `app_icon.py`): three pulls of a loaded brush, hand-set letters, on the title's painted sky.
+- **Starts**: the way off the summit had no snow on it, so a run from the top crashed on rock in half a second, and Powder began above a
+  lake. `SummitCrags.WayOff` lays snow in the start gully; `Country.Dry` moves Powder to the nearest dry fall line. The tests had only
+  skied the web's mountain there: `EveryStartOnTheTrailMapSkisOff` now rides all of them on the game's own.
+- **Trail map**: all eighteen starts are listed without scrolling, each with a pin.
+- Tests: `PlaytestFourteenTests`, `RideTapsTests`. Capture: `pose` (the body from in front, the side and the game's view).
+
+![carves, a hard turn, a tuck and the tracks](captures/playtest14-ride.jpg)

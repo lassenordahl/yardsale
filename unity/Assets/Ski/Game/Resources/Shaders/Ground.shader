@@ -188,6 +188,11 @@ Shader "Ski/Ground"
                     // Packed snow is a little bluer and duller; the floor of a deep trench sees less sky.
                     float sunk = smoothstep(0., .3, -th);
                     snowT = lerp(snowT, snowT * float3(.79, .865, .97), min(1., .42 * tPack + .45 * sunk));
+                    // Playtest 14: the marks are lighter than the web's: a line in the snow, not a dark one on it.
+                    // But a carve's (packed and not churned) are two clean blue lines.
+                    float carved = smoothstep(.45, .8, tPack) * (1. - smoothstep(.15, .5, tRough));
+                    snowT = lerp(snowT, max(base, snowT), .45 * (1. - carved));
+                    snowT = lerp(snowT, base * float3(.66, .79, .95), .7 * carved);
                     // Thrown snow sits bright and loose on top.
                     snowT += .035 * smoothstep(0., .1, th) + .02 * smoothstep(.012, .03, bermH);
                     base = lerp(base, snowT, touched);

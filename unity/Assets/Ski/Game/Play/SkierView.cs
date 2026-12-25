@@ -19,19 +19,21 @@ namespace Ski.Game
         const double M = Units.Metre;
         const float Round = 0.25f;
 
-        // rig.mjs LIMBS: from joint, to joint, width, depth, colour.
-        static readonly (int a, int b, float w, float d, string c)[] Limbs =
+        // rig.mjs LIMBS: from joint, to joint, width, depth, colour. Shaped since playtest 14: each narrows toward its far end (t).
+        static readonly (int a, int b, float w, float d, string c, float t)[] Limbs =
         {
-            (Skeleton.LShoulder, Skeleton.LElbow, 0.1f, 0.1f, "jacket"), (Skeleton.RShoulder, Skeleton.RElbow, 0.1f, 0.1f, "jacket"),
-            (Skeleton.LElbow, Skeleton.LWrist, 0.085f, 0.085f, "jacket"), (Skeleton.RElbow, Skeleton.RWrist, 0.085f, 0.085f, "jacket"),
-            (Skeleton.LHip, Skeleton.LKnee, 0.15f, 0.15f, "pants"), (Skeleton.RHip, Skeleton.RKnee, 0.15f, 0.15f, "pants"),
-            (Skeleton.LKnee, Skeleton.LAnkle, 0.12f, 0.12f, "pants"), (Skeleton.RKnee, Skeleton.RAnkle, 0.12f, 0.12f, "pants"),
+            (Skeleton.LShoulder, Skeleton.LElbow, 0.13f, 0.13f, "jacket", .82f), (Skeleton.RShoulder, Skeleton.RElbow, 0.13f, 0.13f, "jacket", .82f),
+            (Skeleton.LElbow, Skeleton.LWrist, 0.108f, 0.108f, "jacket", .8f), (Skeleton.RElbow, Skeleton.RWrist, 0.108f, 0.108f, "jacket", .8f),
+            (Skeleton.LHip, Skeleton.LKnee, 0.19f, 0.2f, "pants", .76f), (Skeleton.RHip, Skeleton.RKnee, 0.19f, 0.2f, "pants", .76f),
+            (Skeleton.LKnee, Skeleton.LAnkle, 0.14f, 0.15f, "pants", 1.1f), (Skeleton.RKnee, Skeleton.RAnkle, 0.14f, 0.15f, "pants", 1.1f),
         };
-        // rig.mjs JOINTS: the joint, the joint above it, size, colour.
+        // rig.mjs JOINTS: the joint, the joint above it, size, colour. The web marks left and right in yellow; here they are the sleeve
+        // and the trouser going round the bend, and a glove on each hand.
         static readonly (int j, int above, float size, string c)[] JointBoxes =
         {
-            (Skeleton.LElbow, Skeleton.LShoulder, 0.13f, "left"), (Skeleton.RElbow, Skeleton.RShoulder, 0.13f, "right"),
-            (Skeleton.LKnee, Skeleton.LHip, 0.17f, "left"), (Skeleton.RKnee, Skeleton.RHip, 0.17f, "right"),
+            (Skeleton.LElbow, Skeleton.LShoulder, 0.112f, "jacket"), (Skeleton.RElbow, Skeleton.RShoulder, 0.112f, "jacket"),
+            (Skeleton.LKnee, Skeleton.LHip, 0.155f, "pants"), (Skeleton.RKnee, Skeleton.RHip, 0.155f, "pants"),
+            (Skeleton.LWrist, Skeleton.LElbow, 0.11f, "boot"), (Skeleton.RWrist, Skeleton.RElbow, 0.11f, "boot"),
         };
         const double FootBack = 0.08, FootAhead = 0.22, FootWidth = 0.11, FootHeight = 0.1, SkiThick = 0.025, PoleLength = 1.15, PoleThick = 0.02;
         static readonly double[] SkiBand = { 0, 96 / 320.0, 96 / 320.0, 192 / 320.0, 192 / 320.0, 288 / 320.0 };
@@ -41,7 +43,7 @@ namespace Ski.Game
         {
             public Transform T;
             public MeshFilter F;
-            public float W, L, D;
+            public float W, L, D, Taper = 1;
             public bool Sized;
         }
 
@@ -49,7 +51,7 @@ namespace Ski.Game
         readonly Dictionary<string, Material> paints = new();
         readonly Dictionary<string, (Mesh l, Mesh r, Material m)> skiArt = new();
         Part torso, hips, head, hat;
-        readonly Part[] limbs = new Part[8], joints = new Part[4], feet = new Part[2], poles = new Part[2];
+        readonly Part[] limbs = new Part[8], joints = new Part[6], feet = new Part[2], poles = new Part[2];
         Transform skiL, skiR;
         MeshFilter skiLF, skiRF;
         MeshRenderer skiLR, skiRR;
@@ -84,8 +86,10 @@ namespace Ski.Game
         {
             torso = Make("Torso", "jacket");
             hips = Make("Hips", "pants");
+            torso.Taper = 1.38f;
+            hips.Taper = .9f;
             head = Make("Head", "helmet");
-            for (var i = 0; i < Limbs.Length; i++) limbs[i] = Make("Limb " + i, Limbs[i].c);
+            for (var i = 0; i < Limbs.Length; i++) { limbs[i] = Make("Limb " + i, Limbs[i].c); limbs[i].Taper = Limbs[i].t; }
             for (var i = 0; i < JointBoxes.Length; i++) joints[i] = Make("Joint " + i, JointBoxes[i].c);
             feet[0] = Make("Boot L", "boot");
             feet[1] = Make("Boot R", "boot");
@@ -165,7 +169,7 @@ namespace Ski.Game
             if (!part.Sized)
             {
                 part.W = (float)width; part.L = (float)length; part.D = (float)depth;
-                part.F.sharedMesh = RoundedBox.Get(part.W, part.L, part.D, 3, Round * Mathf.Min(part.W, Mathf.Min(part.L, part.D)));
+                part.F.sharedMesh = RoundedBox.Get(part.W, part.L, part.D, 3, Round * Mathf.Min(part.W, Mathf.Min(part.L, part.D)), part.Taper);
                 part.Sized = true;
             }
             part.T.SetPositionAndRotation(P(Scale(Add(from, to), 0.5)), Quaternion.LookRotation(-D(z), D(y)));
@@ -194,8 +198,8 @@ namespace Ski.Game
             var hipsAxis = Sub(J[Skeleton.RHip], J[Skeleton.LHip]);
             V3 pelvis = J[Skeleton.Pelvis], neck = J[Skeleton.Neck];
             var up = Norm(Sub(neck, pelvis));
-            Place(torso, AddScaled(pelvis, up, 0.05), neck, 0.38, 0.22, shoulders);
-            Place(hips, AddScaled(pelvis, up, -0.08), AddScaled(pelvis, up, 0.08), 0.32, 0.2, hipsAxis);
+            Place(torso, AddScaled(pelvis, up, 0.04), AddScaled(neck, up, 0.03), 0.31, 0.19, shoulders);
+            Place(hips, AddScaled(pelvis, up, -0.08), AddScaled(pelvis, up, 0.09), 0.34, 0.22, hipsAxis);
             var h = J[Skeleton.HeadJ];
             var headUp = Norm(Sub(h, neck));
             Place(head, AddScaled(h, headUp, -0.12), AddScaled(h, headUp, 0.12), 0.22, 0.24, shoulders);
@@ -222,7 +226,8 @@ namespace Ski.Game
 
                 V3 wrist = J[i == 0 ? Skeleton.LWrist : Skeleton.RWrist], elbow = J[i == 0 ? Skeleton.LElbow : Skeleton.RElbow];
                 var fore = Norm(Sub(wrist, elbow));
-                var dir = Norm(Add(Scale(fore, 0.3), down));
+                // Carried swept back along the skier's sides, as they are at speed.
+                var dir = Norm(AddScaled(Add(Scale(fore, 0.15), down), ahead, -1.05));
                 Place(poles[i], AddScaled(wrist, dir, -0.08), AddScaled(wrist, dir, PoleLength), PoleThick, PoleThick, shoulders);
 
                 // placeSkisFromJoints: the ski frame is (ahead, shin, right) at the base under the boot.

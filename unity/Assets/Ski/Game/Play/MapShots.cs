@@ -206,7 +206,17 @@ namespace Ski.Game
             }
             Relief(Path.Combine(output, "relief.bin"), camera, Snow);
             var pins = new Dictionary<string, object>();
-            void Pin(string name, double x, double z) { var at = At(x, z, 6); if (at != null) pins[name] = at; }
+            // A start round the back of the mountain is pinned where it would be seen through it.
+            void Pin(string name, double x, double z)
+            {
+                var at = At(x, z, 6);
+                if (at == null)
+                {
+                    var v = camera.WorldToViewportPoint(SceneUnits.Point(x, skied.Bare(x, z), z));
+                    at = new List<object> { Math.Round(Mathf.Clamp(v.x, .08f, .92f), 4), Math.Round(1 - Mathf.Clamp(v.y, .1f, .9f), 4) };
+                }
+                pins[name] = new List<object> { Math.Clamp((double)at[0], .08, .92), Math.Clamp((double)at[1], .1, .9) };
+            }
             foreach (var (name, x, z, _) in Ski.Sim.Play.SkiSession.Presets) if (w.Original || !w.Landmarks.ContainsKey(name)) Pin(name, x, z);
             foreach (var (name, spot) in w.Landmarks) if (spot is { } q) Pin(name, q.x, q.z);
             foreach (var (name, drop) in w.Drops) Pin(name, drop.X, drop.Z);

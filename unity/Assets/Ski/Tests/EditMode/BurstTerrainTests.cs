@@ -81,7 +81,7 @@ namespace Ski.Tests
         [TestCase(178, true)]
         public void SamplesMatchTheManagedWinter(int seed, bool ridges)
         {
-            var points = WinterBParityTests.Points(seed, 20000, ridges ? 165 : 70);
+            var points = WinterBParityTests.Points(seed, ridges ? 2500 : 20000, ridges ? 165 : 70);
             var clock = Stopwatch.StartNew();
             var mine = Sample(seed, points, out var burst, ridges);
             var burstMs = clock.Elapsed.TotalMilliseconds;

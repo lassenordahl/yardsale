@@ -64,6 +64,9 @@ namespace Ski.Sim.Play
         public readonly Ski.Sim.Snow.Snowfield Snowfield = new(Units.Metre);
         public Ski.Sim.Look.SkierSpray Spray; // M8-lights hook: snow in the air (skier.mjs emitSpray); set and stepped by Game's SprayView, null headless
 
+        /// <summary>Beyond the web game: writes down the line of each run (<see cref="Ski.Sim.Snow.RunTrack"/>), or null.</summary>
+        public Ski.Sim.Snow.RunRecorder Recorder;
+
         /// <summary>The race gates (gates.mjs), or null on a mountain without courses.</summary>
         public readonly Gates Gates;
         /// <summary>The body while riding, when there is a pose library to draw it from (none in the headless tests).</summary>
@@ -196,6 +199,7 @@ namespace Ski.Sim.Play
         /// <summary>Drop the skier in at (mx, mz), already moving (skier.mjs spawn).</summary>
         public void Spawn(double mx, double mz, double? heading = null, double speed = 4.8)
         {
+            Recorder?.End();
             var h = heading ?? Ground.DownhillHeadingAt(mx, mz);
             spawnPoint = (mx, mz, h);
             DistanceM = 0;
@@ -296,7 +300,8 @@ namespace Ski.Sim.Play
         {
             if (State != Mode.Ride && CrashBody != null && CrashBody.Holding) return CrashBody.Pelvis;
             var s = S;
-            var c = s.Grounded ? new V3(s.N.X * BodyHeight, s.N.Y * BodyHeight, s.N.Z * BodyHeight) : airPivot;
+            var up = Rider.Tune.Legs > 0 ? s.BodyN : s.N;
+            var c = s.Grounded || Rider.Tune.Legs > 0 ? new V3(up.X * BodyHeight, up.Y * BodyHeight + s.Legs, up.Z * BodyHeight) : airPivot;
             return new V3((s.P.X + c.X) * M, (s.P.Y + c.Y) * M, (s.P.Z + c.Z) * M);
         }
 
@@ -324,6 +329,14 @@ namespace Ski.Sim.Play
                 z = new V3(Math.Sin(s.Yaw) * cp, sp, Math.Cos(s.Yaw) * cp);
                 x = new V3(Math.Cos(s.Yaw), 0, -Math.Sin(s.Yaw));
                 y = V3.Cross(z, x);
+                if (s.AirLean != 0)
+                {
+                    // Into the pull.
+                    double a = .5 * s.AirLean, ca = Math.Cos(a), sa = Math.Sin(a);
+                    var x0 = x;
+                    x = new V3(x0.X * ca - y.X * sa, x0.Y * ca - y.Y * sa, x0.Z * ca - y.Z * sa);
+                    y = new V3(y.X * ca + x0.X * sa, y.Y * ca + x0.Y * sa, y.Z * ca + x0.Z * sa);
+                }
                 var k = AnkleHeight - BodyHeight;
                 o = new V3(s.P.X + airPivot.X + y.X * k, s.P.Y + airPivot.Y + y.Y * k, s.P.Z + airPivot.Z + y.Z * k);
             }
@@ -438,7 +451,8 @@ namespace Ski.Sim.Play
                 if ((int)(Clock * 2) != (int)((Clock - dt) * 2)) Ground.RebuildSolids();
                 // poseRide's pivot: the middle of the body in the air, drifting toward the snow below.
                 var s = S;
-                if (s.Grounded) airPivot = new V3(s.N.X * BodyHeight, s.N.Y * BodyHeight, s.N.Z * BodyHeight);
+                if (Rider.Tune.Legs > 0) airPivot = new V3(s.BodyN.X * BodyHeight, s.BodyN.Y * BodyHeight + s.Legs, s.BodyN.Z * BodyHeight);
+                else if (s.Grounded) airPivot = new V3(s.N.X * BodyHeight, s.N.Y * BodyHeight, s.N.Z * BodyHeight);
                 else
                 {
                     var n = Ground.Normal(s.P.X, s.P.Z);
@@ -453,6 +467,7 @@ namespace Ski.Sim.Play
                 Body.Pose(dt, Rider.Ski.Id);
                 Body.Stamp(dt, Rider.Ski);
             }
+            Recorder?.Step(S, State == Mode.Ride);
             var wp = WorldPosition();
             if (hasLast)
             {
@@ -505,7 +520,12 @@ namespace Ski.Sim.Play
                     else views.Add((name, q.x, q.z, d));
                 }
                 // Beyond the web game: the world's own named drops (homemade jumps, cornices, gullies, the creek, the ski jumps).
-                foreach (var kv in w.Drops) if (!views.Exists(v => v.name == kv.Key)) views.Add((kv.Key, kv.Value.X, kv.Value.Z, 4.5));
+                foreach (var kv in w.Drops)
+                {
+                    var at = views.FindIndex(v => v.name == kv.Key);
+                    if (at >= 0) views[at] = (kv.Key, kv.Value.X, kv.Value.Z, views[at].distance);
+                    else views.Add((kv.Key, kv.Value.X, kv.Value.Z, 4.5));
+                }
                 return views;
             }
         }

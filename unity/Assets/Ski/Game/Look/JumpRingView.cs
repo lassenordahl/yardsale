@@ -9,23 +9,23 @@ namespace Ski.Game
 {
     /// <summary>
     /// The jump on the snow round the skier (beyond the web game): a ring that fills as the crouch charges and turns
-    /// gold when it is full, and the ring of the launch and of the landing running out from where they were; in the air, a
-    /// mark on the snow straight below, which is what shows the height from above. Laid on
+    /// gold when it is full, and the ring of the launch and of the landing running out from where they were. Nothing is marked under
+    /// a skier in the air but their own shadow (the owner, playtest 14). Laid on
     /// the real shape of the snow. Allocation-free per frame.
     /// </summary>
     [DefaultExecutionOrder(1000)] // after the skier has moved
     public sealed class JumpRingView : MonoBehaviour
     {
-        static readonly int FillId = Shader.PropertyToID("_Fill"), TintId = Shader.PropertyToID("_Tint"), BackId = Shader.PropertyToID("_Back"), DiscId = Shader.PropertyToID("_Disc");
+        static readonly int FillId = Shader.PropertyToID("_Fill"), TintId = Shader.PropertyToID("_Tint"), BackId = Shader.PropertyToID("_Back");
         const double M = Units.Metre;
         const int Around = 72, Rows = 3;
         /// <summary>The charge's ring: clear of the skis' tips (m), and how wide its band is.</summary>
         const double Radius = 1.35, Band = .3;
         const double Lasts = .45;
-        static readonly Color Filling = new(1f, .42f, .08f, 1), Full = new(1f, .74f, .05f, 1), Wave = new(.13f, .3f, .55f, 1), Under = new(.1f, .2f, .45f, 1);
+        static readonly Color Filling = new(1f, .42f, .08f, 1), Full = new(1f, .74f, .05f, 1), Wave = new(.13f, .3f, .55f, 1);
 
         SkiGame game;
-        Ring charge, wave, under;
+        Ring charge, wave;
         int pops, landings;
         double waveAt = 9, waveX, waveZ, reach, strength, shown, full;
 
@@ -44,9 +44,6 @@ namespace Ski.Game
             view.game = game;
             view.charge = view.Make("Charge");
             view.wave = view.Make("Wave");
-            view.under = view.Make("Under");
-            view.under.Material.SetFloat(DiscId, 1);
-            view.under.Material.SetFloat(FillId, 1);
             return view;
         }
 
@@ -130,17 +127,6 @@ namespace Ski.Game
                 Burst(wp, 1.4 + Math.Min(3, .45 * session.LandImpact), Math.Min(.9, .3 + .1 * session.LandImpact));
             pops = session.Pops;
             landings = session.Landings;
-            // Straight below, smaller and darker the nearer the snow is: where the skier will come down.
-            var high = !session.WipedOut && !s.Grounded ? game.Chase.Air / M : 0;
-            under.Renderer.enabled = high > .15;
-            if (high > .15)
-            {
-                var size = .75 + .12 * Math.Min(8, high);
-                Lay(under, wp.X, wp.Z, size / 2, size);
-                var shade = Under;
-                shade.a = (float)(Math.Min(1, high / .5) * (.55 - .03 * Math.Min(8, high)));
-                under.Material.SetColor(TintId, shade);
-            }
             waveAt += dt;
             var t = waveAt / Lasts;
             wave.Renderer.enabled = t < 1;
@@ -161,7 +147,7 @@ namespace Ski.Game
 
         void OnDestroy()
         {
-            foreach (var ring in new[] { charge, wave, under })
+            foreach (var ring in new[] { charge, wave })
             {
                 if (ring == null) continue;
                 Destroy(ring.Mesh);

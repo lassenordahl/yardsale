@@ -107,6 +107,7 @@ namespace Ski.Sim.Play
             }
             GateCue? cue = null;
             if (session.GateW > 0) cue = new GateCue { W = session.GateW, Punch = session.GatePunch, Right = session.GateRight, Over = session.GateOver, Kind = session.GateKind };
+            animator.Racing = session.Rider.Tune.Legs > 0;
             animator.Update(state, style, dt, s.Grounded ? footLift : null, new Vec(x.Y, y.Y, z.Y), cue);
             for (var i = 0; i < Skeleton.JointCount; i++) Joints[i] = World(animator.J[i]);
             Posed = true;
@@ -116,7 +117,7 @@ namespace Ski.Sim.Play
         {
             b.Grounded = a.Grounded; b.Speed = a.Speed; b.Edge = a.Edge; b.TurnSign = a.TurnSign; b.Sink = a.Sink; b.Slide = a.Slide; b.Skid = a.Skid;
             b.Beta = a.Beta; b.Pushing = a.Pushing; b.SkatePhase = a.SkatePhase; b.Poling = a.Poling; b.Tuck = a.Tuck; b.CrouchTime = a.CrouchTime; b.Charge = a.Charge; b.Spring = a.Spring; b.AskedSide = a.AskedSide; b.AskedT = a.AskedT;
-            b.LandT = a.LandT; b.Stumble = a.Stumble; b.Backseat = a.Backseat; b.SpinRate = a.SpinRate; b.AirTime = a.AirTime; b.Load = a.Load;
+            b.LandT = a.LandT; b.Stumble = a.Stumble; b.Backseat = a.Backseat; b.SpinRate = a.SpinRate; b.Legs = a.Legs; b.YawRate = a.YawRate; b.Snow = a.Snow; b.Hard = a.Hard; b.AirTime = a.AirTime; b.Load = a.Load;
         }
 
         static double Clamp(double x, double a, double b) => x < a ? a : x > b ? b : x;
@@ -156,9 +157,15 @@ namespace Ski.Sim.Play
             else if (Math.Abs(s.Edge) > 0.1) outS = Math.Sign(s.Edge);
             var o = outS;
             var depthM = Clamp(s.Sink / Math.Max(0.5, s.N.Y) + 0.012 + 0.022 * Math.Abs(s.Edge) * Clamp(s.Load, 0, 2) * (1 - soft), 0.012, 0.58);
-            var clean = (1 - soft) * Clamp(Math.Abs(s.Edge) * 1.7, 0, 1) * (1 - Clamp(s.Skid * 3, 0, 1)) * (1 - s.Slide) * Clamp(s.Snow.Firm * 1.5, 0, 1);
+            var clean = Ski.Sim.Snow.RunTrack.Clean(s);
             var halfU = Lerp(ski.Waist, ski.Widest, soft) * 0.5 * M * Lerp(1, 0.4, clean);
-            var packed = Clamp(0.3 + soft * 0.5 + s.Skid * 0.25, 0.25, 1);
+            // Playtest 14: a carve leaves two clean lines that can be seen: as wide as the snow's grain can draw, and cut in.
+            if (session.Rider.Tune.Legs > 0)
+            {
+                halfU = Math.Max(halfU, Lerp(0, 0.046 * M, clean));
+                depthM += 0.045 * clean;
+            }
+            var packed = Clamp(0.3 + soft * 0.5 + s.Skid * 0.25 + (session.Rider.Tune.Legs > 0 ? 0.6 * clean : 0), 0.25, 1);
             double lx = Math.Cos(s.Yaw) * o, lz = -Math.Sin(s.Yaw) * o;
             var thrownM = Clamp(s.Sink * (0.3 + 0.55 * slip) + 0.1 * s.Skid + 0.03 * Math.Abs(s.Edge) * (1 - soft), 0, 0.34) * going * (1 - clean);
             var box = skiMeshes[ski.Id];

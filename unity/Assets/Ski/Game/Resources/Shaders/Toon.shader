@@ -36,6 +36,11 @@ Shader "Ski/Toon"
                 Varyings o;
                 o.positionWS = TransformObjectToWorld(v.positionOS.xyz);
                 o.positionCS = TransformWorldToHClip(o.positionWS);
+                // Where it is, but as near the eye as if it stood closer: the snow is drawn in triangles that stand a little over
+                // the snow the skis run on, and hid a ski laid over on its edge. All of the figure moves alike, so it still hides itself.
+                float3 eye = GetCameraPositionWS() - o.positionWS;
+                float4 near = TransformWorldToHClip(o.positionWS + eye * min(.5, .6 / max(.01, length(eye))));
+                o.positionCS.z = near.z / near.w * o.positionCS.w;
                 o.normalWS = TransformObjectToWorldNormal(v.normalOS);
                 o.uv = v.uv;
                 return o;
