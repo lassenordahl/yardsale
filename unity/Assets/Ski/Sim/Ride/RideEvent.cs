@@ -12,6 +12,8 @@ namespace Ski.Sim.Ride
         /// <summary>crash: why. land: how (Quality).</summary>
         public string Reason, Quality, Kind;
         public double Speed, Power, Side, Nx, Nz, AirTime, Impact, SpinDeg, Flips;
+        /// <summary>crash into something: how far its top stands over the feet (metres), 0 for something as tall as the skier.</summary>
+        public double Top;
         public bool Yardsale, Late, Switch, HasNormal;
         /// <summary>crash after a landing: the landing that caused it.</summary>
         public RideEvent Landing;

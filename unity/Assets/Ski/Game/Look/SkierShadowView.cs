@@ -22,9 +22,14 @@ namespace Ski.Game
 
         const double M = Units.Metre;
         const int N = SkierShadow.Cells + 1;
+        /// <summary>The figure's paints are drawn after the shadow (both still opaque things), so the shadow can be pulled clear
+        /// of the snow's bumps without lying over the legs.</summary>
+        public const int ShadowQueue = 2440, FigureQueue = 2445;
+        (double x, double y, double z) light;
+        bool lit;
 
         Func<double, double, double> surfaceY;
-        Func<(V3 centre, double aboveM, bool show)> where;
+        Func<(V3 centre, double gapM, bool grounded, bool show)> where;
         Renderer[] figure;
         RenderTexture target;
         CommandBuffer commands;
@@ -34,8 +39,9 @@ namespace Ski.Game
         readonly Vector3[] verts = new Vector3[N * N];
         readonly Dictionary<long, double> known = new(8192);
 
-        /// <summary>where: the middle of the figure (mountain units), metres of air under the skis, and whether it shows.</summary>
-        public static SkierShadowView Create(Transform figureRoot, Func<double, double, double> surfaceY, Func<(V3, double, bool)> where)
+        /// <summary>where: the middle of the figure (mountain units), how far its lowest part is over the drawn snow (metres,
+        /// below 0 in it), whether it is on the snow, and whether it shows.</summary>
+        public static SkierShadowView Create(Transform figureRoot, Func<double, double, double> surfaceY, Func<(V3, double, bool, bool)> where)
         {
             var view = new GameObject("Skier shadow").AddComponent<SkierShadowView>();
             view.surfaceY = surfaceY;
@@ -56,6 +62,7 @@ namespace Ski.Game
             commands = new CommandBuffer { name = "Skier silhouette" };
             material = new Material(Resources.Load<Shader>("Shaders/SkierShadow")) { name = "Skier shadow" };
             material.SetTexture(SilhouetteId, target);
+            material.renderQueue = ShadowQueue;
             patch = new Mesh { name = "Skier shadow patch" };
             patch.MarkDynamic();
             patch.SetVertices(verts);
@@ -89,10 +96,20 @@ namespace Ski.Game
 
         void LateUpdate()
         {
-            var (centre, above, show) = where();
+            var (centre, gap, grounded, show) = where();
             patchRenderer.enabled = show;
-            if (!show) return;
-            var (gx, gz) = SkierShadow.Lands(centre.X, centre.Y, centre.Z, surfaceY);
+            if (!show) { lit = false; return; }
+            var (nx, ny, nz) = SkierShadow.Faces(centre.X, centre.Z, M, surfaceY);
+            var want = SkierShadow.Cast(nx, ny, nz);
+            // The light turns with the hill, not with each roll of it.
+            var ease = lit ? 1 - Math.Exp(-Time.deltaTime / .18) : 1;
+            light = (light.x + (want.x - light.x) * ease, light.y + (want.y - light.y) * ease, light.z + (want.z - light.z) * ease);
+            lit = true;
+            var length = Math.Sqrt(light.x * light.x + light.y * light.y + light.z * light.z);
+            light = (light.x / length, light.y / length, light.z / length);
+            var raise = SkierShadow.Meets(gap, grounded);
+            var above = Math.Max(0, gap - raise);
+            var (gx, gz) = SkierShadow.Lands(centre.X, centre.Y - raise * M, centre.Z, light, surfaceY);
             var (ix0, iz0) = SkierShadow.PatchOrigin(gx, gz, M);
             var cell = SkierShadow.CellM * M;
             for (int j = 0, k = 0; j < N; j++)
@@ -101,14 +118,15 @@ namespace Ski.Game
             patch.SetVertices(verts);
 
             // The sun's camera: 20 m up the light from the middle of the figure, looking back down it, 4 m across.
-            var (lx, ly, lz) = SkierShadow.Light;
+            var (lx, ly, lz) = light;
             var c = SceneUnits.Point(centre.X, centre.Y, centre.Z);
             var toSun = SceneUnits.Direction(lx, ly, lz);
             var eye = c + toSun * 20;
             var view = Matrix4x4.Scale(new Vector3(1, 1, -1)) * Matrix4x4.TRS(eye, Quaternion.LookRotation(-toSun), Vector3.one).inverse;
             var half = (float)SkierShadow.HalfM;
             var proj = Matrix4x4.Ortho(-half, half, -half, half, 0.01f, 40);
-            material.SetMatrix(SunViewId, proj * view);
+            // A point of the patch looks itself up from where the feet have the snow (and the patch lies a hair over it).
+            material.SetMatrix(SunViewId, proj * view * Matrix4x4.Translate(new Vector3(0, (float)(raise - 0.02), 0)));
             var (blur, strength) = SkierShadow.Softness(above);
             material.SetFloat(BlurId, (float)blur);
             material.SetFloat(StrengthId, (float)strength);

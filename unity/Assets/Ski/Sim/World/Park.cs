@@ -63,8 +63,9 @@ namespace Ski.Sim.World
 
         static readonly (double s, double u, double len, double half, double h, double arch, uint side, uint trim)[] Specs =
         {
-            (1.7, -.44, .46, .05, .03, 0, 0x1f8a9a, 0x136273),
-            (1.8, .44, .5, .046, .026, .03, 0xd93a78, 0x9c2457),
+            // Half as big again as park.mjs's (playtest 11): .46 x .05 x .03 and .5 x .046 x .026, arched .03.
+            (1.6, -.46, .68, .075, .045, 0, 0x1f8a9a, 0x136273),
+            (1.7, .46, .74, .07, .04, .045, 0xd93a78, 0x9c2457),
         };
 
         public (double x, double z, double dx, double dz) Spot(double s, double u)
@@ -86,14 +87,14 @@ namespace Ski.Sim.World
                 double x = gate.X + gate.Dz * u, z = gate.Z - gate.Dx * u;
                 park.Posts[k] = (x, surface(x, z), z);
             }
-            park.GateTop = JsMath.Max(park.Posts[0].y, park.Posts[1].y) + .3;
+            park.GateTop = JsMath.Max(park.Posts[0].y, park.Posts[1].y) + .5; // .3 in park.mjs
             foreach (var spec in Specs)
             {
                 var (ox, oz, odx, odz) = park.Spot(spec.s, spec.u);
                 var box = new ParkBox
                 {
                     S = spec.s, U = spec.u, Len = spec.len, Half = spec.half, H = spec.h, Arch = spec.arch, Side = spec.side, Trim = spec.trim,
-                    X = ox, Z = oz, Dx = odx, Dz = odz, Lip = .2, Y0 = surface(ox, oz), Y1 = surface(ox + odx * spec.len, oz + odz * spec.len),
+                    X = ox, Z = oz, Dx = odx, Dz = odz, Lip = .3, Y0 = surface(ox, oz), Y1 = surface(ox + odx * spec.len, oz + odz * spec.len),
                 };
                 park.Boxes.Add(box);
             }

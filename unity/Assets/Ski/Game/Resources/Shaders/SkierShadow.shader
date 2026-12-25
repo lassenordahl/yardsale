@@ -5,7 +5,7 @@ Shader "Ski/SkierShadow"
 {
     SubShader
     {
-        Tags { "RenderType" = "Transparent" "RenderPipeline" = "UniversalPipeline" "Queue" = "Transparent-10" }
+        Tags { "RenderType" = "Transparent" "RenderPipeline" = "UniversalPipeline" "Queue" = "Transparent-560" }
         Pass
         {
             Tags { "LightMode" = "UniversalForward" }
@@ -30,6 +30,10 @@ Shader "Ski/SkierShadow"
                 float4 s = mul(_SunView, float4(w, 1));
                 o.at = s.xy / s.w * .5 + .5;
                 o.positionCS = TransformWorldToHClip(w);
+                // Where it is, but as near the eye as if it lay 0.4 m closer: the snow is drawn in triangles that stand a
+                // little over or under the snow this patch follows, and hid parts of it.
+                float4 near = TransformWorldToHClip(w + normalize(GetCameraPositionWS() - w) * .4);
+                o.positionCS.z = near.z / near.w * o.positionCS.w;
                 return o;
             }
             float Tap(float2 at, float2 d) { return SAMPLE_TEXTURE2D_LOD(_Silhouette, sampler_Silhouette, at + d * _Blur, 0).r; }

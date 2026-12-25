@@ -61,13 +61,44 @@ namespace Ski.Tests.Sim
         }
 
         [Test]
-        public void TreesBounceTheBodyBackAtAThirdOfItsSpeed()
+        public void ATreeStopsTheSkisFirstAndTheBodyFollowsIntoIt()
         {
             var bodies = new Ragdoll.BodyState[Ragdoll.Count];
             var J = Posed("10");
             var s = new RiderState { Yaw = 0, V = new V3(0, 0, 10) };
             Ragdoll.Seed(J, s, new RideEvent { Type = RideEvent.Crash, Reason = "tree", HasNormal = true, Nx = 0, Nz = -1 }, 1, bodies);
-            Assert.That(bodies[Ragdoll.Pelvis].Vel.Z, Is.EqualTo(-0.6 * 10 * 0.45).Within(1e-12));
+            foreach (var b in bodies) Assert.That(b.Vel.Z, Is.InRange(1, 6), "slowed, still going into it: nothing springs back off a trunk");
+            Assert.That(bodies[Ragdoll.Head].Vel.Z, Is.GreaterThan(bodies[Ragdoll.LFoot].Vel.Z));
+        }
+
+        [Test]
+        public void AFenceTakesTheLegsAndTheBodyGoesOverIt()
+        {
+            var bodies = new Ragdoll.BodyState[Ragdoll.Count];
+            var J = Posed("10");
+            var s = new RiderState { Yaw = 0, V = new V3(0, 0, 12), Grounded = true };
+            var crash = new RideEvent { Type = RideEvent.Crash, Reason = "wall", HasNormal = true, Nx = 0, Nz = -1, Top = .95 };
+            Assert.IsTrue(Ragdoll.Trips(crash));
+            Ragdoll.Seed(J, s, crash, 1, bodies);
+            Assert.That(bodies[Ragdoll.Torso].Vel.Z, Is.GreaterThan(11), "the chest goes on as fast as it came");
+            Assert.That(bodies[Ragdoll.Head].Vel.Z, Is.GreaterThan(11));
+            Assert.That(bodies[Ragdoll.RSki].Vel.Z, Is.LessThan(2), "the skis are stopped");
+            Assert.That(bodies[Ragdoll.LFoot].Vel.Z, Is.InRange(3, 7), "the boots are held back, and come out of them");
+            Assert.That(bodies[Ragdoll.Torso].Vel.Y, Is.GreaterThan(1), "up over the edge");
+            Assert.That(bodies[Ragdoll.Torso].AngVel.X, Is.GreaterThan(4), "head first, the way it was going");
+            // The same fence as tall as a wall stops all of it.
+            crash.Top = 3;
+            Assert.IsFalse(Ragdoll.Trips(crash));
+            Ragdoll.Seed(J, s, crash, 1, bodies);
+            Assert.That(bodies[Ragdoll.Torso].Vel.Z, Is.LessThan(8));
+        }
+
+        [Test]
+        public void ABindingLetsGoAtAHardTwistAndSoonerInAYardsale()
+        {
+            Assert.That(Ragdoll.Strain(60, 600, false), Is.LessThan(1), "a stumble keeps the skis on");
+            Assert.That(Ragdoll.Strain(260, 600, false), Is.GreaterThan(1));
+            Assert.That(Ragdoll.Strain(60, 600, true), Is.GreaterThan(1));
         }
 
         [Test]

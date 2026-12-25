@@ -23,6 +23,7 @@ namespace Ski.Game
         public readonly List<float> RampPos = new(), RampUv = new(), RampWeight = new();
         public readonly List<int> RampIdx = new();
         public readonly List<double[]> Banners = new();
+        public Ski.Sim.Paint.SponsorPaint Sponsor;
         /// <summary>Beyond the web game: pictures on quads by texture (Resources/Textures), the finish and superpipe banners.</summary>
         public readonly Dictionary<string, List<double[]>> Signs = new();
         /// <summary>Where the floodlights' light lies on the snow (NightLights.Drape).</summary>
@@ -132,6 +133,12 @@ namespace Ski.Game
                 r.Add(pipe.Trim.Named("Superpipe copings and posts"));
                 r.Signs["PipeBanner"] = pipe.Banners;
             }
+            r.Sponsor = w.Sponsor;
+            if (w.Sponsor != null)
+            {
+                r.Add(w.Sponsor.Poles.Named("Sponsor flag poles"));
+                r.Add(w.Sponsor.Solid.Named("Sponsor cans"), true);
+            }
             // The floodlights' pools, on the triangles of the snow they light.
             r.Lit = w.Pipe != null ? Ski.Sim.Look.NightLights.Drape(w.Lamps, (w.Mesh.Position, w.Mesh.Index), (pipeSnow.Position, pipeSnow.Index))
                 : Ski.Sim.Look.NightLights.Drape(w.Lamps, (w.Mesh.Position, w.Mesh.Index));
@@ -225,6 +232,12 @@ namespace Ski.Game
             }
             if (build.Crags.Count > 0) CragField.Create(resort.transform, build.Crags);
             Pictures(resort.transform, "ParkBanner", "Park banners", build.Banners);
+            if (build.Sponsor != null)
+            {
+                Picture(resort.transform, "RadGoat", "Sponsor dye", "Shaders/SnowDye", build.Sponsor.Dye.Pos, build.Sponsor.Dye.Uv, build.Sponsor.Dye.Idx);
+                Picture(resort.transform, "RadGoatFlag", "Sponsor flags", "Shaders/Banner", build.Sponsor.Flags.Pos, build.Sponsor.Flags.Uv, build.Sponsor.Flags.Idx);
+                Picture(resort.transform, "RadGoatCan", "Sponsor cans' wraps", "Shaders/Banner", build.Sponsor.Cans.Pos, build.Sponsor.Cans.Uv, build.Sponsor.Cans.Idx);
+            }
             foreach (var sign in build.Signs) Pictures(resort.transform, sign.Key, sign.Key, sign.Value);
             resort.Pose();
             return resort;
@@ -244,10 +257,16 @@ namespace Ski.Game
                 uv.AddRange(new[] { 0f, 0, 1, 0, 1, 1, 0, 1 });
                 idx.AddRange(new[] { first, first + 1, first + 2, first, first + 2, first + 3 });
             }
+            Picture(parent, texture, name, "Shaders/Banner", pos, uv, idx);
+        }
+
+        static void Picture(Transform parent, string texture, string name, string shader, List<float> pos, List<float> uv, List<int> idx)
+        {
+            if (idx.Count == 0) return;
             var picture = Resources.Load<Texture2D>("Textures/" + texture);
             picture.anisoLevel = 4;
             picture.wrapMode = TextureWrapMode.Clamp;
-            var material = new Material(Resources.Load<Shader>("Shaders/Banner")) { name = name };
+            var material = new Material(Resources.Load<Shader>(shader)) { name = name };
             material.SetTexture("_MainTex", picture);
             MountainMesh.Spawn(parent, MountainMesh.Build(name, pos, idx, uv, normals: false), material);
         }

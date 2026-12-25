@@ -66,7 +66,7 @@ namespace Ski.Game
         Material Paint(string colour)
         {
             if (paints.TryGetValue(colour, out var m)) return m;
-            m = new Material(Resources.Load<Shader>("Shaders/Toon")) { name = "Skier " + colour, enableInstancing = true };
+            m = new Material(Resources.Load<Shader>("Shaders/Toon")) { name = "Skier " + colour, enableInstancing = true, renderQueue = SkierShadowView.FigureQueue };
             m.mainTexture = Resources.Load<Texture2D>("Textures/Skier/paint-" + colour);
             return paints[colour] = m;
         }
@@ -94,7 +94,7 @@ namespace Ski.Game
             hat = Make("Hat", "hat");
             foreach (var pair in skiMeshes)
             {
-                var m = new Material(Resources.Load<Shader>("Shaders/Toon")) { name = "Ski " + pair.Key };
+                var m = new Material(Resources.Load<Shader>("Shaders/Toon")) { name = "Ski " + pair.Key, renderQueue = SkierShadowView.FigureQueue };
                 m.mainTexture = Resources.Load<Texture2D>("Textures/Skier/ski-" + pair.Key);
                 skiArt[pair.Key] = (SkiMeshWithArt(pair.Value, 0, pair.Key), SkiMeshWithArt(pair.Value, 1, pair.Key), m);
             }

@@ -125,7 +125,7 @@ namespace Ski.Sim.World
                 }
             if (best == null) return false;
             var dd = bestD == 0 ? 1 : bestD;
-            hit = new BuiltHit { Soft = best.Soft, Rock = best.Rock, Depth = r + Size * .5 - bestD, Nx = (x - best.X) / dd, Nz = (z - best.Z) / dd };
+            hit = new BuiltHit { Top = best.Hi, Soft = best.Soft, Rock = best.Rock, Depth = r + Size * .5 - bestD, Nx = (x - best.X) / dd, Nz = (z - best.Z) / dd };
             return true;
         }
 

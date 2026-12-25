@@ -9,7 +9,7 @@ Shader "Ski/Ramp"
     Properties { }
     SubShader
     {
-        Tags { "RenderType" = "Transparent" "RenderPipeline" = "UniversalPipeline" "Queue" = "Transparent-20" }
+        Tags { "RenderType" = "Transparent" "RenderPipeline" = "UniversalPipeline" "Queue" = "Geometry+430" }
         Pass
         {
             Tags { "LightMode" = "UniversalForward" }

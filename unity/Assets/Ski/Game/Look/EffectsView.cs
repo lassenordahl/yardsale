@@ -32,13 +32,16 @@ namespace Ski.Game
             // The shade a cloud of snow lays on the ground under it: its own layer, drawn beneath the snow in the air.
             SprayView.Create(game.transform, view.spray.Shade, 3000, "Spray shade");
             SprayView.Create(game.transform, view.spray.Spray, 3001, "Spray");
-            Func<double, double, double> surface = ground.SurfaceY;
+            Func<double, double, double> surface = ground.SurfaceY, snow = ground.Height; // in the mountain's units, and in metres
             SkierShadowView.Create(rig, surface, () =>
             {
                 var s = session.S;
                 var wp = session.ViewPosition();
-                var above = Math.Max(0, (wp.Y - surface(wp.X, wp.Z)) / M - SkiSession.BodyHeight);
-                return (wp, above, session.Body != null && session.Body.Posed);
+                var body = session.Body;
+                if (body == null || !body.Posed) return (wp, 0, false, false);
+                var lead = session.ViewLead();
+                var gap = body.Clearance(snow, lead);
+                return (wp, gap, s.Grounded && !session.WipedOut, true);
             }).transform.SetParent(game.transform, false);
             JumpRingView.Create(game);
             return view;

@@ -125,9 +125,9 @@ namespace Ski.Game
             }
             else full = 0;
 
-            if (session.Pops != pops) Start(wp, 1.6 + 3.4 * session.PopPower, .55 + .4 * session.PopPower);
+            if (session.Pops != pops) Burst(wp, 1.6 + 3.4 * session.PopPower, .55 + .4 * session.PopPower);
             else if (session.Landings != landings && !session.WipedOut && session.LandImpact > 1.5)
-                Start(wp, 1.4 + Math.Min(3, .45 * session.LandImpact), Math.Min(.9, .3 + .1 * session.LandImpact));
+                Burst(wp, 1.4 + Math.Min(3, .45 * session.LandImpact), Math.Min(.9, .3 + .1 * session.LandImpact));
             pops = session.Pops;
             landings = session.Landings;
             // Straight below, smaller and darker the nearer the snow is: where the skier will come down.
@@ -154,7 +154,7 @@ namespace Ski.Game
             wave.Material.SetFloat(BackId, 0);
         }
 
-        void Start(V3 at, double far, double strong)
+        void Burst(V3 at, double far, double strong)
         {
             (waveAt, waveX, waveZ, reach, strength) = (0, at.X, at.Z, far, strong);
         }

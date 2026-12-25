@@ -25,13 +25,64 @@ namespace Ski.Sim.Look
             }
         }
 
-        /// <summary>Where the middle of the shadow lands: down the light from (x, y, z) to the snow.</summary>
-        public static (double x, double z) Lands(double x, double y, double z, Func<double, double, double> surfaceY)
+        /// <summary>The flattest the light falls on the snow for the skier's shadow (the sine of 34 degrees).</summary>
+        public const double Graze = .559;
+
+        /// <summary>
+        /// The light the shadow is cast along on snow facing (nx, ny, nz): the sun's, but never flatter to that snow than
+        /// <see cref="Graze"/>. The sun stands 39 degrees up and does not move, and this mountain is steeper than that: on
+        /// a slope facing away from it the true shadow never lands, or lands far down the hill (playtest 11: "the shadows on
+        /// the ground dont always connect to my character"). Bent, it always starts at the skis and is about a body long.
+        /// </summary>
+        public static (double x, double y, double z) Cast(double nx, double ny, double nz)
         {
             var (lx, ly, lz) = Light;
-            double t = 0;
-            for (var k = 0; k < 5; k++) t = Math.Max(0, (y - surfaceY(x - lx * t, z - lz * t)) / ly);
-            return (x - lx * t, z - lz * t);
+            var up = lx * nx + ly * ny + lz * nz;
+            if (up >= Graze) return (lx, ly, lz);
+            double tx = lx - up * nx, ty = ly - up * ny, tz = lz - up * nz, t = Math.Sqrt(tx * tx + ty * ty + tz * tz);
+            var along = Math.Sqrt(1 - Graze * Graze) / Math.Max(1e-9, t);
+            return (tx * along + nx * Graze, ty * along + ny * Graze, tz * along + nz * Graze);
+        }
+
+        /// <summary>The way the snow faces round (x, z), taken over a body's length either side, not bump by bump.</summary>
+        public static (double x, double y, double z) Faces(double x, double z, double metre, Func<double, double, double> surfaceY)
+        {
+            var e = 1.8 * metre;
+            double gx = (surfaceY(x + e, z) - surfaceY(x - e, z)) / (2 * e), gz = (surfaceY(x, z + e) - surfaceY(x, z - e)) / (2 * e);
+            var l = Math.Sqrt(gx * gx + 1 + gz * gz);
+            return (-gx / l, 1 / l, -gz / l);
+        }
+
+        /// <summary>
+        /// How far the snow is to be thought of as raised to the feet (metres, down if negative), when their soles are
+        /// <paramref name="gap"/> over the snow as it is drawn: the skier rides a softened slope and sinks into powder, so on
+        /// the snow the two are rarely the same, and the shadow must start at the skis. All of it on the snow; in the air
+        /// it is let go over the first metre.
+        /// </summary>
+        public static double Meets(double gap, bool grounded) => grounded || gap <= 0 ? gap : gap * Math.Max(0, 1 - gap);
+
+        /// <summary>Where the middle of the shadow lands: down the light from (x, y, z) to the snow.</summary>
+        public static (double x, double z) Lands(double x, double y, double z, Func<double, double, double> surfaceY) => Lands(x, y, z, Light, surfaceY);
+
+        public static (double x, double z) Lands(double x, double y, double z, (double x, double y, double z) light, Func<double, double, double> surfaceY)
+        {
+            var (lx, ly, lz) = light;
+            // Step by step down the light until it is under the snow, then halve in on where it went in.
+            double step = Math.Max(.05 * Units.Metre, (y - surfaceY(x, z)) * .5), a = 0, b = 0;
+            if (y <= surfaceY(x, z)) return (x, z);
+            for (var k = 0; k < 24; k++)
+            {
+                b = a + step;
+                if (y - ly * b <= surfaceY(x - lx * b, z - lz * b)) break;
+                a = b;
+                step *= 1.15;
+            }
+            for (var k = 0; k < 12; k++)
+            {
+                var m = (a + b) / 2;
+                if (y - ly * m <= surfaceY(x - lx * m, z - lz * m)) b = m; else a = m;
+            }
+            return (x - lx * b, z - lz * b);
         }
 
         /// <summary>The patch's first lattice cell (it is Cells + 1 points a side, CellM apart).</summary>

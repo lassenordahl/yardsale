@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
-"""Draw the signs beyond the web game into PNGs the game loads: the finish banner and the superpipe's banners.
+"""Draw the signs beyond the web game into PNGs the game loads: the finish banner.
 
-The superpipe's sponsor is made up (FIZZBOLT, an energy drink that does not exist): dark can-blue, a lime bolt.
-Arial Black as in park_banner.py (macOS or Windows path). Run again only if a sign changes.
+Arial Black (macOS or Windows path). Run again only if it changes. The parks' and the superpipe's banners are the
+sponsor's: sponsor.py.
 """
 from pathlib import Path
 from PIL import Image, ImageDraw, ImageFont
@@ -35,29 +35,8 @@ def finish():
     img.resize((w, h), Image.LANCZOS).save(OUT / "FinishBanner.png")
 
 
-def bolt(d, x, y, s, fill):
-    """A lightning bolt about s tall with its top left at (x, y)."""
-    pts = [(.55, 0), (.12, .55), (.42, .55), (.25, 1), (.82, .38), (.52, .38), (.75, 0)]
-    d.polygon([(x + px * s * .6, y + py * s) for px, py in pts], fill=fill)
-
-
-def pipe():
-    """512x128: FIZZBOLT ENERGY on can blue, lime bolts either side, a lime stripe."""
-    w, h = 512, 128
-    img = Image.new("RGB", (w * S, h * S), "#141c46")
-    d = ImageDraw.Draw(img)
-    d.rectangle([0, 104 * S, w * S - 1, 116 * S - 1], fill="#b6f22a")
-    d.rectangle([0, 0, w * S - 1, 6 * S - 1], fill="#2a3a8c")
-    bolt(d, 16 * S, 14 * S, 84 * S, "#b6f22a")
-    bolt(d, (w - 70) * S, 14 * S, 84 * S, "#b6f22a")
-    d.text((w / 2 * S, 50 * S), "FIZZBOLT", fill="#f6fff0", font=font(62 * S), anchor="mm")
-    d.text((w / 2 * S, 92 * S), "ENERGY", fill="#b6f22a", font=font(20 * S), anchor="mm")
-    img.resize((w, h), Image.LANCZOS).save(OUT / "PipeBanner.png")
-
-
 def main():
     finish()
-    pipe()
     print(f"Wrote FinishBanner.png and PipeBanner.png in {OUT}")
 
 

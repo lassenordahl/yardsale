@@ -267,7 +267,7 @@ namespace Ski.Sim.Mountain
             {
                 var slick = WaterAt(mx, mz, out var box) != Ponds.Water.None || box;
                 ice = slick || (!onRamp && firm < 0.3 && Chute.InIce(mx, mz, chuteSite)) ? 1 : 0;
-                rock = !onRamp && firm < 0.3 && JsMath.Hypot(mx, mz) > 1.9 && !(wildLift(mx, mz) > 0.004) && BareAt(mx, mz, 0.009) ? 1 : 0;
+                rock = !onRamp && firm < 0.3 && (World.Ridge != null || JsMath.Hypot(mx, mz) > 1.9) && !(wildLift(mx, mz) > 0.004) && BareAt(mx, mz, 0.009) ? 1 : 0;
             }
             var depth = ice != 0 || rock != 0 ? 0 : Lerp(Powder.DepthAt(mx, mz), GroomedDepth, firm);
             return new SnowAt(depth, firm, ice, 0, rock);
@@ -320,7 +320,7 @@ namespace Ski.Sim.Mountain
             if (World == null) return false;
             if (Built != null && Built.Hit(p.X * M, p.Y * M, p.Z * M, r * M, out var b))
             {
-                hit = b.Soft ? new SolidHit { Kind = "rope", Soft = true, Keep = 0.97, Nx = b.Nx, Nz = b.Nz } : new SolidHit { Kind = b.Rock ? "rock" : "wall", Nx = b.Nx, Nz = b.Nz, Depth = b.Depth / M, Keep = 1 };
+                hit = b.Soft ? new SolidHit { Kind = "rope", Soft = true, Keep = 0.97, Nx = b.Nx, Nz = b.Nz } : new SolidHit { Kind = b.Rock ? "rock" : "wall", Nx = b.Nx, Nz = b.Nz, Depth = b.Depth / M, Keep = 1, Top = Math.Max(.05, b.Top / M - p.Y) };
                 return true;
             }
             long ix = (long)Math.Floor(p.X / 4), iz = (long)Math.Floor(p.Z / 4);
@@ -377,6 +377,8 @@ namespace Ski.Sim.Mountain
     public struct BuiltHit
     {
         public double Nx, Nz, Depth;
+        /// <summary>The height of its top (units).</summary>
+        public double Top;
         public bool Soft;
         /// <summary>A crag (beyond the web game): the skier hits it as rock.</summary>
         public bool Rock;

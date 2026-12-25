@@ -3,7 +3,7 @@ using System;
 namespace Ski.Sim.Ride
 {
     /// <summary>
-    /// The owner's departures from the web feel, laid over the faithful port. Playtest 5 (2026-12-24) took the pace and the
+    /// The owner's departures from the web feel, laid over the faithful port. Playtest 5 (2026-12-24) took the
     /// turns back to the web's ("the swinginess and speed that I have on my tools page"); what is left is deeper-looking
     /// powder that no longer slows the skier, and a bigger jump. The knobs of playtests 2 and 3 stay, at the web's values. <see cref="Web"/>
     /// changes nothing, so the parity goldens still ride the JS rider; the game rides <see cref="Owner"/>.
@@ -28,6 +28,13 @@ namespace Ski.Sim.Ride
         public double PowderBlend;
         /// <summary>How much quicker the skis answer the thumbs (playtest 3): edge, swing and pivot times are divided by it.</summary>
         public double Quick = 1;
+        /// <summary>How much quicker still they answer in the first moment of a new turn (playtest 11; 0: the web's): the steering,
+        /// the edge and the swing round, and nothing of the arc that follows. Gone over <see cref="BiteFor"/> seconds.</summary>
+        public double Bite;
+        /// <summary>The push out of a carve, against the web's: a quicker edge carves for longer, and would win back in linked turns
+        /// what <see cref="Pace"/> takes off.</summary>
+        public double DriveGain = 1;
+        public const double BiteFor = .16;
         /// <summary>Multiplies every ski's turn radius: under 1 turns tighter (playtest 3).</summary>
         public double TurnRadius = 1;
         /// <summary>How much more turn than a full (or a half) one the air must have room for before a one-legged jump winds up
@@ -53,7 +60,9 @@ namespace Ski.Sim.Ride
         {
             // Deeper to look at, no slower: the drag goes down as the skis go deeper.
             PowderGain = 1.3, PowderDragGain = 0.66, FloatGain = 0.9, PowderBlend = 4,
-            PopGain = 1.4, SpinRoom = 1.25, ChargeTime = 1.8, ChargeGain = 1.3,
+            // Playtest 11: "going a little too fast, 90% is what I need", and a turn that starts when the thumb lands.
+            Pace = .9, Bite = 4, DriveGain = .75,
+            PopGain = 1.44, SpinRoom = 1.25, ChargeTime = 1.8, ChargeGain = 1.3,
         };
 
         /// <summary>The feel the rider rides: <paramref name="from"/> (what the feel panel edits) paced, into
@@ -73,7 +82,7 @@ namespace Ski.Sim.Ride
             into.GripFlat *= p2;
             into.GripTau /= p;
             into.SlideBrake *= p2;
-            into.CarveDrive *= p2;
+            into.CarveDrive *= p2 * DriveGain;
             into.StableSpeed *= p;
             into.AirGravity *= air;
             into.DropGravity *= air;

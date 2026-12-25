@@ -1312,3 +1312,32 @@ can only be judged on the phone.
 ![the title in the three styles](captures/playtest10-title.jpg)
 
 **Tested.** `check fast` 245, all EditMode tests, `build`, `verify startup`, every screen in two phone shapes.
+
+## Playtest 11 — a real summit, quicker turns, 90% speed, crashes with physics, a sponsored park (2026-12-25, Mac)
+
+- **The summit is a ridge** (`SummitRidge`): the web's smooth cone is off the ground that is skied, not only the painting.
+  Two rocky horns, a snowy notch between them where the run starts, ribs running down, and an open gully that leads out
+  onto the old slopes 48 m down. Lift stations, cabins, fences and trees keep their ground. `Ground.shader` no longer paints
+  the ground within 36 m of the top white whatever is there.
+- **Turns answer the thumb** (`RideTuning.Bite`): the steering, the edge and the swing are up to five times as quick in the
+  first moment of a new turn, and the web's after it. From a press to 5 degrees round, all-mountain skis on a groomed run at
+  16 m/s: 233 ms to 100 from straight, 517 to 150 from the other turn. The body leans in sooner too.
+- **90% speed** (`Pace` .9). The quicker edge won the speed back in linked turns, so a carve pushes less (`DriveGain` .75):
+  straight, tucked and linked turns are all at 88 to 91% on every ski. Jumps are as high as before.
+- **The shadow stays at the skis.** The sun stands 39 degrees up and much of this mountain is steeper, so on slopes facing
+  away the shadow landed far off or never. The light for the skier's shadow now never falls flatter than 34 degrees to the
+  snow, starts at the soles as drawn, and is not hidden by the snow's bumps. It leaves the skis only in the air.
+- **Crashes** (`Ragdoll`): nothing bounces back off things any more. Something lower than the chest (a fence, a rail) stops
+  the skis and the body goes over it head first: at 15 m/s, 6.5 m past the fence in a second, over in a full flip. Something
+  tall stops all of it. Each binding lets go by itself at a real binding's twist and pull; poles and hat go when they would.
+- **Standing up off rock** puts the skier on the nearest snow with a clear way down. It used to be possible to stand up on a
+  rock face and crash again, over and over.
+- **Bigger park features**: kickers 1.3 times the size every way (the same angle at the lip), boxes half as big again, a
+  taller arch. **RAD GOAT** ("gives you whiplash"), a made-up energy drink drawn by `tools/assets/sponsor.py`, has its emblem
+  on every take-off and box, flags at every lip, cans by the parks, and the arch and superpipe banners (it replaces FIZZBOLT).
+- New capture: `crash` (`-ski-into fence,tree,edge`), a strip of pictures of each crash.
+
+![the summit, the park and a fence crash](captures/playtest11.jpg)
+
+**Tested.** `check fast` 258, all EditMode tests, `build`, `verify startup`. Not yet skied by the owner: how quick the turns
+feel, and whether the bigger kickers throw too far.

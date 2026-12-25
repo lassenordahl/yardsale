@@ -233,8 +233,40 @@ namespace Ski.Sim.Play
             double x = wp.X, z = wp.Z;
             // Out of a lake: stand up on the nearest shore.
             if (Ground.World != null && Ground.WaterAt(x, z, out _) == Ski.Sim.World.Ponds.Water.Open) (x, z) = Ground.World.Ponds.Exit(x, z);
+            // Off bare rock (playtest 11): there it would only be the next crash.
+            else if (Ground.World != null && !ClearAhead(x, z)) (x, z) = SnowNear(x, z);
             Place(x, z, Ground.DownhillHeadingAt(x, z), 0);
             Rider.Hop(3.4 * Rider.Tune.Pace);
+        }
+
+        /// <summary>How much snow there must be down the hill from where the skier stands up (metres).</summary>
+        const double StandClear = 7;
+
+        bool ClearAhead(double x, double z)
+        {
+            var h = Ground.DownhillHeadingAt(x, z);
+            for (var d = 0.0; d <= StandClear; d += 1)
+                if (Ground.SnowAtMountain(x + Math.Sin(h) * d * M, z + Math.Cos(h) * d * M).Rock > .5) return false;
+            return true;
+        }
+
+        /// <summary>The nearest snow with a clear way down from it, sooner below than above; where it was, if there is none within 40 m.</summary>
+        (double x, double z) SnowNear(double x, double z)
+        {
+            var (bx, bz) = (x, z);
+            double best = double.PositiveInfinity, y = Ground.SurfaceY(x, z);
+            for (var r = 2.0; r <= 40 && r < best; r += 2)
+                for (var k = 0; k < 16; k++)
+                {
+                    double px = x + Math.Sin(k * Math.PI / 8) * r * M, pz = z + Math.Cos(k * Math.PI / 8) * r * M;
+                    var cost = r + 1.5 * Math.Max(0, (Ground.SurfaceY(px, pz) - y) / M);
+                    if (cost >= best || !ClearAhead(px, pz)) continue;
+                    if (Ground.WaterAt(px, pz, out _) == Ski.Sim.World.Ponds.Water.Open) continue;
+                    if (Ground.Collide(new V3(px / M, Ground.SurfaceY(px, pz) / M + .3, pz / M), .6, out _)) continue;
+                    best = cost;
+                    (bx, bz) = (px, pz);
+                }
+            return (bx, bz);
         }
 
         /// <summary>

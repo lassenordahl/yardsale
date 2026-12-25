@@ -10,6 +10,8 @@ namespace Ski.Sim.World
         public double? LipGrade;
         public float[] Bed;
         public bool Park;
+        /// <summary>How many times ramps.mjs's kicker this one is, every way (<see cref="Ramps.Bigger"/> in the game; 1: the web's).</summary>
+        public double Size = 1;
     }
 
     /// <summary>ramps.mjs: park-sized kickers built into the slope, and the deck the skier rides.</summary>
@@ -19,6 +21,9 @@ namespace Ski.Sim.World
         public const double Width = .19 * K;
         const double Length = .21 * K;
         public const int Rows = 90, Cols = 20, LipRow = 80;
+        /// <summary>Playtest 11, not in ramps.mjs: "all terrain objects need to be a bit larger". The same shape, so the same angle off
+        /// the lip, from a taller and longer deck.</summary>
+        public const double Bigger = 1.3;
         const double RunIn = .8 * K, Apron = .1 * K, BedStep = .05 * K;
 
         static double Ease(double t)
@@ -36,13 +41,14 @@ namespace Ski.Sim.World
         /// <summary>The deck at s down the fall line from the lip, q across, over ground.</summary>
         public static Deck DeckOf(RampSite site, double s, double q, double ground)
         {
-            var t = JsMath.Min(1, JsMath.Max(0, 1 + s / Length));
-            var rise = Length * Kick(site.LipGrade ?? site.Grade) * .5 * t * t;
+            var size = site.Size;
+            var t = JsMath.Min(1, JsMath.Max(0, 1 + s / (Length * size)));
+            var rise = Length * size * Kick(site.LipGrade ?? site.Grade) * .5 * t * t;
             var face = Bed(site, s) + rise;
-            var back = Ease(1 - s / Apron);
-            var margin = Width / 2 - .024 * K * (1 - back) - .01 * K * (1 - t) + .002 * K * Math.Sin(58 / K * s + 60 / K * q);
+            var back = Ease(1 - s / (Apron * size));
+            var margin = Width * size / 2 - .024 * K * (1 - back) - .01 * K * (1 - t) + .002 * K * Math.Sin(58 / K * s + 60 / K * q);
             var blend = Ease(t * 2) * back * Ease((margin - Math.Abs(q)) / (.046 * K));
-            var lane = Ease((s + RunIn) / (.22 * K)) * back * Ease((Width * .46 - Math.Abs(q)) / (.05 * K));
+            var lane = Ease((s + RunIn) / (.22 * K)) * back * Ease((Width * size * .46 - Math.Abs(q)) / (.05 * K));
             var packed = JsMath.Max(ground, Bed(site, s));
             var b = ground + lane * (packed - ground);
             return new Deck { Y = b - .002 * (1 - lane) + blend * (JsMath.Max(b + .001, face) - b + .002 * (1 - lane)), Blend = blend, Lane = lane };
@@ -88,9 +94,9 @@ namespace Ski.Sim.World
         {
             double rx = x - site.X, rz = z - site.Z;
             var s = rx * site.Dx + rz * site.Dz;
-            if (s < -RunIn || s > Apron) return null;
+            if (s < -RunIn || s > Apron * site.Size) return null;
             var q = rx * site.Dz - rz * site.Dx;
-            if (Math.Abs(q) > Width * .52) return null;
+            if (Math.Abs(q) > Width * site.Size * .52) return null;
             return DeckOf(site, s, q, ground);
         }
 
@@ -301,7 +307,7 @@ namespace Ski.Sim.World
                 for (var j = 0; j <= Rows; j++)
                     for (var i = 0; i <= Cols; i++)
                     {
-                        double s = (j - LipRow) * .01 * K, q = (i - Cols / 2.0) * Width / Cols;
+                        double s = (j - LipRow) * .01 * K * site.Size, q = (i - Cols / 2.0) * Width * site.Size / Cols;
                         var (x, z) = Point(site, s, q);
                         var ground = grid.Sample(x, z).y;
                         var d = DeckOf(site, s, q, ground);

@@ -150,7 +150,7 @@ namespace Ski.Sim.Ride
             }
             if (into > F.TreeCrash)
             {
-                Crash(string.IsNullOrEmpty(hit.Kind) ? "tree" : hit.Kind, new RideEvent { Nx = hit.Nx, Nz = hit.Nz, HasNormal = true });
+                Crash(string.IsNullOrEmpty(hit.Kind) ? "tree" : hit.Kind, new RideEvent { Nx = hit.Nx, Nz = hit.Nz, HasNormal = true, Top = hit.Top });
                 return true;
             }
             s.P.X += hit.Nx * hit.Depth;
@@ -297,7 +297,7 @@ namespace Ski.Sim.Ride
             // Asked for the other edge while still on this one: on firm snow the skis are thrown across under
             // the body in one move (the faster the tighter the last arc was), not eased flat and then rolled over.
             var crossing = edgeTarget * s.Edge < 0 ? snow.Firm * Math.Min(1, Math.Abs(edgeTarget)) : 0;
-            s.Edge = Toward(s.Edge, edgeTarget, h, Lerp(rolling ? F.EdgeIn / K.Ride.EdgeQuick : F.EdgeOut / (Tune.RaceHook ? K.Ride.Release : 1), F.EdgeCross / K.Ride.EdgeQuick, crossing));
+            s.Edge = Toward(s.Edge, edgeTarget, h, Lerp(rolling ? F.EdgeIn / K.Ride.EdgeQuick : F.EdgeOut / (Tune.RaceHook ? K.Ride.Release : 1), F.EdgeCross / K.Ride.EdgeQuick, crossing) / bite);
             var engage = Smooth(0.04, 0.3, Math.Abs(s.Edge));
             // On rails: a ski laid on its edge on packed snow, not being slid. Its sidecut alone decides the arc,
             // it does not drift off its line, and it answers at once.
@@ -359,7 +359,7 @@ namespace Ski.Sim.Ride
             }
             var wTarget = Lerp(wTurn + wAlign + wFall, wSlide, Smooth(0, 1, s.Slide));
             if (s.Wobble > 0.25) wTarget += Math.Sin(s.T * 23) * Math.Sin(s.T * 7.3) * (s.Wobble - 0.25) * 2.4;
-            s.YawRate = Toward(s.YawRate, wTarget, h, F.Swing * K.Ride.Swing * Lerp(1, 0.5, rail));
+            s.YawRate = Toward(s.YawRate, wTarget, h, F.Swing * K.Ride.Swing * Lerp(1, 0.5, rail) / bite);
             s.Yaw = Wrap(s.Yaw + s.YawRate * h);
 
             // --- forces, as accelerations in the snow plane ---
@@ -717,11 +717,18 @@ namespace Ski.Sim.Ride
             if (sw || Math.Abs(yawErr) > 0.5) s.RevertT = 1.0;
         }
 
+        double bite = 1;
+
         void Sub(in RideInput input, double h)
         {
             s.T += h;
             var steerIn = Clamp(input.Steer, -1, 1);
-            s.Steer = Toward(s.Steer, steerIn, h, Math.Abs(steerIn) > Math.Abs(s.Steer) ? 0.05 : 0.08);
+            var side = steerIn > 0.1 ? 1 : steerIn < -0.1 ? -1 : 0;
+            if (side != s.AskedSide) { s.AskedSide = side; s.AskedT = 0; }
+            else s.AskedT += h;
+            // The first moment of a new turn: everything between the thumb and the skis is this much quicker.
+            bite = Tune.Bite > 0 && side != 0 && s.Grounded ? 1 + Tune.Bite * Math.Exp(-s.AskedT / RideTuning.BiteFor) : 1;
+            s.Steer = Toward(s.Steer, steerIn, h, (Math.Abs(steerIn) > Math.Abs(s.Steer) ? 0.05 : 0.08) / bite);
             s.Slide = Toward(s.Slide, Clamp(input.Slide, 0, 1), h, 0.07);
             s.Tuck = Toward(s.Tuck, input.Tuck || input.Crouch ? 1 : 0, h, 0.12);
             if (Math.Abs(steerIn) > 0.1) s.TurnSign = Sign(steerIn);
@@ -765,7 +772,7 @@ namespace Ski.Sim.Ride
             s.Steer = 0; s.Slide = 0; s.Tuck = 0; s.Edge = 0; s.Skid = 0; s.Beta = 0; s.Speed = speed; s.Load = 1; s.Sink = 0;
             s.Pushing = 0; s.Hiking = 0; s.Wobble = 0; s.Stumble = 0; s.LockT = 0; s.HasNEase = false; s.Backseat = 0; s.CrouchTime = 0; s.Charge = 0; s.Spring = 0;
             s.RockT = 0; s.PoleT = 0; s.Poling = 0; s.SpinMomentum = 0; s.Rest = false; s.WasHiking = false; s.LandT = 9; s.RevertT = 0;
-            s.SpinOutT = 0; s.StallT = 0; s.RockSkid = 0; s.PipeSide = 0; s.HasFelt = false;
+            s.SpinOutT = 0; s.StallT = 0; s.RockSkid = 0; s.PipeSide = 0; s.HasFelt = false; s.AskedSide = 0; s.AskedT = 9;
             s.AirTime = 0; s.Pitch = 0; s.SpinRate = 0; s.PitchRate = 0; s.SpinTotal = 0; s.FlipTotal = 0; s.N = n;
             acc = 0;
             events.Clear();

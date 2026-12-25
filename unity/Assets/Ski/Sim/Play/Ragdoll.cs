@@ -214,18 +214,65 @@ namespace Ski.Sim.Play
             else if (reason == "tree" || reason == "wall") w += left * (roll * 0.5);
             else w += left * roll;
             if (!s.Grounded) w += left * -s.PitchRate;
-            if ((reason == "tree" || reason == "wall") && crash.HasNormal)
-            {
-                // Bounce off the trunk, keeping a third of the speed.
-                var into = v.X * crash.Nx + v.Z * crash.Nz;
-                v = new Vec((v.X - 1.6 * into * crash.Nx) * 0.45, v.Y, (v.Z - 1.6 * into * crash.Nz) * 0.45);
-            }
+            var into = crash != null && crash.HasNormal ? -(v.X * crash.Nx + v.Z * crash.Nz) : 0;
+            var hit = into > 0;
+            // Over something low the body goes on: it is pitched by what holds its feet, not by a wheel's roll.
+            var trip = hit && Trips(crash);
+            if (hit) w = new Vec(0, w.Y * .5, 0);
+            var feet = Math.Min(bodies[LFoot].Pos.Y, bodies[RFoot].Pos.Y) - .1;
             for (var i = 0; i < Count; i++)
             {
-                bodies[i].Vel = v + w.Cross(bodies[i].Pos - pelvis);
-                bodies[i].AngVel = w;
+                var vi = v + w.Cross(bodies[i].Pos - pelvis);
+                var wi = w;
+                if (hit)
+                {
+                    // The skis stay; the boots come out of them, and the legs are only dragged back as they go.
+                    var held = (trip && i != LSki && i != RSki ? .6 : 1) * Held(bodies[i].Pos.Y + (i == Torso ? spineY.Y * .25 : 0) - feet, trip ? crash.Top : double.PositiveInfinity);
+                    // What is held stops against it; the rest keeps the speed it had, and rides up over the edge.
+                    vi += new Vec(crash.Nx * into * held, trip ? Math.Min(3, .24 * into) * (1 - .5 * held) : 0, crash.Nz * into * held);
+                    // Over it, head first: the turn the held feet put into the body above them.
+                    if (trip) wi += new Vec(-crash.Nz, 0, crash.Nx) * Math.Min(9, .55 * into);
+                }
+                bodies[i].Vel = vi;
+                bodies[i].AngVel = wi;
             }
         }
+
+        /// <summary>Lower than this over the feet (metres, the bottom of the ribs) a thing takes the legs out and the body goes over it.</summary>
+        public const double Chest = 1.3;
+
+        /// <summary>
+        /// Whether a crash into something is a trip (a fence, a rail, a stump: the legs stop and the body goes on over the top)
+        /// rather than a slam (a trunk, a wall: all of it stops). Playtest 11: "I just hit a fence and bounced off, instead of
+        /// getting flying across it and swinging my upper body over the fence."
+        /// </summary>
+        public static bool Trips(RideEvent crash) => crash != null && crash.HasNormal && crash.Top > 0 && crash.Top < Chest;
+
+        /// <summary>
+        /// How much of its speed into the thing a part <paramref name="up"/> metres over the feet loses at once, when the
+        /// thing's top is <paramref name="top"/> over them. Under the top, all of it but a little give; over it, none. Against
+        /// something taller the feet and skis get there first and the body follows, to stop on it by itself.
+        /// </summary>
+        public static double Held(double up, double top)
+        {
+            if (double.IsInfinity(top)) return .8 - .35 * Math.Min(1, Math.Max(0, up / 1.5));
+            var t = Math.Min(1, Math.Max(0, (top - .12 - up) / .6));
+            return .95 * t * t * (3 - 2 * t);
+        }
+
+        // --- the bindings ---
+
+        /// <summary>What a binding lets go at: a twist or a lean on the boot (newton metres) and a straight pull (newtons), as a
+        /// binding set for a strong skier does.</summary>
+        public const double ReleaseTorque = 190, ReleaseForce = 2600;
+        /// <summary>A knock shorter than this (s) is ridden out, as a real binding's spring does.</summary>
+        public const double ReleaseHold = .012;
+        /// <summary>In a yardsale everything is knocked loose far sooner.</summary>
+        public const double YardsaleRelease = .35;
+
+        /// <summary>The strain on a binding, 1 where it lets go.</summary>
+        public static double Strain(double torque, double force, bool yardsale) =>
+            (torque / ReleaseTorque + force / ReleaseForce) / (yardsale ? YardsaleRelease : 1);
 
         /// <summary>bodiesToRigJoints: the 17 joints the rig draws, from where the parts lie.</summary>
         public static void RigJoints(BodyState[] b, V3[] J)

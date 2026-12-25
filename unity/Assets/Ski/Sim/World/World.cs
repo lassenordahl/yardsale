@@ -35,8 +35,12 @@ namespace Ski.Sim.World
         public Painter Edging, Roping;
         public List<Rope> Ropes;
         public List<ParkPaint> ParkPaints;
+        /// <summary>Beyond the web game: the made-up sponsor's logos, flags and cans (playtest 11).</summary>
+        public SponsorPaint Sponsor;
         /// <summary>The snowcat's windrow along the runs (berms.mjs), built in <see cref="World.Furnish"/>.</summary>
         public Berms Berms;
+        /// <summary>What the summit's ridge moved (<see cref="SummitRidge"/>), once furnished: the web's summit is under it.</summary>
+        public BuriedCabins.Drifts Ridge;
         public AnimalTracks Tracks;
         public Dictionary<string, (double x, double z)?> Landmarks;
         /// <summary>The park's entry, for the landmark drop: where and which way.</summary>
@@ -273,6 +277,8 @@ namespace Ski.Sim.World
         /// </summary>
         public static void Furnish(WorldResult w)
         {
+            // Beyond the web game: a rocky ridge for a summit, before anything is painted on the snow.
+            w.Ridge = SummitRidge.Shape(w);
             var surface = w.Surface;
             var runs = w.Runs;
             var ponds = w.Ponds;
@@ -382,6 +388,8 @@ namespace Ski.Sim.World
                 w.Pipe.Carve(w.Mesh);
                 w.Landmarks["Pipe"] = w.Pipe.World(0, 3);
             }
+            // Beyond the web game: every kicker bigger, and the parks' sponsor on all of it.
+            foreach (var r in w.Ramps) r.Size = Ramps.Bigger;
             // Beyond the web game: loading areas and fences at the lift terminals, then cabins drifted in.
             w.LiftAreas = global::Ski.Sim.World.LiftAreas.Plan(w.Routes, (route, x, z, pad) => Built(w, x, z, pad) || NearOtherLift(w.Routes, route, x, z, pad), w.Trees, surface);
             // The bottom pads graded flat into both meshes (the drawn one and the bare one the surface reads), then painted.
@@ -402,6 +410,7 @@ namespace Ski.Sim.World
                 BuriedCabins.Shape(w.Mesh, w.Burials, w.Drifts);
                 if (w.Bare != w.Mesh) BuriedCabins.Shape(w.Bare, w.Burials);
             }
+            w.Sponsor = SponsorPaint.Paint(w, surface);
             // world.mjs build: the windrow along each groomed run but the mogul run, never across another run or a kicker's in-run.
             var cut = w.Runs.FindAll(run => run.Id != 2);
             var besideRuns = new Dictionary<Run, List<Run>>();

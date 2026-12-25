@@ -20,14 +20,14 @@ namespace Ski.Tests.Sim
         [TestCase("race")]
         [TestCase("allMountain")]
         [TestCase("powder")]
-        public void OnPackedSnowTheSkisRideAsOnTheToolsPage(string ski)
+        public void OnPackedSnowTheSkisRideAsOnTheToolsPageAtNineTenths(string ski)
         {
             InputFn linked = (t, _) => new RideInput { Steer = (int)(t / .8) % 2 == 0 ? 1 : -1, Tuck = t > 8 };
             RiderState web = Ride(22, 12, null, linked, ski, 6).S, owner = Ride(22, 12, RideTuning.Owner(), linked, ski, 6).S;
             Console.WriteLine($"{ski}: {web.Speed:0.000} m/s and {owner.Speed:0.000}, turned {web.Yaw / DEG:0.00} and {owner.Yaw / DEG:0.00} degrees");
-            // The lighter powder drag tells a hair on the little loose snow a packed slope has.
-            Assert.AreEqual(1, owner.Speed / web.Speed, .025);
-            Assert.AreEqual(web.Yaw / DEG, owner.Yaw / DEG, 3);
+            // Playtest 11: "going a little too fast, 90% is what I need".
+            Assert.AreEqual(.9, owner.Speed / web.Speed, .04);
+            Assert.AreEqual(web.Yaw / DEG, owner.Yaw / DEG, 12, "turned about as far, with a turn that starts sooner");
         }
 
         [TestCase(14)]

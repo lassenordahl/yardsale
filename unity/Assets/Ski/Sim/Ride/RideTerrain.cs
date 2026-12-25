@@ -18,6 +18,8 @@ namespace Ski.Sim.Ride
         public bool Soft;
         /// <summary><c>hit.keep ?? 1</c>.</summary>
         public double Keep;
+        /// <summary>How far its top stands over the skier's feet (metres); 0 when it is not known (as tall as they are).</summary>
+        public double Top;
     }
 
     /// <summary>The rider's terrain interface (rider.mjs header). Metres, +y up, the mountain's x and z.</summary>

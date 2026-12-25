@@ -10,6 +10,8 @@ namespace Ski.Sim.Paint
         public Painter Solid = new(611), Soft = new(612), Deck = new(613);
         /// <summary>The banner quad between the gate posts (mountain units), uv 0..1.</summary>
         public double[] Banner;
+        /// <summary>The arch's banner is a quarter as tall as it is wide, so its picture is not stretched (.075 in park.mjs).</summary>
+        const double ParkBannerTall = .3;
 
         static double Clamp(double v) => Math.Min(1, Math.Max(0, v));
         static double Ease(double t) { t = Clamp(t); return t * t * (3 - 2 * t); }
@@ -23,13 +25,13 @@ namespace Ski.Sim.Paint
             var top = park.GateTop;
             foreach (var (x, y, z) in park.Posts)
             {
-                p.Solid.Mark(new[] { x, y - .02, z }, new[] { x, top + .02, z }, new[] { gate.Dx, 0, gate.Dz }, .007, .007, 0x27304f, .05);
+                p.Solid.Mark(new[] { x, y - .02, z }, new[] { x, top + .02, z }, new[] { gate.Dx, 0, gate.Dz }, .014, .014, 0x27304f, .05);
                 p.Solid.Mark(new[] { x + .003, y + .03, z }, new[] { x + .003, top - .02, z }, new[] { gate.Dx, 0, gate.Dz }, .002, .002, 0x8fa2c2, .5);
                 p.Solid.Mark(new[] { x - .03, y + .004, z }, new[] { x + .03, y + .006, z }, new[] { 0.0, 0, 1 }, .02, .012, 0xfdf8ea, .4);
             }
             var (ax, _, az) = park.Posts[0];
             var (bx, _, bz) = park.Posts[1];
-            p.Banner = new[] { ax, top - .075, az, bx, top - .075, bz, bx, top, bz, ax, top, az };
+            p.Banner = new[] { ax, top - ParkBannerTall, az, bx, top - ParkBannerTall, bz, bx, top, bz, ax, top, az };
             foreach (var side in new[] { -1, 1 })
                 foreach (var piece in Fences.WithOpenings(Fences.RunEdge(run.At, 1.7, run.Length - 1.2, side, .07, .13), 1.5, .4, .8))
                     Fences.RopeLine(p.Soft, surface, piece);

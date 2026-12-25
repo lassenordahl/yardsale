@@ -58,7 +58,7 @@ Shader "Ski/Ground"
                 float3 shade = lerp(float3(.24, .36, .56), float3(.61, .73, .88), .31 + .69 * N.y);
                 float3 base = lerp(shade, float3(1.022, .993, .931), bright);
                 float3 rockN = N;
-                float amount = smoothstep(1.0819, 2.6819, length(p.xz));
+                float amount = 1.; // the web keeps its cone white at the top; the ridge there (SummitRidge) shows its rock
                 float snowCover = coverOn > .5 ? (coverBaked >= 0. ? coverBaked : lerp(coverAt(p.xz), cover, own)) : cover;
                 float rim = .012 * (noise2(p.xz * 23.) - .5) + .005 * (noise2(p.xz * 61.) - .5);
                 // Snow clings to benches and slides off faces: steep ground sheds it first.

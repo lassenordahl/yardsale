@@ -122,7 +122,10 @@ namespace Ski.Tests.Sim
                 Step();
                 var d = GC.GetAllocatedBytesForCurrentThread() - b0;
                 // The replay's line can stray a hair and cross a patch of snow the first run did not: a track tile, kept.
-                if (session.Snowfield.TileCount == tiles + 1 && d >= 65536 && d < 65536 + 1024) continue;
+                // Two, across a corner. Only the tiles themselves are let off: anything else in the frame still counts.
+                var laid = session.Snowfield.TileCount - tiles;
+                if (laid is 1 or 2 && d >= 65536L * laid) d -= 65536L * laid;
+                if (laid == 1 && d < 1024) continue;
                 // So can the ground: a memo of the snow it reads (Winter's knots by site) doubling its room, which it keeps.
                 if (d > 20000 && grown++ < 2) continue;
                 if (d > 0) Console.WriteLine($"allocated at frame {frame} +{d} bytes, trick {session.Trick}");

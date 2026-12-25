@@ -115,12 +115,28 @@ namespace Ski.Sim.Play
         static void Copy(RiderState a, RiderState b)
         {
             b.Grounded = a.Grounded; b.Speed = a.Speed; b.Edge = a.Edge; b.TurnSign = a.TurnSign; b.Sink = a.Sink; b.Slide = a.Slide; b.Skid = a.Skid;
-            b.Beta = a.Beta; b.Pushing = a.Pushing; b.SkatePhase = a.SkatePhase; b.Poling = a.Poling; b.Tuck = a.Tuck; b.CrouchTime = a.CrouchTime; b.Charge = a.Charge; b.Spring = a.Spring;
+            b.Beta = a.Beta; b.Pushing = a.Pushing; b.SkatePhase = a.SkatePhase; b.Poling = a.Poling; b.Tuck = a.Tuck; b.CrouchTime = a.CrouchTime; b.Charge = a.Charge; b.Spring = a.Spring; b.AskedSide = a.AskedSide; b.AskedT = a.AskedT;
             b.LandT = a.LandT; b.Stumble = a.Stumble; b.Backseat = a.Backseat; b.SpinRate = a.SpinRate; b.AirTime = a.AirTime; b.Load = a.Load;
         }
 
         static double Clamp(double x, double a, double b) => x < a ? a : x > b ? b : x;
         static double Lerp(double a, double b, double t) => a + (b - a) * t;
+
+        /// <summary>
+        /// How far the lowest part of the figure is over <paramref name="snow"/> (the drawn snow, metres), as it is drawn:
+        /// the soles of the skis while riding, whatever lies lowest in a fall.
+        /// </summary>
+        public double Clearance(Func<double, double, double> snow, V3 lead)
+        {
+            if (!session.WipedOut)
+            {
+                double Sole(int joint) { var a = Joints[joint]; return a.Y + lead.Y - Animator.AnkleHeight - snow(a.X + lead.X, a.Z + lead.Z); }
+                return Math.Min(Sole(Skeleton.LAnkle), Sole(Skeleton.RAnkle));
+            }
+            var low = double.PositiveInfinity;
+            for (var i = 0; i < Skeleton.JointCount; i++) low = Math.Min(low, Joints[i].Y - .08 - snow(Joints[i].X, Joints[i].Z));
+            return low;
+        }
 
         /// <summary>stampRide(dt), the marks in the snow (the spray it throws is the view's, from the same state).</summary>
         public void Stamp(double dt, SkiDef ski)

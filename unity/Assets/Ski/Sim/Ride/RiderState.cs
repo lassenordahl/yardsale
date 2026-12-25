@@ -34,6 +34,8 @@ namespace Ski.Sim.Ride
         /// <summary>The loose snow depth the skis feel (m), blended along the path (<see cref="RideTuning.PowderBlend"/>).</summary>
         public double FeltDepth;
         public bool HasFelt;
+        /// <summary>Which side was last asked for (-1, 0, +1), and how long ago it was first asked (s): a new turn is answered quickly (<see cref="RideTuning.Bite"/>).</summary>
+        public double AskedSide, AskedT = 9;
         // surface under the skier, for whoever draws it
         public V3 N = V3.Up;
         public SnowAt Snow = new(0, 1);

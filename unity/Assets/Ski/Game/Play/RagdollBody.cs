@@ -36,6 +36,11 @@ namespace Ski.Game
         readonly ConfigurableJoint[] joints = new ConfigurableJoint[Ragdoll.Joints.Length];
         readonly FixedJoint[] bindings = new FixedJoint[2];
         readonly bool[] released = new bool[2];
+        // What each binding feels, eased over its spring; when it is let go anyway in a yardsale; and what is still in hand.
+        readonly double[] strain = new double[2];
+        bool yardsale, polesGone, hatGone;
+        double downFor;
+        readonly List<(BoxCollider box, Vector3 at)> sagged = new();
         readonly Rigidbody[] gear = new Rigidbody[Ragdoll.Yardsale.Length];
         readonly Transform[] gearView = new Transform[Ragdoll.Yardsale.Length];
         readonly Ragdoll.BodyState[] state = new Ragdoll.BodyState[Ragdoll.Count];
@@ -367,6 +372,7 @@ namespace Ski.Game
 
         void PlaceBuilt()
         {
+            sagged.Clear(); // they are all put back below
             var grid = session.Ground.Built as Ski.Sim.World.SolidGrid;
             var cells = grid?.Near(live.OX, live.OZ, RagdollPatch.Half * M, MaxBuilt);
             var count = cells?.Count ?? 0;
@@ -452,7 +458,7 @@ namespace Ski.Game
             SoftLimits(0);
             if (trace) Debug.Log($"[Ski] Ragdoll seed: pelvis v {bodies[Ragdoll.Pelvis].linearVelocity}, w {bodies[Ragdoll.Pelvis].angularVelocity}, rider v ({session.S.V.X:0.00}, {session.S.V.Y:0.00}, {session.S.V.Z:0.00}), reason {session.Crash?.Reason}");
             Physics.SyncTransforms();
-            // The bindings hold the skis where the boots have them now; a yardsale lets them go.
+            // The bindings hold the skis where the boots have them now, until they are let go (Bindings).
             for (var side = 0; side < 2; side++)
             {
                 released[side] = false;
@@ -468,41 +474,93 @@ namespace Ski.Game
             SetProtectiveTargets();
             simAccum = 0;
 
-            var yardsale = crash != null && crash.Yardsale;
-            view.ShowGear(!yardsale, !yardsale);
+            yardsale = crash != null && crash.Yardsale;
+            strain[0] = strain[1] = 0;
+            polesGone = hatGone = false;
+            downFor = 0;
+            view.ShowGear(true, true);
             view.SkisFree = true;
-            if (yardsale)
-            {
-                // Everything goes: both skis, both poles, the hat, each its own way.
-                var v = state[Ragdoll.Pelvis].Vel;
-                for (var side = 0; side < 2; side++)
-                {
-                    Release(side);
-                    var ski = bodies[side == 0 ? Ragdoll.LSki : Ragdoll.RSki];
-                    ski.linearVelocity = S(v * 0.9 + Fling(3));
-                    ski.angularVelocity = Spin(new SimV(Rand(6), Rand(10), Rand(6)));
-                }
-                var J = session.Body.Joints;
-                var up = Dir(J[Skeleton.Neck], J[Skeleton.Pelvis]);
-                var headUp = Dir(J[Skeleton.HeadJ], J[Skeleton.Neck]);
-                SimV[] starts = { V(J[Skeleton.LWrist]) - up * 0.5, V(J[Skeleton.RWrist]) - up * 0.5, V(J[Skeleton.HeadJ]) + headUp * 0.14 };
-                SimQ[] turns = { state[Ragdoll.LForeArm].Rot, state[Ragdoll.RForeArm].Rot, state[Ragdoll.Head].Rot };
-                for (var g = 0; g < gear.Length; g++)
-                {
-                    var rb = gear[g];
-                    rb.isKinematic = false;
-                    rb.transform.SetPositionAndRotation(S(starts[g]), S(turns[g]));
-                    rb.position = S(starts[g]);
-                    rb.rotation = S(turns[g]);
-                    rb.linearVelocity = S(v * 0.8 + Fling(Ragdoll.Yardsale[g].Hat ? 2.5 : 4));
-                    rb.angularVelocity = Spin(new SimV(Rand(12), Rand(8), Rand(12)));
-                    gearView[g].gameObject.SetActive(true);
-                }
-                Physics.SyncTransforms();
-            }
+            if (Ragdoll.Trips(crash)) Sag();
             Holding = true;
             ReadBack();
         }
+
+        /// <summary>A fence gives under a body: where it was hit it sags to the shin, so the skier goes over it and not back off it.</summary>
+        void Sag()
+        {
+            var p = session.S.P;
+            foreach (var box in built)
+            {
+                if (!box.enabled) continue;
+                var at = box.transform.position;
+                if (JsMath.Hypot(at.x - p.X, -at.z - p.Z) > 2.2) continue;
+                var top = at.y + box.size.y / 2 - (p.Y + 0.3);
+                if (top <= 0 || top > Ragdoll.Chest) continue;
+                sagged.Add((box, at));
+                box.transform.position = at - new Vector3(0, (float)top, 0);
+            }
+            Physics.SyncTransforms();
+        }
+
+        /// <summary>The gear in hand flies on from where it is: the poles (g 0, 1) or the hat (2).</summary>
+        void Loose(int g)
+        {
+            var J = session.Body.Joints;
+            var up = Dir(J[Skeleton.Neck], J[Skeleton.Pelvis]);
+            var arm = g == 0 ? Ragdoll.LForeArm : g == 1 ? Ragdoll.RForeArm : Ragdoll.Head;
+            var at = g == 2 ? V(J[Skeleton.HeadJ]) + Dir(J[Skeleton.HeadJ], J[Skeleton.Neck]) * 0.14 : V(J[g == 0 ? Skeleton.LWrist : Skeleton.RWrist]) - up * 0.5;
+            var rb = gear[g];
+            rb.isKinematic = false;
+            var rot = bodies[arm].rotation;
+            rb.transform.SetPositionAndRotation(S(at), rot);
+            rb.position = S(at);
+            rb.rotation = rot;
+            // As fast as the hand or the head it leaves, with a little of its own.
+            rb.linearVelocity = bodies[arm].linearVelocity * 0.9f + S(Fling(g == 2 ? 1.6 : 1.8));
+            rb.angularVelocity = bodies[arm].angularVelocity * 0.6f + Spin(new SimV(Rand(8), Rand(6), Rand(8)));
+            gearView[g].gameObject.SetActive(true);
+        }
+
+        /// <summary>
+        /// The bindings, as real ones: each lets its ski go when the boot twists, leans or pulls on it harder than it is set
+        /// for, and the ski flies on with what it had, brake down. The poles go with the first ski lost at speed, the hat at
+        /// a hard knock on the head or in a yardsale, where everything comes off within the first tumble.
+        /// </summary>
+        void Bindings(double dt)
+        {
+            downFor += dt;
+            if (downFor < 0.015) return; // the first steps settle the pose onto the joints
+            var speed = bodies[Ragdoll.Pelvis].linearVelocity.magnitude;
+            for (var side = 0; side < 2; side++)
+            {
+                if (released[side]) continue;
+                var j = bindings[side];
+                var now = System.Math.Min(4, Ragdoll.Strain(j.currentTorque.magnitude, j.currentForce.magnitude, yardsale));
+                strain[side] += (now - strain[side]) * System.Math.Min(1, dt / Ragdoll.ReleaseHold);
+                if (strain[side] < 1 && !(yardsale && downFor > 0.35 + 0.25 * side)) continue;
+                Release(side);
+                var ski = bodies[side == 0 ? Ragdoll.LSki : Ragdoll.RSki];
+                ski.linearVelocity += ski.transform.up * 1.4f; // the heel piece kicks it off
+                ski.angularVelocity += Spin(new SimV(Rand(5), Rand(7), Rand(5)));
+                if (trace) Debug.Log($"[Ski] Ragdoll binding: {(side == 0 ? "left" : "right")} ski off at {downFor:0.000} s, strain {strain[side]:0.0}, going {speed:0.0} m/s");
+                if (!polesGone && speed > 5)
+                {
+                    polesGone = true;
+                    Loose(0);
+                    Loose(1);
+                    view.ShowGear(false, !hatGone);
+                }
+            }
+            var head = bodies[Ragdoll.Head].linearVelocity;
+            if (!hatGone && downFor > 0.03 && ((head - headWas).magnitude > (yardsale ? 1.2f : 3.5f) || (yardsale && downFor > 0.7)))
+            {
+                hatGone = true;
+                Loose(2);
+                view.ShowGear(!polesGone, false);
+            }
+        }
+
+        Vector3 headWas;
 
         static SimV V(V3 a) => new(a.X, a.Y, a.Z);
         static SimV Dir(V3 a, V3 b) => (V(a) - V(b)).Normalized;
@@ -524,6 +582,8 @@ namespace Ski.Game
         void End()
         {
             Holding = false;
+            foreach (var (box, at) in sagged) box.transform.position = at;
+            sagged.Clear();
             for (var side = 0; side < 2; side++)
             {
                 if (bindings[side] != null) DestroyImmediate(bindings[side]);
@@ -650,7 +710,9 @@ namespace Ski.Game
                 }
                 if (drag.LengthSq > 0) rb.AddForce(S(drag), ForceMode.Force);
             }
+            headWas = bodies[Ragdoll.Head].linearVelocity;
             Physics.Simulate((float)dt);
+            Bindings(dt);
             if (trace && stepsLogged++ < 8) Debug.Log($"[Ski] Ragdoll substep: pelvis v {bodies[Ragdoll.Pelvis].linearVelocity}, torso v {bodies[Ragdoll.Torso].linearVelocity}");
         }
 

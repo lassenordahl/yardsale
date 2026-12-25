@@ -185,7 +185,7 @@ namespace Ski.Sim.Pose
 
             _used = 0;
             var want = Target(s, style, cue);
-            var tau = s.Spring > .2 ? 0.045 : !s.Grounded ? 0.1 : s.LandT < 0.3 || (cue is { } c0 && c0.W > 0.3) ? 0.06 : 0.12;
+            var tau = s.Spring > .2 ? 0.045 : !s.Grounded ? 0.1 : s.AskedT < .3 && s.AskedSide != 0 ? 0.05 : s.LandT < 0.3 || (cue is { } c0 && c0.W > 0.3) ? 0.06 : 0.12;
             if (_shown == null) _shown = _shownStore.CopyFrom(want);
             else _shown.Blend(_shown, want, 1 - Math.Exp(-dt / tau));
 
