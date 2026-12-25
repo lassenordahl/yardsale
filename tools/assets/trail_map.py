@@ -2,13 +2,14 @@
 """Paint the menu's trail map (unity/Assets/Ski/Game/Resources/UI/Map) in every palette of MenuTheme.cs.
 
     tools/dev capture trailmap --size 1170x2532 --output artifacts/runs/title \
-        --args="-ski-hour 12 -ski-cam-turn 200 -ski-cam-dist 1100 -ski-cam-up 110 -ski-cam-look 175 -ski-cam-side 70"
+        --args="-ski-hour 12 -ski-cam-turn 139 -ski-cam-dist 1400 -ski-cam-up 150 -ski-cam-look 215"
     tools/assets/trail_map.py artifacts/runs/title title
     tools/dev capture trailmap --size 1170x2532 --output artifacts/runs/map \
         --args="-ski-hour 12 -ski-cam-turn -4 -ski-cam-dist 1150 -ski-cam-up 740 -ski-cam-look 200 -ski-fov 46"
     tools/assets/trail_map.py artifacts/runs/map map
 
-The capture is the real mountain at midday, seen from across the valley, for the title from the superpipe's side and for
+The capture is the real mountain at midday, seen from across the valley, for the title straight up the superpipe, which
+runs down the middle under the summit, and for
 the trail map from high in front, where every drop shows: every ridge, cliff, hut and lake where it is. This paints that picture: thousands of brush strokes that follow the fall of the slope, wide to
 fine, the last of them where the painting is still furthest from the mountain, under a brushed sky; then the runs at
 their real width, the lakes, the lifts, and a little tree for each tree (map.json says where). The strokes are the same

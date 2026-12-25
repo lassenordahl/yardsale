@@ -6,11 +6,13 @@ namespace Ski.Sim.World
 {
     /// <summary>
     /// A competition superpipe cut into the open mountain, beyond the web game (the owner's ask): FIS-like, 6.7 m walls,
-    /// 20 m lip to lip, about 18° of pitch, 160 m long, a quarter-pipe transition of 6.7 m radius steepened to 80° at the
-    /// coping (the rider rides a height field, so the wall stops short of vertical), a deck along each wall. The core is
-    /// steep (most of it 30–50°), so the pipe runs across the fall line where it must, cut into the slope and built up
-    /// out of it: inside its footprint the pipe is the snow, its banks blend back to the snow as it was, and
-    /// <see cref="Carve"/> lowers the core's ground under it so the drawn ground never shows through.
+    /// 20 m lip to lip, 160 m long, a quarter-pipe transition of 6.7 m radius steepened to 80° at the coping (the rider
+    /// rides a height field, so the wall stops short of vertical), a deck along each wall. It runs straight down the fall
+    /// line, sunk into the mountain: its decks lie along the slope as it is, eased over its bumps, and the pipe is dug out
+    /// between them, so it is as steep as the slope (steeper than a built one's 18°; the core is 30–50°). Its floor rolls
+    /// in from the snow at the top and out onto it at the bottom. Inside its footprint the pipe is the snow, its banks
+    /// blend back to the snow as it was, and <see cref="Carve"/> lowers the core's ground under it so the drawn ground
+    /// never shows through.
     ///
     /// Launched off a wall, the flight is held in the pipe's vertical plane (<see cref="GuideAir"/>): no drift out over
     /// the deck, back onto the same wall, facing down it. The bottom runs out onto the slope.
@@ -24,13 +26,15 @@ namespace Ski.Sim.World
 
         // --- the shape, metres ---
         public const double WallM = 6.7, LipToLipM = 20, RadiusM = 6.7, MaxWallDeg = 80, LengthM = 160;
-        public const double DeckM = 3.5, EntryM = 12, ExitM = 14;
+        public const double DeckM = 3.5, EntryM = 24, ExitM = 30;
         /// <summary>The furthest the banks run from the decks' edge, the top and the bottom back to the snow as it was
         /// (metres), and the room a site must have for them. On the mountain each runs as far as the open snow does
         /// (<see cref="Widen"/>): the longer the way back, the gentler.</summary>
         public const double BankM = 30, BehindM = 24, RunOutM = 34;
         const double LeastBankM = 10, LeastBehindM = 10, LeastRunOutM = 20;
-        public const double PitchMinDeg = 16, PitchMaxDeg = 20;
+        public const double PitchMinDeg = 14, PitchMaxDeg = 38;
+        /// <summary>The furthest off straight downhill it may point (degrees).</summary>
+        public const double OffFallDeg = 15;
         /// <summary>Half the lip-to-lip width, metres.</summary>
         public const double LipHalf = LipToLipM / 2;
         /// <summary>Half the width out to the decks' outer edge, metres.</summary>
@@ -53,10 +57,14 @@ namespace Ski.Sim.World
         // --- the site ---
         /// <summary>The middle of the top of the floor (mountain units), the way down the pipe (unit, horizontal).</summary>
         public readonly double X, Z, Dx, Dz;
-        /// <summary>The floor's height at the top (mountain units).</summary>
+        /// <summary>The decks' height at the top (mountain units); the floor starts there too, and rolls in.</summary>
         public readonly double Y0;
-        /// <summary>The pitch, radians.</summary>
+        /// <summary>The pitch, radians: from its top to its bottom, the slope's own bends eased over it.</summary>
         public readonly double Pitch;
+        /// <summary>The decks' height over the straight pitch, a knot every <see cref="KnotM"/> metres from <see cref="BehindM"/>
+        /// above the top (metres; a cubic B-spline's, so the line has no kink); null for a straight pipe.</summary>
+        readonly double[] bend;
+        const double KnotM = 20;
         readonly double tanPitch;
         /// <summary>The bounding box of the footprint, banks included (mountain units).</summary>
         public readonly double MinX, MaxX, MinZ, MaxZ;
@@ -72,8 +80,9 @@ namespace Ski.Sim.World
 
         /// <param name="snowAt">The snow before the pipe (mountain units), sampled once over the footprint; null when only
         /// the pipe proper is wanted (ranking sites).</param>
-        public Superpipe(double x, double z, double dx, double dz, double y0, double pitch, Func<double, double, double> snowAt)
+        public Superpipe(double x, double z, double dx, double dz, double y0, double pitch, Func<double, double, double> snowAt, double[] bend = null)
         {
+            this.bend = bend;
             var l = Math.Sqrt(dx * dx + dz * dz);
             X = x; Z = z; Dx = dx / l; Dz = dz / l; Y0 = y0; Pitch = pitch;
             tanPitch = Math.Tan(pitch);
@@ -243,6 +252,33 @@ namespace Ski.Sim.World
             return worst;
         }
 
+        /// <summary>How far off straight downhill it points (degrees), by the slope over its whole footprint.</summary>
+        double Astray(Func<double, double, double> surface)
+        {
+            double down = 0, side = 0;
+            for (var v = 0.0; v <= LengthM; v += 20)
+            {
+                var (ax, az) = World(-2 * Edge, v); var (bx, bz) = World(2 * Edge, v);
+                side += (surface(ax, az) - surface(bx, bz)) / (4 * Edge);
+                (ax, az) = World(0, v - 10); (bx, bz) = World(0, v + 10);
+                down += (surface(ax, az) - surface(bx, bz)) / 20;
+            }
+            return Math.Abs(Math.Atan2(side, down)) / DEG;
+        }
+
+        /// <summary>The most either deck stands out of the snow (metres, 0 when they are dug in all the way down).</summary>
+        double Proud(Func<double, double, double> surface)
+        {
+            double most = 0;
+            for (var v = EntryM; v <= LengthM - ExitM; v += 6)
+                foreach (var side in new[] { -Edge, Edge })
+                {
+                    var (x, z) = World(side, v);
+                    most = Math.Max(most, (Y0 - surface(x, z)) / M + Deck(v, out _));
+                }
+            return most;
+        }
+
         /// <summary>The snow before the pipe at (u, v) metres (mountain units).</summary>
         public double SnowBefore(double u, double v)
         {
@@ -254,21 +290,35 @@ namespace Ski.Sim.World
             return (snow[k] * (1 - a) + snow[k + 1] * a) * (1 - b) + (snow[k + nu] * (1 - a) + snow[k + nu + 1] * a) * b;
         }
 
+        /// <summary>The decks' height at v metres along, above <see cref="Y0"/> in metres, and its slope.</summary>
+        double Deck(double v, out double slope)
+        {
+            slope = -tanPitch;
+            if (bend == null) return -v * tanPitch;
+            var f = Math.Max(0, Math.Min(bend.Length - 1.000001, (v + BehindM) / KnotM));
+            var i = (int)f;
+            double t = f - i, s = 1 - t;
+            double At(int k) => bend[Math.Max(0, Math.Min(bend.Length - 1, k))];
+            double a = At(i - 1), b = At(i), c = At(i + 1), d = At(i + 2);
+            slope += (-s * s * a + (3 * t * t - 4 * t) * b + (-3 * t * t + 2 * t + 1) * c + t * t * d) / (2 * KnotM);
+            return -v * tanPitch + (s * s * s * a + (3 * t * t * t - 6 * t * t + 4) * b + (-3 * t * t * t + 3 * t * t + 3 * t + 1) * c + t * t * t * d) / 6;
+        }
+
         /// <summary>
-        /// The pipe proper at (u, v) metres, above <see cref="Y0"/> in metres: the floor plane (carried on past the top
-        /// and the bottom), the walls, the decks level out to the footprint's edge; and its slope along u and v.
+        /// The pipe proper at (u, v) metres, above <see cref="Y0"/> in metres: the decks along the slope, level out to the
+        /// footprint's edge, the walls and the floor dug out between them; and its slope along u and v.
         /// </summary>
         double Built(double u, double v, out double du, out double dv)
         {
-            var floor = -v * tanPitch;
+            var deck = Deck(v, out var slope);
             var inside = v >= 0 && v <= LengthM;
             var scale = inside ? WallScale(v) : 0;
             var scaleD = inside ? WallScaleD(v) : 0;
             var w = Math.Min(Math.Abs(u), Edge);
             var wall = Profile(w);
             du = Math.Abs(u) < Edge ? scale * ProfileSlope(w) * Math.Sign(u) : 0;
-            dv = -tanPitch + scaleD * wall;
-            return floor + scale * wall;
+            dv = slope - scaleD * (WallM - wall);
+            return deck - scale * (WallM - wall);
         }
 
         /// <summary>0 on the pipe proper, rising to 1 where the banks meet the snow as it was.</summary>
@@ -394,7 +444,9 @@ namespace Ski.Sim.World
             if (along < 0 || along > LengthM || WallScale(along) < 0.8) return false;
             if (Math.Abs(u) < LipHalf - 0.25 || Math.Abs(u) > LipHalf + 0.6) return false;
             var outward = (v.X * Dz - v.Z * Dx) * Math.Sign(u);
-            return v.Y > 0.3 && outward > -0.2;
+            // Up the wall is up from the pipe's own slope, not from level.
+            Deck(along, out var slope);
+            return v.Y - slope * (v.X * Dx + v.Z * Dz) > 0.3 && outward > -0.2;
         }
 
         /// <summary>
@@ -439,40 +491,44 @@ namespace Ski.Sim.World
         // --- where it goes ---
 
         /// <summary>
-        /// Build the pipe with its top's middle at (x, z) heading down (dx, dz), fitted to the snow there: the pitch the
-        /// snow has along its middle (within <see cref="PitchMinDeg"/>..<see cref="PitchMaxDeg"/>), the floor set so it
-        /// is cut into the snow as deep as it is built up out of it. <paramref name="earth"/> is that depth (metres): the
-        /// most snow moved at any place between the decks' edges. <paramref name="step"/> samples the snow (metres):
-        /// coarse to rank sites (over 2 m the pipe it returns has no banks), fine to build one.
+        /// Build the pipe with its top's middle at (x, z) heading down (dx, dz), fitted to the snow there: its decks along
+        /// the slope, nearer the lower side's snow than the higher's, so it is dug in and hardly built up.
+        /// <paramref name="off"/> is how badly the slope suits it (metres): the most it tilts from deck to deck, and the most
+        /// its bumps stand off the eased line. <paramref name="step"/> samples the snow (metres): coarse to rank sites (over
+        /// 2 m the pipe it returns has no banks), fine to build one.
         /// </summary>
-        public static Superpipe Fit(Func<double, double, double> surface, double x, double z, double dx, double dz, out double earth, double step = 5)
+        public static Superpipe Fit(Func<double, double, double> surface, double x, double z, double dx, double dz, out double off, double step = 5)
         {
             var l = Math.Sqrt(dx * dx + dz * dz);
             dx /= l; dz /= l;
-            var top = surface(x, z);
-            double Snow(double u, double v) => (surface(x + (dz * u + dx * v) * M, z + (-dx * u + dz * v) * M) - top) / M;
-            var pitch = Math.Max(PitchMinDeg * DEG, Math.Min(PitchMaxDeg * DEG, Math.Atan2(-Snow(0, LengthM), LengthM)));
-            var t = Math.Tan(pitch);
-            double hi = double.NegativeInfinity, lo = double.PositiveInfinity;
-            var across = Math.Max(1, Math.Round(Edge / step));
-            for (var v = 0.0; v <= LengthM + 1e-9; v += step)
-                for (var k = -across; k <= across; k++)
-                {
-                    var u = k * Edge / across;
-                    var off = Snow(u, v) - (-v * t + WallScale(v) * Profile(u));
-                    hi = Math.Max(hi, off);
-                    lo = Math.Min(lo, off);
-                }
-            earth = (hi - lo) / 2;
-            return new Superpipe(x, z, dx, dz, top + (hi + lo) / 2 * M, pitch, step > 2 ? null : surface);
+            double Snow(double u, double v) => surface(x + (dz * u + dx * v) * M, z + (-dx * u + dz * v) * M) / M;
+            // What the decks want to lie on at v: the snow's height across it, and how much one side stands over the other.
+            double Lie(double v, out double tilt)
+            {
+                double a = Snow(-Edge, v), b = Snow(Edge, v);
+                tilt = Math.Abs(a - b);
+                return (a + b) / 2 * .8 + Snow(0, v) * .2 - .45 * tilt * WallScale(v);
+            }
+            double top = Lie(0, out _), t = (top - Lie(LengthM, out _)) / LengthM;
+            var bend = new double[(int)Math.Ceiling((BehindM + LengthM + RunOutM) / KnotM) + 1];
+            off = 0;
+            for (var k = 0; k < bend.Length; k++)
+            {
+                var v = k * KnotM - BehindM;
+                // The knot is the mean of the snow round it.
+                bend[k] = (Lie(v - KnotM / 3, out _) + Lie(v, out var tilt) + Lie(v + KnotM / 3, out _)) / 3 - top + v * t;
+                if (v >= 0 && v <= LengthM) off = Math.Max(off, tilt);
+            }
+            for (var k = 1; k + 1 < bend.Length; k++) off = Math.Max(off, Math.Abs(bend[k] - (bend[k - 1] + bend[k + 1]) / 2));
+            return new Superpipe(x, z, dx, dz, top * M, Math.Atan(t), step > 2 ? null : surface, bend);
         }
 
         /// <summary>
         /// Where the prepared world puts its pipe: on the open core (no runs, lifts, buildings, water, ice, kickers or
-        /// trees in its footprint), at a superpipe's pitch, across the fall line where the slope is steeper,
-        /// where the least snow has to be moved. Deterministic; null when nothing fits.
+        /// trees in its footprint), straight down the fall line where the slope is evenest from side to side, and
+        /// not the steepest. Deterministic; null when nothing fits.
         /// </summary>
-        public static Superpipe Place(WorldResult w, double reach = 24, double most = 20)
+        public static Superpipe Place(WorldResult w, double reach = 27, double most = 11)
         {
             var surface = w.Surface;
             var trees = w.Trees ?? new List<Tree>();
@@ -483,20 +539,16 @@ namespace Ski.Sim.World
                 {
                     var r = JsMath.Hypot(cx, cz);
                     if (r < 4 || r > reach) continue;
-                    const double e = .6;
+                    const double e = 1.2; // the fall line over the pipe's own width, not a bump's
                     double gx = surface(cx - e, cz) - surface(cx + e, cz), gz = surface(cx, cz - e) - surface(cx, cz + e);
                     var g = JsMath.Hypot(gx, gz);
                     if (g < 1e-6) continue;
-                    var slope = g / (2 * e);
                     var fall = Math.Atan2(gx, gz);
-                    for (var off = -70; off <= 70; off += 10)
+                    for (var turn = -OffFallDeg + 5; turn < OffFallDeg; turn += 5)
                     {
-                        // Across the fall line by off degrees, the slope's pitch along the pipe is about this.
-                        var along = Math.Atan(slope * Math.Cos(off * DEG)) / DEG;
-                        if (along < PitchMinDeg - 4 || along > PitchMaxDeg + 4) continue;
-                        double heading = fall + off * DEG, dx = Math.Sin(heading), dz = Math.Cos(heading), half = LengthM / 2 * M;
-                        Fit(surface, cx - dx * half, cz - dz * half, dx, dz, out var earth, 10);
-                        if (earth <= most) ranked.Add((earth, cx - dx * half, cz - dz * half, dx, dz));
+                        double heading = fall + turn * DEG, dx = Math.Sin(heading), dz = Math.Cos(heading), half = LengthM / 2 * M;
+                        if (Suits(surface, cx - dx * half, cz - dz * half, dx, dz, most, 10) is { } p)
+                            ranked.Add((p.score, cx - dx * half, cz - dz * half, dx, dz));
                     }
                 }
             ranked.Sort((a, b) => a.score != b.score ? a.score.CompareTo(b.score) : a.x != b.x ? a.x.CompareTo(b.x) : a.z.CompareTo(b.z));
@@ -505,13 +557,21 @@ namespace Ski.Sim.World
             (double steep, int at) best = (double.PositiveInfinity, -1);
             for (int i = 0, clear = 0; i < ranked.Count && clear < 40; i++)
             {
+                // As ranked, or a few metres to one side, out of a tree's way.
                 var c = ranked[i];
-                if (!Clear(w, new Superpipe(c.x, c.z, c.dx, c.dz, 0, PitchMinDeg * DEG, null), trees)) continue;
+                var open = false;
+                for (var k = 0; k < 9 && !open; k++)
+                {
+                    var beside = (c.score, x: ranked[i].x + (k == 0 ? 0 : (k - 1) % 3 - 1) * .5, z: ranked[i].z + (k == 0 ? 0 : (k - 1) / 3 - 1) * .5, c.dx, c.dz);
+                    if (open = Clear(w, new Superpipe(beside.x, beside.z, beside.dx, beside.dz, 0, PitchMinDeg * DEG, null), trees)) c = beside;
+                }
+                if (!open) continue;
+                ranked[i] = c;
                 clear++;
-                var p = Fit(surface, c.x, c.z, c.dx, c.dz, out var earth, 4);
-                if (earth > most) continue;
+                if (Suits(surface, c.x, c.z, c.dx, c.dz, most, 4) is not { pipe: var p }) continue;
+                if (Buries(w, p, surface)) continue;
                 p.Widen((x, z) => Taken(w, p, surface, x, z, trees));
-                var steep = p.Steepest(surface);
+                var steep = p.Steepest(surface) + .02 * p.Astray(surface) + .15 * p.Proud(surface) + .1 * Math.Max(0, p.Pitch / DEG - 30);
                 if (steep < best.steep) best = (steep, i);
             }
             if (best.at < 0) return null;
@@ -521,17 +581,18 @@ namespace Ski.Sim.World
             {
                 var from = site;
                 for (var turn = -1; turn <= 1; turn++)
-                    for (var i = -2; i <= 2; i++)
-                        for (var j = -2; j <= 2; j++)
+                    for (var i = -1; i <= 1; i++)
+                        for (var j = -1; j <= 1; j++)
                         {
+                            if (turn == 0 && i == 0 && j == 0) continue;
                             double a = turn * step * 8 * DEG, dx = from.dx * Math.Cos(a) + from.dz * Math.Sin(a), dz = from.dz * Math.Cos(a) - from.dx * Math.Sin(a);
                             double x = from.x + i * step, z = from.z + j * step;
                             if (!Clear(w, new Superpipe(x, z, dx, dz, 0, PitchMinDeg * DEG, null), trees)) continue;
-                            var p = Fit(surface, x, z, dx, dz, out var earth, 4);
-                            if (earth > most) continue;
+                            if (Suits(surface, x, z, dx, dz, most, 4) is not { pipe: var p, score: var score }) continue;
+                            if (Buries(w, p, surface)) continue;
                             p.Widen((px, pz) => Taken(w, p, surface, px, pz, trees));
-                            var steep = p.Steepest(surface);
-                            if (steep < best.steep) (best.steep, site) = (steep, (earth, x, z, dx, dz));
+                            var steep = p.Steepest(surface) + .02 * p.Astray(surface) + .15 * p.Proud(surface) + .1 * Math.Max(0, p.Pitch / DEG - 30);
+                            if (steep < best.steep) (best.steep, site) = (steep, (score, x, z, dx, dz));
                         }
             }
             var pipe = Fit(surface, site.x, site.z, site.dx, site.dz, out _, 1);
@@ -539,20 +600,23 @@ namespace Ski.Sim.World
             return pipe;
         }
 
+        /// <summary>The pipe there and how well the slope suits it (less is better), or null when it does not.</summary>
+        static (Superpipe pipe, double score)? Suits(Func<double, double, double> surface, double x, double z, double dx, double dz, double most, double step)
+        {
+            var p = Fit(surface, x, z, dx, dz, out var off, step);
+            var pitch = p.Pitch / DEG;
+            if (off > most || pitch < PitchMinDeg || pitch > PitchMaxDeg) return null;
+            return (p, off + .3 * Math.Max(0, pitch - 25));
+        }
+
         /// <summary>
         /// Whether the pipe and the least banks it needs are on open core: nothing built, no run (or its netting), lift,
-        /// floodlight, ice, kicker or tree there.
+        /// ice, kicker or tree there. A floodlight may stand out on a bank (<see cref="Buries"/>), not on the pipe or its decks.
         /// Bare rock may go under it (the pipe is cut through it and packed snow laid on).
         /// </summary>
         static bool Clear(WorldResult w, Superpipe p, List<Tree> trees)
         {
             const double half = Edge + LeastBankM;
-            for (var v = -LeastBehindM; v <= LengthM + LeastRunOutM; v += 4)
-                for (var k = -6; k <= 6; k++)
-                {
-                    var (x, z) = p.World(k * half / 6, v);
-                    if (Ground(w, x, z)) return false;
-                }
             bool On(double x, double z, double pad)
             {
                 p.Local(x, z, out var u, out var v);
@@ -560,10 +624,33 @@ namespace Ski.Sim.World
             }
             if (w.Lamps != null)
                 foreach (var l in w.Lamps)
-                    if (On(l.X, l.Z, .1)) return false;
+                {
+                    p.Local(l.X, l.Z, out var u, out var v);
+                    if (Math.Abs(u) < Edge + 2.5 && v > -3 && v < LengthM + 3) return false;
+                }
             foreach (var t in trees)
                 if (t.X >= p.MinX && t.X <= p.MaxX && t.Z >= p.MinZ && t.Z <= p.MaxZ && On(t.X, t.Z, .08)) return false;
+            // The ground last, it is the dearest; every third row first, which finds most of what is in the way.
+            for (var from = 0; from < 3; from++)
+                for (var v = -LeastBehindM + 4 * from; v <= LengthM + LeastRunOutM; v += 12)
+                    for (var k = -6; k <= 6; k++)
+                    {
+                        var (x, z) = p.World(k * half / 6, v);
+                        if (Ground(w, x, z)) return false;
+                    }
             return true;
+        }
+
+        /// <summary>Whether the least banks would bury a floodlight's foot.</summary>
+        static bool Buries(WorldResult w, Superpipe p, Func<double, double, double> surface)
+        {
+            if (w.Lamps == null) return false;
+            foreach (var l in w.Lamps)
+            {
+                p.Local(l.X, l.Z, out var u, out var v);
+                if (Math.Abs(u) < Edge + LeastBankM + 2 && v > -LeastBehindM - 2 && v < LengthM + LeastRunOutM + 2 && p.Y0 + p.Built(u, v, out _, out _) * M > surface(l.X, l.Z) + Bury * M) return true;
+            }
+            return false;
         }
 
         /// <summary>Whether something there keeps the pipe's snow off it.</summary>

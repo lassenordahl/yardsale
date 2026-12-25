@@ -49,8 +49,8 @@ namespace Ski.Game
             paint.Fill(left, p => p.Plate, (float)MenuTheme.RidingSign);
             paint.Loud(left);
             run.Add(left);
-            run.Add(planted = Paintwork.Icon("beacon", 22, "run-beacon"));
-            run.RegisterCallback<GeometryChangedEvent>(_ => planted.style.top = Y(beacon) - 11);
+            run.Add(planted = Paintwork.Icon("beacon", BeaconSize, "run-beacon"));
+            run.RegisterCallback<GeometryChangedEvent>(_ => planted.style.top = Y(beacon) - BeaconSize / 2f);
             paint.Job(run.MarkDirtyRepaint);
             Beacon = -1;
 
@@ -66,7 +66,7 @@ namespace Ski.Game
                 row.AddToClassList("tap");
                 row.AddToClassList("tray-ski");
                 tray.Add(row);
-                row.Add(Topsheet(Skis.Ids[i], 1));
+                row.Add(Topsheet(Skis.Ids[i], .82f));
                 var name = new Label(Skis.All[i].Name.ToUpperInvariant()) { pickingMode = PickingMode.Ignore };
                 name.AddToClassList("tray-name");
                 paint.Head(name);
@@ -119,7 +119,7 @@ namespace Ski.Game
                 beacon = value;
                 back.EnableInClassList("hidden", value < 0);
                 planted.EnableInClassList("hidden", value < 0);
-                planted.style.top = Y(value) - 11;
+                planted.style.top = Y(value) - BeaconSize / 2f;
             }
         }
 
@@ -129,14 +129,18 @@ namespace Ski.Game
             b.AddToClassList("tap");
             b.AddToClassList("key-sign");
             b.AddToClassList(place);
-            paint.Plate(b, topic, true);
-            b.Add(Paintwork.Icon(icon, icon == "pause" ? 24 : 34));
+            var plate = new VisualElement { pickingMode = PickingMode.Ignore };
+            plate.AddToClassList("key-plate");
+            paint.Plate(plate, topic, true);
+            plate.Add(Paintwork.Icon(icon, icon == "pause" ? 19 : 27));
+            b.Add(plate);
             over.Add(b);
             return b;
         }
 
         /// <summary>The line's room above and below, for the summit's mark and the dot.</summary>
-        const float Top = 16, End = 8;
+        const float Top = 13, End = 6;
+        const int BeaconSize = 18;
         float Y(float t) => Top + t * (run.layout.height - Top - End);
 
         /// <summary>The way down: a straight line, solid as far as it has been skied, a peak at its head.</summary>
@@ -144,7 +148,7 @@ namespace Ski.Game
         {
             if (!(run.layout.height > Top + End)) return;
             var p = ctx.painter2D;
-            const float x = 9;
+            const float x = 8;
             Vector2 At(float t) => new(x, Y(t));
             void Trail(float to, float wide, Color c)
             {
@@ -158,18 +162,18 @@ namespace Ski.Game
             }
             var pal = paint.Palette;
             // Edged in the sign's colour: a white line alone is lost on snow.
-            Trail(1, 8, Paintwork.Rgb(pal.Plate));
-            Trail(1, 4, Paintwork.Rgb(pal.Paper));
-            if (down > .004f) Trail(down, 4, Paintwork.Rgb(pal.Primary));
+            Trail(1, 6.5f, Paintwork.Rgb(pal.Plate));
+            Trail(1, 3.2f, Paintwork.Rgb(pal.Paper));
+            if (down > .004f) Trail(down, 3.2f, Paintwork.Rgb(pal.Primary));
             p.fillColor = Paintwork.Rgb(pal.Plate);
             p.strokeColor = Paintwork.Rgb(pal.Paper);
-            p.lineWidth = 2;
+            p.lineWidth = 1.6f;
             p.lineCap = LineCap.Butt;
-            p.BeginPath(); p.MoveTo(new Vector2(x, 2)); p.LineTo(new Vector2(x + 8, 15)); p.LineTo(new Vector2(x - 8, 15)); p.ClosePath(); p.Stroke(); p.Fill();
+            p.BeginPath(); p.MoveTo(new Vector2(x, 2)); p.LineTo(new Vector2(x + 6.5f, 12.5f)); p.LineTo(new Vector2(x - 6.5f, 12.5f)); p.ClosePath(); p.Stroke(); p.Fill();
             p.fillColor = Paintwork.Rgb(pal.Primary);
             p.strokeColor = Paintwork.Rgb(pal.Paper);
-            p.lineWidth = 2;
-            p.BeginPath(); p.Arc(At(down), 5.5f, 0, 360); p.Fill(); p.Stroke();
+            p.lineWidth = 1.6f;
+            p.BeginPath(); p.Arc(At(down), 4.5f, 0, 360); p.Fill(); p.Stroke();
         }
 
         /// <param name="base_">How far the base is from the summit, metres.</param>
@@ -187,7 +191,7 @@ namespace Ski.Game
             left.EnableInClassList("hidden", off);
             if (!off) left.text = leftShown + " m";
             down = off ? 1 : Mathf.Clamp01((float)(1 - leftShown / Math.Max(1, base_)));
-            left.style.top = Y(down) - 11;
+            left.style.top = Y(down) - 9;
             run.MarkDirtyRepaint();
         }
     }

@@ -1246,3 +1246,21 @@ on the iPhone. The store screenshots show the old HUD.
 
 **Tested.** `check fast` 232, all EditMode tests, `build`, `verify startup`, every screen in two phone shapes and three sign
 styles, and at night; the beacon, the ski tray and the way back tapped in the simulator.
+
+## Playtest 7 — the superpipe down the mountain, a centred title, a smaller skiing screen (2026-12-24, Mac)
+
+- **The superpipe runs straight down the slope, dug into it.** "I find it strange that the halfpipe is cut across the
+  mountain instead of insulated and built into the core thing." It used to keep a built pipe's 18°, so on a 30–50° core it had
+  to lie across the fall line, half of it standing out of the snow. Now its decks lie along the slope (a smoothed line of
+  the snow itself) and the pipe is dug out between them, rolling in at the top and out at the bottom: 35° on seed 178, 7° off
+  straight downhill, its floor at least 6 m under the snow beside it. A launch off a wall is measured from the pipe's own
+  slope. The old rules for a site (pitch, least snow moved) are gone; finding one takes less time than it did.
+- **The title's mountain is centred**, painted looking straight up the pipe, the summit over it. The trail map is repainted.
+- **Everything on the skiing screen is about a fifth smaller**; what is tapped keeps its full 42 units.
+
+![the title](captures/playtest7-title.jpg)
+![the pipe](captures/playtest7-pipe.jpg)
+![the skiing screen, before and after](captures/playtest7-riding.jpg)
+
+**Tested.** `check fast` 232, all EditMode tests, `build`, `verify startup`, the pipe from every side, every screen in two phone
+shapes and three sign styles.

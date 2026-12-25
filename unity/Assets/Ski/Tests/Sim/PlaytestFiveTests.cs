@@ -115,7 +115,6 @@ namespace Ski.Tests.Sim
                     if (more > worst) (worst, where) = (more, $"u {u:0} v {v:0} (snow {snow:0.0})");
                 }
             Console.WriteLine($"banks at most {worst:0.00} steeper than the snow, at {where}; at ({pipe.X:0.0}, {pipe.Z:0.0}) heading ({pipe.Dx:0.00}, {pipe.Dz:0.00}), {pipe.Behind:0} m behind, {pipe.RunOut:0} m out");
-            for (var v = 0; v <= 160; v += 20) Console.WriteLine($"  bank at {v}: {pipe.BankAt(-1, v):0} m left, {pipe.BankAt(1, v):0} m right; snow {(pipe.SnowBefore(-14, v) - pipe.Y0) / Units.Metre + v * Math.Tan(pipe.Pitch) - 6.7:0} and {(pipe.SnowBefore(14, v) - pipe.Y0) / Units.Metre + v * Math.Tan(pipe.Pitch) - 6.7:0} m over the decks");
             Assert.That(worst, Is.LessThan(1.8), "rise over run; the 10 m banks were 2.7 and more");
             Assert.AreEqual(1, pipe.Pack(0, 80, out var own), 1e-12);
             Assert.AreEqual(1, own, 1e-12);

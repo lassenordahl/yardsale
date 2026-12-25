@@ -258,13 +258,14 @@ namespace Ski.Game
                 p.lineJoin = LineJoin.Round;
                 p.BeginPath();
                 p.MoveTo(new Vector2(0, 0));
-                p.LineTo(new Vector2(16, 8));
-                p.LineTo(new Vector2(0, 16));
+                var size = g.Arrow.layout.width;
+                p.LineTo(new Vector2(size, size / 2));
+                p.LineTo(new Vector2(0, size));
                 p.ClosePath();
                 if (g.Icon != null) p.Stroke();
                 p.Fill();
             };
-            if (phone) g.Icon = Add(g.Element, Paintwork.Icon("summit", 32), "place");
+            if (phone) g.Icon = Add(g.Element, Paintwork.Icon("summit", 25), "place");
             var words = Add(g.Element, new VisualElement(), "words");
             g.Kind = Text(words, "", "kind");
             g.Metres = Text(words, "", "metres");
@@ -436,8 +437,8 @@ namespace Ski.Game
             }
             paint.Head(trick);
             paint.Loud(trick);
-            crash = Add(over, Paintwork.Icon("crash", 46), "crash", "hidden"); // its own, over the sign: a label with a child is not sized by its words
-            topLeft.Q(className: "race").Add(Paintwork.Icon("clock", 26, "on-corner"));
+            crash = Add(over, Paintwork.Icon("crash", 36), "crash", "hidden"); // its own, over the sign: a label with a child is not sized by its words
+            topLeft.Q(className: "race").Add(Paintwork.Icon("clock", 20, "on-corner"));
             if (!ShotCapture.Requested) menu.Flow.Show(MenuScreen.Title);
         }
 

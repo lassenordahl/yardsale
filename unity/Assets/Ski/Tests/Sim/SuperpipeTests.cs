@@ -40,7 +40,7 @@ namespace Ski.Tests.Sim
             Assert.AreEqual(Superpipe.WallM, Superpipe.Profile(Superpipe.LipHalf + Superpipe.DeckM), 1e-12, "out to the deck's edge");
         }
 
-        /// <summary>Straight down an 18° plane, its floor on the plane.</summary>
+        /// <summary>Straight down an 18° plane, dug into it.</summary>
         static Superpipe Straight() => new(0, 0, 0, 1, 0, 18 * DEG, (_, z) => -Math.Tan(18 * DEG) * z);
 
         [Test]
@@ -78,7 +78,7 @@ namespace Ski.Tests.Sim
             Assert.AreEqual(Superpipe.WallM, (lip - floor) / M, 1e-6);
         }
 
-        /// <summary>An 18° slope with the pipe built on it, as the skier's ground takes it (the higher of snow and pipe, the pipe's own normal).</summary>
+        /// <summary>An 18° slope with the pipe dug into it, as the skier's ground takes it (the pipe is the snow in its footprint, with its own normal).</summary>
         sealed class PipeOnPlane : IRideTerrain, IAirGuide
         {
             public readonly Superpipe Pipe = Straight();
@@ -87,7 +87,7 @@ namespace Ski.Tests.Sim
             double Y(double mx, double mz, out bool onPipe, out double gx, out double gz)
             {
                 var snow = Plane(mz);
-                onPipe = Pipe.Surface(mx, mz, out var y, out gx, out gz) && y >= snow;
+                onPipe = Pipe.Surface(mx, mz, out var y, out gx, out gz);
                 if (onPipe) return y;
                 gx = 0;
                 gz = -Math.Tan(18 * DEG);
@@ -229,6 +229,21 @@ namespace Ski.Tests.Sim
             Assert.That(pipe, Is.Not.Null, "seed 178 has a superpipe");
             Assert.That(pipe.Pitch / DEG, Is.InRange(Superpipe.PitchMinDeg, Superpipe.PitchMaxDeg));
             Assert.That(world.Landmarks.ContainsKey("Pipe"));
+            // Straight down the mountain, and sunk into it: neither deck stands out of the slope, and the floor is well under it.
+            double Before(double u, double v) => pipe.SnowBefore(u, v) / M;
+            double down = Before(0, 40) - Before(0, 120), side = Before(-40, 80) - Before(40, 80);
+            var off = Math.Atan2(Math.Abs(side), down) / DEG;
+            double most = 0, floor = double.PositiveInfinity;
+            for (var v = Superpipe.EntryM; v <= Superpipe.LengthM - Superpipe.ExitM; v += 5)
+            {
+                double At(double u) { var (x, z) = pipe.World(u, v); pipe.Surface(x, z, out var y, out _, out _); return y / M; }
+                foreach (var u in new[] { -Superpipe.Edge + .01, Superpipe.Edge - .01 }) most = Math.Max(most, At(u) - Before(u, v));
+                floor = Math.Min(floor, (Before(-Superpipe.Edge, v) + Before(Superpipe.Edge, v)) / 2 - At(0)); // under the snow to either side: a gully may run down the middle
+            }
+            Console.WriteLine($"pipe at ({pipe.X:0.0}, {pipe.Z:0.0}), {Math.Atan2(pipe.Dx, pipe.Dz) / DEG:0}°, {Math.Atan2(pipe.X, pipe.Z) / DEG:0}° round, pitch {pipe.Pitch / DEG:0}°, {off:0}° off downhill, decks at most {most:0.0} m out of the snow, floor at least {floor:0.0} m under the snow beside it");
+            Assert.That(off, Is.LessThan(20), "down the fall line");
+            Assert.That(most, Is.LessThan(3), "its decks lie in the slope");
+            Assert.That(floor, Is.GreaterThan(5), "its floor is dug into it");
             foreach (var tree in world.Trees) Assert.That(!pipe.Covers(tree.X, tree.Z), $"a tree at ({tree.X:0.00}, {tree.Z:0.00}) under the pipe");
             foreach (var lamp in world.Lamps)
             {
