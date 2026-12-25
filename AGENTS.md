@@ -25,7 +25,7 @@ Progress, captures and what needs the owner: `docs/port-status.md`.
 | `build ios` | Export the iPhone's Xcode project (needs the iOS module; on the Mac, see docs/ios.md) |
 | `release ios` | App Store preflight (`--check`), archive, sign, `--upload` (docs/app-store.md) |
 | `verify startup` | Launch the build, require `[Ski] Booted:` and a clean log |
-| `capture <shot>` | Player screenshot-and-quit into `artifacts/runs/Ski-captures/` (`perf --size 2560x1440`: trace.json) |
+| `capture <shot> [<shot> ...]` | Player screenshot-and-quit into `artifacts/runs/Ski-captures/` (`perf --size 2560x1440`: trace.json). Several shots, or `--each="-ski-index 2" --each=...`, run three players at once: one command, not a loop |
 | `relief` | Hillshade of the engine-free terrain (`--compare <rev>`) |
 | `golden <name>` | Regenerate a golden from the JS reference (node) |
 | `look compare A B` | Side-by-side sheets of two capture runs |
