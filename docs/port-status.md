@@ -1284,3 +1284,18 @@ camera followed the skier's height, so a jump hardly moved on the screen.
 
 **Tested.** `check fast` 238, all EditMode tests, `build`, `verify startup`, the jump captured on the piste and in the trees, and a
 two-thumb charge held and let go in the simulator. Not yet judged on the phone: the taps in the hand.
+
+## Playtest 9 — haptics for the whole ride, a wider title mountain in light and shade (2026-12-24, Mac)
+
+- **The ride is felt.** `RideTaps` (engine-free, tested) says what the hand gets: a soft push as each turn's edge bites, a rasp
+  for as long as a skid lasts, a rattle on rock, the charge, the launch, the landing by how hard it was, a branch, a gate, a
+  pole plant, and a crash that thumps and tumbles (longer for a yardsale). Gliding straight is quiet. Every button clicks.
+  Settings has **Vibration: Off, Light, Full**. Sound is left for later: the owner wants the feel right first.
+- **The title's mountain** is 35 % broader than life, as painted trail maps are, and lit from the left: a face in the sun
+  against a deep sky, ribs and gullies in blue shade. The game's sun is behind the eye in that view and showed no form, so
+  `trailmap` writes `relief.bin` (the mountain's shape) and `trail_map.py` lights it. The trail map itself is as it was.
+
+![the title in the three styles, and the settings](captures/playtest9-title.jpg)
+
+**Tested.** `check fast` 245, all EditMode tests, `build`, `verify startup`, every screen in two phone shapes. How the taps feel
+can only be judged on the phone.

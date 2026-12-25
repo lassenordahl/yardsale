@@ -62,7 +62,7 @@ namespace Ski.Game
             for (var i = 0; i < Skis.All.Length; i++)
             {
                 var index = i;
-                var row = new Button(() => { pickSki(index); OpenSkis(false); }) { focusable = false };
+                var row = new Button(() => { Haptics.Click(); pickSki(index); OpenSkis(false); }) { focusable = false };
                 row.AddToClassList("tap");
                 row.AddToClassList("tray-ski");
                 tray.Add(row);
@@ -125,7 +125,7 @@ namespace Ski.Game
 
         Button Key(VisualElement over, Action tap, string place, Topic topic, string icon)
         {
-            var b = new Button(tap) { focusable = false };
+            var b = new Button(() => { Haptics.Click(); tap(); }) { focusable = false };
             b.AddToClassList("tap");
             b.AddToClassList("key-sign");
             b.AddToClassList(place);

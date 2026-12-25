@@ -76,6 +76,35 @@ namespace Ski.Game
             Debug.Log($"[Ski] Trees shot: {Forest.Style} {want}, {most} near, {best.H / Units.Metre:0} m tall.");
         }
 
+        /// <summary>The shape of the mountain for the painter, which lights it from the picture's left (the game's own sun
+        /// stands behind the eye here, and flattens it): a square grid of the snow, and for each point where it falls in
+        /// the picture, how far off it is, and how squarely it faces that light (4 floats each).</summary>
+        static void Relief(string path, Camera camera, Func<double, double, double> snow)
+        {
+            const int n = 500;
+            const double reach = 90, cell = 2 * reach / (n - 1);
+            var at = new Vector3[n * n];
+            for (var j = 0; j < n; j++)
+                for (var i = 0; i < n; i++)
+                {
+                    double x = i * cell - reach, z = j * cell - reach;
+                    at[j * n + i] = SceneUnits.Point(x, snow(x, z), z);
+                }
+            var t = camera.transform;
+            var ahead = Vector3.ProjectOnPlane(t.forward, Vector3.up).normalized;
+            var light = (-t.right * .78f - ahead * .28f + Vector3.up * .56f).normalized;
+            using var file = new BinaryWriter(File.Create(path));
+            for (var j = 0; j < n; j++)
+                for (var i = 0; i < n; i++)
+                {
+                    Vector3 a = at[j * n + Math.Min(n - 1, i + 1)] - at[j * n + Math.Max(0, i - 1)], b = at[Math.Min(n - 1, j + 1) * n + i] - at[Math.Max(0, j - 1) * n + i];
+                    var up = Vector3.Cross(a, b).normalized;
+                    if (up.y < 0) up = -up;
+                    var v = camera.WorldToViewportPoint(at[j * n + i]);
+                    file.Write(v.x); file.Write(1 - v.y); file.Write(v.z); file.Write(Vector3.Dot(up, light));
+                }
+        }
+
         static IEnumerator TrailMap(string output)
         {
             Mountain mountain = null;
@@ -93,6 +122,10 @@ namespace Ski.Game
             camera.transform.position = summit + new Vector3(Mathf.Sin(turn) * back, up, -Mathf.Cos(turn) * back);
             camera.transform.LookAt(summit + new Vector3(0, -LaunchArgs.Float("-ski-cam-look", 330), 0));
             camera.transform.position += camera.transform.right * LaunchArgs.Float("-ski-cam-side", 0);
+            // Broader than life, as painted trail maps are.
+            var lens = camera.projectionMatrix;
+            lens.m00 *= LaunchArgs.Float("-ski-cam-wide", 1);
+            camera.projectionMatrix = lens;
             yield return Settle(mountain);
             var w = mountain.Core.World;
             var eye = camera.transform.position;
@@ -114,6 +147,7 @@ namespace Ski.Game
                 var metre = 1 / (2 * v.z * Mathf.Tan(camera.fieldOfView * Mathf.Deg2Rad / 2));
                 return new List<object> { Math.Round(v.x, 4), Math.Round(1 - v.y, 4), Math.Round(metre, 6) };
             }
+            Relief(Path.Combine(output, "relief.bin"), camera, new Ski.Sim.Mountain.SkierGround(w, mountain.Core.Axis).SurfaceY);
             var pins = new Dictionary<string, object>();
             void Pin(string name, double x, double z) { var at = At(x, z, 6); if (at != null) pins[name] = at; }
             foreach (var (name, x, z, _) in Ski.Sim.Play.SkiSession.Presets) Pin(name, x, z);

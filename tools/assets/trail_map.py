@@ -2,7 +2,7 @@
 """Paint the menu's trail map (unity/Assets/Ski/Game/Resources/UI/Map) in every palette of MenuTheme.cs.
 
     tools/dev capture trailmap --size 1170x2532 --output artifacts/runs/title \
-        --args="-ski-hour 12 -ski-cam-turn 139 -ski-cam-dist 1400 -ski-cam-up 150 -ski-cam-look 215"
+        --args="-ski-hour 12 -ski-cam-turn 139 -ski-cam-dist 1400 -ski-cam-up 150 -ski-cam-look 215 -ski-cam-wide 1.35"
     tools/assets/trail_map.py artifacts/runs/title title
     tools/dev capture trailmap --size 1170x2532 --output artifacts/runs/map \
         --args="-ski-hour 12 -ski-cam-turn -4 -ski-cam-dist 1150 -ski-cam-up 740 -ski-cam-look 200 -ski-fov 46"
@@ -50,6 +50,26 @@ def blur(a, r):
 def step(a, b, x):
     t = np.clip((x - a) / (b - a), 0, 1)
     return t * t * (3 - 2 * t)
+
+
+def relief(path):
+    """How squarely the mountain faces a light on the picture's left, as the eye sees it: the grid's squares, far to near."""
+    grid = np.fromfile(path, np.float32).reshape(-1, 4)
+    n = int(round(math.sqrt(len(grid))))
+    grid = grid.reshape(n, n, 4)
+    x, y, far, face = (grid[..., k] for k in range(4))
+    img = Image.new("F", (W, H), 0)
+    draw = ImageDraw.Draw(img)
+    mid = (far[:-1, :-1] + far[1:, 1:]) / 2
+    for k in np.argsort(-mid, axis=None):
+        j, i = divmod(int(k), n - 1)
+        if mid[j, i] < 120:  # under the eye: out of the picture, and too near to be drawn as a flat square
+            continue
+        ring = [(float(x[b, a]) * W, float(y[b, a]) * H) for b, a in ((j, i), (j, i + 1), (j + 1, i + 1), (j + 1, i))]
+        if max(p[0] for p in ring) < 0 or min(p[0] for p in ring) > W or min(p[1] for p in ring) > H:
+            continue
+        draw.polygon(ring, fill=float(face[j:j + 2, i:i + 2].mean()))
+    return np.asarray(img, np.float32)
 
 
 class Canvas:
@@ -110,9 +130,19 @@ def main():
     snow = np.where(rock > .3, blur(np.where(rock > .3, .82, light), 14), light)
     lit = np.clip((np.where(sky, .8, snow) - .46) / (.985 - .46), 0, 1)
     lit = np.clip(lit + .55 * (lit - blur(lit, 26)), 0, 1)  # the form a little stronger than the light makes it
+    title = view == "title"
+    if title:
+        # Lit from the left: a face in the sun, a face in blue shade, and every rib between them.
+        face = blur(relief(folder / "relief.bin"), 2)
+        form = step(.12, .74, face + .9 * (face - blur(face, 40)))
+        lit = np.clip(lit * (.16 + .84 * form), 0, 1)
     depth = np.clip((yy - ridge[None, :]) / (H - ridge[None, :] + 1), 0, 1)
 
-    target = np.where((lit > .5)[..., None, None], mix(P("Shade"), P("Snow"), np.clip(lit * 2 - 1, 0, 1)), mix(P("Deep"), P("Shade"), np.clip(lit * 2, 0, 1)))
+    if title:
+        dark = P("Deep") * .62 + P("SkyTop") * .22
+    else:
+        dark = P("Deep")
+    target = np.where((lit > .5)[..., None, None], mix(P("Shade"), P("Snow"), np.clip(lit * 2 - 1, 0, 1)), mix(dark, P("Shade"), np.clip(lit * 2, 0, 1)))
     # The rock as it is, leaning to the palette's; a little deeper, as paint goes.
     stone = np.clip((shot[:, :, None, :] - .5) * 1.12 + .44, 0, 1) * .72 + P("Rock") * .28
     target = mix(target, stone, rock)
@@ -148,6 +178,14 @@ def main():
     bank = blur(noise(W, H, 150, rng) * .6 + noise(W, H, 60, rng) * .4, 6)
     heaven = mix(P("SkyTop"), P("SkyLow"), step(.30, 1.08, t + .14 * (bank - .5)))
     heaven = mix(heaven, P("Cloud"), .85 * step(.53, .68, bank + .34 * step(.45, .95, t) - .16) * step(.60, .76, t))
+    if title:
+        # A deep sky for the lit side to stand against; it pales, with what cloud there is, behind the side in shade.
+        side = step(.42, .95, xx / W)
+        near = step(.42, 1.0, yy / np.maximum(1, ridge[None, :]))
+        heaven = mix(P("SkyTop") * .72, P("SkyTop") * .8 + P("SkyLow") * .2, near)
+        heaven = mix(heaven, P("SkyLow"), .62 * near * side)
+        heaven = mix(heaven, P("Cloud"), .85 * step(.44, .60, bank + .10 * near) * step(.30, .75, xx / W) * step(.55, 1.0, near))
+        heaven = heaven * (1 + .10 * (bank - .5))[..., None, None]
     target = np.where(sky[..., None, None], heaven, target)
 
     canvas = Canvas(target * .97 + .01, rng)

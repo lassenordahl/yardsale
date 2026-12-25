@@ -42,6 +42,7 @@ namespace Ski.Game
         public RaceClock Race { get; private set; }
         HudRace hudRace;
         readonly JumpFeel jump = new();
+        readonly RideTaps taps = new() { Send = Haptics.Give };
 
         public static SkiGame Create(double seed)
         {
@@ -133,6 +134,7 @@ namespace Ski.Game
             var held = Input.Held();
             Session.Frame(dt, held, Chase.Angle, Chase.Cam.Orbit);
             jump.Frame(Session, Chase);
+            taps.Step(dt, Session);
             Ragdoll.Frame(dt);
             Race.Step(dt, Session.S.P.X * Units.Metre, Session.S.P.Z * Units.Metre);
             hudRace.Update();

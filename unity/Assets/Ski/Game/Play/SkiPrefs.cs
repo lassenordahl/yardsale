@@ -91,6 +91,15 @@ namespace Ski.Game
 
         public static void SaveSigns(int style) { if (Keep) Write("ski-signs", new Dictionary<string, object> { ["style"] = (double)style }); }
 
+        /// <summary>How strong the phone's taps are, 0 (off) to 1.</summary>
+        public static float LoadHaptics()
+        {
+            var kept = Read("ski-haptics");
+            return kept == null ? 1 : Mathf.Clamp01((float)Json.Num(kept, "strength", 1));
+        }
+
+        public static void SaveHaptics(float strength) { if (Keep) Write("ski-haptics", new Dictionary<string, object> { ["strength"] = (double)strength }); }
+
         /// <summary>Off for captures and play tests: what they change is not kept.</summary>
         public static bool Keep = true;
 

@@ -77,7 +77,7 @@ namespace Ski.Game
 
         static Button Tap(VisualElement parent, Action click, params string[] classes)
         {
-            var b = new Button(click) { focusable = false };
+            var b = new Button(() => { Haptics.Click(); click(); }) { focusable = false };
             b.AddToClassList("tap");
             foreach (var c in classes) b.AddToClassList(c);
             parent.Add(b);
@@ -287,9 +287,12 @@ namespace Ski.Game
             }
             (string, Func<bool>, Action) Hour(string name, double hour) => (name, () => Math.Abs(Stage.Time.Hour - hour) < 1.5, () => Stage.SetHour(hour));
             (string, Func<bool>, Action) Signs(int k) => (MenuTheme.Palettes[k].Name, () => paint.Style == k, () => { paint.Set(k); SkiPrefs.SaveSigns(k); });
+            // The one just picked, felt.
+            (string, Func<bool>, Action) Taps(string name, float strength) => (name, () => Mathf.Abs(Haptics.Strength - strength) < .1f, () => { Haptics.Strength = strength; Haptics.Give(Ski.Sim.Play.Tap.Heavy, 1); });
             Choices(sheet, "CAMERA", View("Close", CameraSettings.PhoneClose), View("Medium", CameraSettings.PhoneMid), View("Far", CameraSettings.PhoneFar));
             Choices(sheet, "LIGHT", Hour("Dawn", TimeOfDay_.Dawn), Hour("Midday", TimeOfDay_.Midday), Hour("Dusk", TimeOfDay_.Dusk), Hour("Night", TimeOfDay_.Night));
             Choices(sheet, "SIGNS", Signs(0), Signs(1), Signs(2));
+            Choices(sheet, "VIBRATION", Taps("Off", 0), Taps("Light", .5f), Taps("Full", 1));
             Strip(sheet, ("HOW TO SKI", "slow", Topic.HowTo, () => Flow.Push(MenuScreen.HowTo)), ("TUNE FEEL", "turn", Topic.Ride, () => Flow.Push(MenuScreen.Feel)));
             // The App Store wants the privacy policy reachable inside the app (guideline 5.1.1).
             Say(Tap(sheet, () => Application.OpenURL(SkiHud.PrivacyPolicyUrl), "link"), "Privacy policy", p => p.Ink, "small");

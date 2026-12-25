@@ -142,6 +142,7 @@ namespace Ski.Sim.Play
             double want = 0, punch = 0;
             foreach (var hit in Gates.Touch(s))
             {
+                GateHits++;
                 Rider.Knock(hit.Keep, hit.Over ? 0.08 : 0);
                 GateRight = !hit.Left; GateKind = hit.Kind; GateOver = hit.Over;
                 gateHold = 0.14;
@@ -214,6 +215,7 @@ namespace Ski.Sim.Play
         void BeginCrash(RideEvent ev)
         {
             Crash = ev;
+            Crashes++;
             State = Mode.Down;
             if (Spray == null) return;
             var s = S;
@@ -309,6 +311,9 @@ namespace Ski.Sim.Play
             return char.ToUpperInvariant(what[0]) + what.Substring(1) + " · " + JsMath.ToFixed(ev.AirTime, 1).ToString("0.0", System.Globalization.CultureInfo.InvariantCulture) + " s" + tail;
         }
 
+        /// <summary>Branches brushed, gates knocked, pole plants and crashes so far.</summary>
+        public int Brushes, GateHits, Poles, Crashes;
+
         /// <summary>Jumps and landings so far, and the last one's power (a share of a full pop) and speed into the snow (m/s):
         /// for what the player is to feel of them.</summary>
         public int Pops, Landings;
@@ -344,6 +349,8 @@ namespace Ski.Sim.Play
                 Rider.TakeEvents(events);
                 foreach (var ev in events)
                 {
+                    if (ev.Type == RideEvent.Brush) Brushes++;
+                    else if (ev.Type == RideEvent.Pole) Poles++;
                     if (ev.Type == RideEvent.Pop && Rider.Tune.ChargeGain > 0) Burst(ev.Power);
                     if (ev.Type == RideEvent.Land)
                     {
