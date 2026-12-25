@@ -28,6 +28,13 @@ namespace Ski.Sim.Play
         public double FlickBase = .55;
         public const double PhoneFlickBase = .8;
 
+        /// <summary>After a two-thumb crouch is let go, how long the thumb that lifts last is not taken for a side (s): the
+        /// two never lift together, and the odd moment would throw a spin into the jump (0: the web's).</summary>
+        public double LetGo;
+        public const double PhoneLetGo = .16;
+        bool wasBoth;
+        double letGoAt = double.NegativeInfinity;
+
         sealed class Finger
         {
             public int Id;
@@ -169,6 +176,9 @@ namespace Ski.Sim.Play
                 if (dy > 30) downs++;
             }
             var both = left && right;
+            if (wasBoth && !both) letGoAt = t;
+            wasBoth = both;
+            if (!both && t - letGoAt < LetGo) left = right = false;
             var sweep = downs >= 2;
             HeldLeft = left && !both;
             HeldRight = right && !both;

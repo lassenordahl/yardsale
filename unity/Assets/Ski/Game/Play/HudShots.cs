@@ -30,7 +30,7 @@ namespace Ski.Game
 
         static readonly Func<int, HeldKeys> LinkedTurns = f => (f / 90) % 2 == 0 ? new HeldKeys { Left = true } : new HeldKeys { Right = true };
 
-        static IEnumerator Start(Func<int, HeldKeys> script, Action<SkiGame> ready)
+        internal static IEnumerator Start(Func<int, HeldKeys> script, Action<SkiGame> ready)
         {
             SkiPrefs.Keep = false;
             var game = SkiGame.Create(LaunchArgs.Float("-ski-seed", 178));
@@ -205,7 +205,7 @@ namespace Ski.Game
             yield return Picture(output, "0-Yardsale");
         }
 
-        static IEnumerator Picture(string output, string name)
+        internal static IEnumerator Picture(string output, string name)
         {
             for (var i = 0; i < 12; i++) yield return null;
             yield return new WaitForEndOfFrame();

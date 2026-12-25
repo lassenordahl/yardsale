@@ -1264,3 +1264,23 @@ styles, and at night; the beacon, the ski tray and the way back tapped in the si
 
 **Tested.** `check fast` 232, all EditMode tests, `build`, `verify startup`, the pipe from every side, every screen in two phone
 shapes and three sign styles.
+
+## Playtest 8 — a jump that is seen and felt (2026-12-24, Mac)
+
+"I cant tell when im charging and bending my leg, and I dont "feel" the energy coming out at this angle." Traced from thumb to
+landing: the charge was full after .32 s and shown by nothing but a crouch seen from above; the launch threw no snow; and the
+camera followed the skier's height, so a jump hardly moved on the screen.
+
+- **The charge shows.** Both thumbs held: a ring on the snow fills (.58 s) and turns gold when it is full, the skier sinks
+  deeper as it does with the arms drawn back, the camera leans in, and the phone ticks. Let go, or flick, to launch.
+- **It is worth the wait.** On a 25° slope at 12 m/s a tap jumps .8 m and a full charge 4 m (it was 2.2). A flick out of a
+  crouch keeps the charge. The thumb that lifts last no longer throws a spin into the jump.
+- **The launch and the landing hit.** A ring and a burst of snow, the arms flung out, a knock of the camera, a thump in the
+  hand by how hard it was. In the air the camera stays down and closes in, and a mark on the snow straight below shows the height.
+- All of it is `RideTuning.Owner()` (`ChargeTime`, `ChargeGain`) and the game's own views; `RideTuning.Web` rides as before.
+  The taps are UIKit's (`Plugins/iOS/JumpHaptics.mm`). There is still no sound in the game.
+
+![charging, full, launch, rising, the top, landing](captures/playtest8-jump.jpg)
+
+**Tested.** `check fast` 238, all EditMode tests, `build`, `verify startup`, the jump captured on the piste and in the trees, and a
+two-thumb charge held and let go in the simulator. Not yet judged on the phone: the taps in the hand.

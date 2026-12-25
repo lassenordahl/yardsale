@@ -102,6 +102,7 @@ namespace Ski.Sim.Play
                 Copy(s, shown);
                 shown.Tuck = Math.Max(s.Tuck, session.Duck);
                 shown.CrouchTime = 0;
+                shown.Charge = 0;
                 state = shown;
             }
             GateCue? cue = null;
@@ -114,7 +115,7 @@ namespace Ski.Sim.Play
         static void Copy(RiderState a, RiderState b)
         {
             b.Grounded = a.Grounded; b.Speed = a.Speed; b.Edge = a.Edge; b.TurnSign = a.TurnSign; b.Sink = a.Sink; b.Slide = a.Slide; b.Skid = a.Skid;
-            b.Beta = a.Beta; b.Pushing = a.Pushing; b.SkatePhase = a.SkatePhase; b.Poling = a.Poling; b.Tuck = a.Tuck; b.CrouchTime = a.CrouchTime;
+            b.Beta = a.Beta; b.Pushing = a.Pushing; b.SkatePhase = a.SkatePhase; b.Poling = a.Poling; b.Tuck = a.Tuck; b.CrouchTime = a.CrouchTime; b.Charge = a.Charge; b.Spring = a.Spring;
             b.LandT = a.LandT; b.Stumble = a.Stumble; b.Backseat = a.Backseat; b.SpinRate = a.SpinRate; b.AirTime = a.AirTime; b.Load = a.Load;
         }
 

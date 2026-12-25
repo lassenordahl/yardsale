@@ -30,7 +30,7 @@ namespace Ski.Sim.Play
         public static readonly (string bold, string rest)[] PhoneHowTo =
         {
             ("Hold a side", " to turn that way"), ("Drag down", " to slide and check speed"),
-            ("Flick up", " to jump: both thumbs straight, one to spin"), ("Hold both thumbs", ", let go to pop"),
+            ("Hold both thumbs", " to charge a jump, let go to launch"), ("Flick up", " for a quick jump, one thumb to spin"),
             ("Both thumbs down", " when slow: pole push"), ("Push a thumb up", " when stopped: hike uphill"),
             ("", "In the air: press a side to spin, drag to flip"), ("Pause, top left:", " the map, skis, settings"),
             ("Top right:", " the beacon marks your spot, the skis swap skis"),
@@ -47,7 +47,7 @@ namespace Ski.Sim.Play
         /// <summary>The same moves on the menu's How to ski sheet: what you want, and how.</summary>
         public static readonly (string what, string how, string icon)[] PhoneMoves =
         {
-            ("TURN", "Hold the left or right side", "turn"), ("SLOW DOWN", "Drag that thumb down", "slow"), ("JUMP", "Flick up, or hold both and let go", "jump"),
+            ("TURN", "Hold the left or right side", "turn"), ("SLOW DOWN", "Drag that thumb down", "slow"), ("JUMP", "Hold both thumbs, then let go", "jump"),
             ("IN THE AIR", "Press a side to spin, drag to flip", "spin"), ("GET MOVING", "Drag both thumbs down", "push"), ("CLIMB", "Stopped, hold a thumb up", "climb"),
             ("TRY A LINE AGAIN", "Leave a beacon, tap the arrow", "beacon"),
         };

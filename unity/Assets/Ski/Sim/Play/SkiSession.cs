@@ -309,6 +309,28 @@ namespace Ski.Sim.Play
             return char.ToUpperInvariant(what[0]) + what.Substring(1) + " · " + JsMath.ToFixed(ev.AirTime, 1).ToString("0.0", System.Globalization.CultureInfo.InvariantCulture) + " s" + tail;
         }
 
+        /// <summary>Jumps and landings so far, and the last one's power (a share of a full pop) and speed into the snow (m/s):
+        /// for what the player is to feel of them.</summary>
+        public int Pops, Landings;
+        public double PopPower, LandImpact;
+
+        /// <summary>A jump kicks a ring of snow out from under the skis, and a puff up after them.</summary>
+        void Burst(double power)
+        {
+            Pops++;
+            PopPower = power;
+            if (Spray == null) return;
+            var s = S;
+            double x = s.P.X * M, z = s.P.Z * M, y = Ground.SurfaceY(x, z);
+            const int ways = 12;
+            for (var i = 0; i < ways; i++)
+            {
+                double a = i * 2 * Math.PI / ways, sx = Math.Sin(a), sz = Math.Cos(a), fast = (2.2 + 3.2 * power) * M;
+                Spray.Emit(x + sx * .5 * M, y + .05 * M, z + sz * .5 * M, s.V.X * .25 * M + sx * fast, (.7 + .8 * power) * M, s.V.Z * .25 * M + sz * fast, (int)Math.Ceiling(3 * power), .8, 1, SprayLook.Burst);
+            }
+            Spray.Emit(x, y + .1 * M, z, s.V.X * .2 * M, 1.4 * power * M, s.V.Z * .2 * M, (int)Math.Ceiling(5 * power), 1.6, 1, SprayLook.Cloud);
+        }
+
         /// <summary>skier.mjs step: the rider, its events, the air pivot, the distance.</summary>
         void StepSkier(double dtSec, in RideInput input)
         {
@@ -322,8 +344,11 @@ namespace Ski.Sim.Play
                 Rider.TakeEvents(events);
                 foreach (var ev in events)
                 {
+                    if (ev.Type == RideEvent.Pop && Rider.Tune.ChargeGain > 0) Burst(ev.Power);
                     if (ev.Type == RideEvent.Land)
                     {
+                        Landings++;
+                        LandImpact = ev.Impact;
                         var text = NameTrick(ev);
                         if (text != null) { Trick = text; TrickAt = Clock; TricksNamed++; }
                         if (ev.Impact > 2 && Spray != null)

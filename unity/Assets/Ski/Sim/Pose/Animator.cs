@@ -151,6 +151,19 @@ namespace Ski.Sim.Pose
             }
         }
 
+        /// <summary>Turn an arm, as long as it is, toward <paramref name="to"/> (stance frame) by <paramref name="w"/>.</summary>
+        void Arm(bool left, Vec to, double w)
+        {
+            int sh = left ? Skeleton.LShoulder : Skeleton.RShoulder, el = left ? Skeleton.LElbow : Skeleton.RElbow, wr = left ? Skeleton.LWrist : Skeleton.RWrist;
+            Vec upper = J[el] - J[sh], fore = J[wr] - J[el];
+            double a = upper.Length, b = fore.Length;
+            to = to.Normalized;
+            upper = (upper * ((1 - w) / a)).AddScaled(to, w).Normalized;
+            fore = (fore * ((1 - w) / b)).AddScaled(to, w).Normalized;
+            J[el] = J[sh].AddScaled(upper, a);
+            J[wr] = J[el].AddScaled(fore, b);
+        }
+
         /// <summary>The snow under a foot: metres it sits above the stance plane, given the foot's stance position. Null in the air.</summary>
         public delegate double FootLift(bool left, Vec ankle);
 
@@ -172,7 +185,7 @@ namespace Ski.Sim.Pose
 
             _used = 0;
             var want = Target(s, style, cue);
-            var tau = !s.Grounded ? 0.1 : s.LandT < 0.3 || (cue is { } c0 && c0.W > 0.3) ? 0.06 : 0.12;
+            var tau = s.Spring > .2 ? 0.045 : !s.Grounded ? 0.1 : s.LandT < 0.3 || (cue is { } c0 && c0.W > 0.3) ? 0.06 : 0.12;
             if (_shown == null) _shown = _shownStore.CopyFrom(want);
             else _shown.Blend(_shown, want, 1 - Math.Exp(-dt / tau));
 
@@ -195,7 +208,7 @@ namespace Ski.Sim.Pose
                 J[Skeleton.RAnkle].Y += Clamp(footLift(false, J[Skeleton.RAnkle]), -0.45, 0.5);
             }
 
-            var squat = s.Grounded ? Clamp((s.Load - 1) * 0.1, -0.03, 0.22) : 0;
+            var squat = s.Grounded ? Clamp((s.Load - 1) * 0.1, -0.03, 0.22) + 0.2 * s.Charge : -0.1 * s.Spring;
             var back = -0.16 * s.Backseat;
             foreach (var k in Upper) { J[k].Y -= squat; J[k].Z += back; }
 
@@ -204,6 +217,9 @@ namespace Ski.Sim.Pose
                 var pitch = Math.Atan2(up.Z, up.Y);
                 PitchAbout(J, Upper, 0, 0, Clamp(Stand * pitch, -0.5, 0.5));
             }
+            // Wound up, the arms are drawn back behind the hips; let go, they are flung out and up: what shows from above.
+            if (s.Charge > 0) { Arm(true, new Vec(.45, -.35, -.85), .85 * Smooth(0, .8, s.Charge)); Arm(false, new Vec(-.45, -.35, -.85), .85 * Smooth(0, .8, s.Charge)); }
+            else if (s.Spring > .02) { Arm(true, new Vec(.8, .6, .15), Smooth(0, .6, s.Spring)); Arm(false, new Vec(-.8, .6, .15), Smooth(0, .6, s.Spring)); }
             var spine = J[Skeleton.Neck] - J[Skeleton.Pelvis];
             var lean = Math.Atan2(spine.Z, spine.Y);
             var most = LeanMax[0] + (LeanMax[1] - LeanMax[0]) * Clamp(Math.Max(s.Tuck, s.Grounded ? 0 : 0.5), 0, 1);

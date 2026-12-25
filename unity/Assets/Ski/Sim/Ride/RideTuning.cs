@@ -35,6 +35,14 @@ namespace Ski.Sim.Ride
         public double SpinRoom = .9;
         /// <summary>Multiplies the lift-off speed of a jump (playtest 5).</summary>
         public double PopGain = 1;
+        /// <summary>How much longer than the web's a crouch takes to charge (playtest 8): long enough to watch it fill.</summary>
+        public double ChargeTime = 1;
+        /// <summary>A full charge, as a share of the web's full pop; 0 is the web's own jump. Above 0 the charge is shown
+        /// (<see cref="RiderState.Charge"/>, <see cref="RiderState.Spring"/>), builds from a hop to this, and is not lost
+        /// when the jump is flicked out of it.</summary>
+        public double ChargeGain;
+        /// <summary>What a crouch let go at once jumps, as a share of the web's full pop.</summary>
+        public const double ChargeLeast = .5;
         /// <summary>The race ski's hook damping and quick release (<see cref="SkiRide.Hook"/>).</summary>
         public bool RaceHook;
 
@@ -45,7 +53,7 @@ namespace Ski.Sim.Ride
         {
             // Deeper to look at, no slower: the drag goes down as the skis go deeper.
             PowderGain = 1.3, PowderDragGain = 0.66, FloatGain = 0.9, PowderBlend = 4,
-            PopGain = 1.4, SpinRoom = 1.25,
+            PopGain = 1.4, SpinRoom = 1.25, ChargeTime = 1.8, ChargeGain = 1.3,
         };
 
         /// <summary>The feel the rider rides: <paramref name="from"/> (what the feel panel edits) paced, into
@@ -71,6 +79,7 @@ namespace Ski.Sim.Ride
             into.DropGravity *= air;
             into.AirDrag *= p;
             into.PopSpeed *= p * PopGain;
+            into.PopCharge *= ChargeTime;
             // A landing's speed into the snow goes as the root of the air's gravity.
             into.CrashImpact *= Math.Pow(p, 0.75);
             into.RockCrash *= p;

@@ -16,7 +16,7 @@ namespace Ski.Game
         /// <summary>Made on first use: <see cref="SkiGame"/> builds its input in a field initializer, where iOS refuses
         /// Screen.dpi. The web's thresholds are CSS pixels; a phone's CSS pixel is about a 160-dpi pixel.</summary>
         public ShellTouch Touch => touch ??= MobileTier.Phone
-            ? new ShellTouch(PixelScale()) { FlickPx = ShellTouch.PhoneFlickPx, FlickHold = ShellTouch.PhoneFlickHold, FlickBase = ShellTouch.PhoneFlickBase }
+            ? new ShellTouch(PixelScale()) { FlickPx = ShellTouch.PhoneFlickPx, FlickHold = ShellTouch.PhoneFlickHold, FlickBase = ShellTouch.PhoneFlickBase, LetGo = ShellTouch.PhoneLetGo }
             : new ShellTouch(PixelScale());
 
         static double PixelScale()

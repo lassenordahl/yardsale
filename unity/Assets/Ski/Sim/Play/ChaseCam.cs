@@ -78,6 +78,24 @@ namespace Ski.Sim.Play
         /// slope (beyond the web game, which is landscape).</summary>
         public double Fov = 32;
 
+        // --- the jump (beyond the web game; all 0 is the web's camera) ---
+        /// <summary>How high the skier is off the snow below (mountain units), and how full the crouch's charge is.</summary>
+        public double Air, Charge;
+        /// <summary>The most of a flight the camera leaves to be seen (mountain units): it stays down by the snow while the
+        /// skier rises toward it, and follows only what is over this.</summary>
+        public const double Seen = 1.6 * Units.Metre;
+        /// <summary>How much closer a full charge draws the camera, as a share of its distance.</summary>
+        public const double LeanIn = .1;
+        /// <summary>How much closer a high flight brings it: the skier comes up at the lens and grows.</summary>
+        public const double Closer = .2;
+        double below, lean, near, kick, kicked;
+
+        /// <summary>A knock back (a launch) or in (a landing, under 0), as a share of the camera's distance; gone in a moment.</summary>
+        public void Kick(double by) => kick = Math.Max(-.12, Math.Min(.16, by));
+
+        /// <summary>How far the camera stays under a skier that high up.</summary>
+        public static double StaysBelow(double air) => air <= 0 ? 0 : Seen * (1 - Math.Exp(-air / Seen));
+
         public ChaseCam(CameraSettings cam) { Cam = cam; Distance = cam.Distance; }
 
         /// <summary>
@@ -116,6 +134,7 @@ namespace Ski.Sim.Play
         {
             Angle = Math.Atan2(wp.X, wp.Z);
             CamY = wp.Y;
+            below = lean = near = kick = kicked = 0;
             init = true;
             Distance = Math.Min(14, Math.Max(1, Cam.Distance));
         }
@@ -128,7 +147,12 @@ namespace Ski.Sim.Play
             else
             {
                 if (r > .25) Angle += WrapAngleDelta(Math.Atan2(wp.X, wp.Z), Angle) * Ease(dtMs, 120);
-                CamY += (wp.Y - CamY) * Ease(dtMs, 60);
+                below += (StaysBelow(Air) - below) * Ease(dtMs, 110);
+                CamY += (wp.Y - below - CamY) * Ease(dtMs, 60);
+                lean += (Charge - lean) * Ease(dtMs, Charge > lean ? 120 : 60);
+                near += (Closer * Air / (Air + 3 * Units.Metre) - near) * Ease(dtMs, 180);
+                kick -= kick * Ease(dtMs, 170);
+                kicked += (kick - kicked) * Ease(dtMs, 35);
             }
             var gap = Cam.Distance - Distance;
             Distance = Math.Abs(gap) < 1e-4 ? Cam.Distance : Distance + gap * Ease(dtMs, 75);
@@ -137,8 +161,9 @@ namespace Ski.Sim.Play
             double tilt = Cam.Tilt * Math.PI / 180, around = Angle + Cam.Orbit * Math.PI / 180;
             var reach = Math.Min(3, 1 / Math.Sin(tilt)) * Math.Max(1, Math.Tan(Cam.Lens * Math.PI / 360) / Math.Tan(16 * Math.PI / 180));
             StreamRadius = Distance * Math.Max(.87, Math.Min(2, .5 * aspect)) * reach;
-            var offset = Distance * Math.Cos(tilt);
-            Eye = new V3(wp.X + offset * Math.Sin(around), CamY + Distance * Math.Sin(tilt), wp.Z + offset * Math.Cos(around));
+            var away = Distance * (1 - LeanIn * lean - near + kicked);
+            var offset = away * Math.Cos(tilt);
+            Eye = new V3(wp.X + offset * Math.Sin(around), CamY + away * Math.Sin(tilt), wp.Z + offset * Math.Cos(around));
             Target = new V3(wp.X, CamY, wp.Z);
             var high = Math.Max(-.8, Math.Min(.8, .6 * Cam.High));
             Fov = Portrait.Fov(Cam.Lens, aspect);

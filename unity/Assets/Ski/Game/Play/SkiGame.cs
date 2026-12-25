@@ -41,6 +41,7 @@ namespace Ski.Game
         /// <summary>Beyond the web game: the time trial on the race courses, and its clock on the HUD.</summary>
         public RaceClock Race { get; private set; }
         HudRace hudRace;
+        readonly JumpFeel jump = new();
 
         public static SkiGame Create(double seed)
         {
@@ -131,6 +132,7 @@ namespace Ski.Game
             if (hud.Paused) return;
             var held = Input.Held();
             Session.Frame(dt, held, Chase.Angle, Chase.Cam.Orbit);
+            jump.Frame(Session, Chase);
             Ragdoll.Frame(dt);
             Race.Step(dt, Session.S.P.X * Units.Metre, Session.S.P.Z * Units.Metre);
             hudRace.Update();

@@ -23,6 +23,9 @@ namespace Ski.Sim.Ride
         public double RockSkid;
         /// <summary>The superpipe wall (+1 / -1) a launch is held to while in the air, or 0 (<see cref="IAirGuide"/>).</summary>
         public int PipeSide;
+        /// <summary>How full the crouch's charge is, 0 to 1, and the spring of a jump just made: its power, gone in a moment
+        /// (beyond the web game; both stay 0 with <see cref="RideTuning.Web"/>).</summary>
+        public double Charge, Spring;
         public double Backseat, CrouchTime, RockT, PoleT, Poling, SpinMomentum, SpinGoal;
         public double LandT = 9, RevertT, SpinOutT, StallT;
         public bool Rest, WasHiking, ArmSpin, ArmFlip, Tricked, Floaty;

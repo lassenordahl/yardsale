@@ -163,6 +163,22 @@ namespace Ski.Sim.Ride
             return false;
         }
 
+        bool Charges => Tune.ChargeGain > 0;
+
+        /// <summary>What a crouch held that long jumps with, as a share of a full pop.</summary>
+        double PopPower(double held)
+        {
+            var t = Math.Min(1, held / F.PopCharge);
+            return Charges ? Lerp(RideTuning.ChargeLeast, Tune.ChargeGain, t) : 0.4 + 0.6 * t;
+        }
+
+        /// <summary>A jump's event, and the spring the body shows.</summary>
+        void Popped(double power, double side = 0, bool late = false)
+        {
+            events.Add(new RideEvent { Type = RideEvent.Pop, Power = power, Side = side, Late = late });
+            if (Charges) s.Spring = Math.Min(1, power);
+        }
+
         void BeginAir(V3 f)
         {
             s.Grounded = false;
@@ -223,9 +239,11 @@ namespace Ski.Sim.Ride
             if (input.Jump && s.Stumble <= 0)
             {
                 double side = input.JumpSide, power = Clamp(input.JumpPower, 0.3, 1);
+                // Flicked out of a crouch: what was charged goes into it.
+                if (Charges && s.CrouchTime > 0.05) power = Math.Max(power, PopPower(s.CrouchTime));
                 var pop = F.PopSpeed * K.Ride.Pop * power * (side != 0 ? F.OneLegPop : 1);
                 s.V = new V3(vt.X + n.X * pop, vt.Y + n.Y * pop, vt.Z + n.Z * pop);
-                events.Add(new RideEvent { Type = RideEvent.Pop, Power = power, Side = side });
+                Popped(power, side);
                 s.CrouchTime = 0;
                 BeginAir(f);
                 s.ArmSpin = s.ArmFlip = s.Floaty = true;
@@ -263,10 +281,10 @@ namespace Ski.Sim.Ride
                 s.CrouchTime = 0;
                 if (held > 0.05)
                 {
-                    var power = 0.4 + 0.6 * Math.Min(1, held / F.PopCharge);
+                    var power = PopPower(held);
                     var pop = F.PopSpeed * K.Ride.Pop * power;
                     s.V = new V3(vt.X + n.X * pop, vt.Y + n.Y * pop, vt.Z + n.Z * pop);
-                    events.Add(new RideEvent { Type = RideEvent.Pop, Power = power });
+                    Popped(power);
                     BeginAir(f);
                     s.ArmSpin = s.ArmFlip = s.Floaty = true; // a jump you meant: what you are holding counts
                     return;
@@ -528,11 +546,11 @@ namespace Ski.Sim.Ride
                 if (input.Crouch) s.CrouchTime += h;
                 else
                 {
-                    var power = 0.4 + 0.6 * Math.Min(1, s.CrouchTime / F.PopCharge);
+                    var power = PopPower(s.CrouchTime);
                     if (s.CrouchTime > 0.05)
                     {
                         s.V.Y += F.PopSpeed * K.Ride.Pop * power;
-                        events.Add(new RideEvent { Type = RideEvent.Pop, Power = power, Late = true });
+                        Popped(power, late: true);
                         s.ArmSpin = s.ArmFlip = s.Floaty = true;
                     }
                     s.CrouchTime = 0;
@@ -712,9 +730,11 @@ namespace Ski.Sim.Ride
             if (s.LockT > 0) s.LockT -= h;
             s.LandT += h;
             s.Backseat = Toward(s.Backseat, 0, h, 0.35);
-            if (s.Crashed) return;
+            s.Spring = Toward(s.Spring, 0, h, 0.16);
+            if (s.Crashed) { s.Charge = 0; return; }
             if (s.Grounded) Ground(input, h);
             else Air(input, h);
+            s.Charge = Charges && !s.Crashed ? Math.Min(1, s.CrouchTime / F.PopCharge) : 0;
         }
 
         /// <summary>Seconds of input not yet stepped (under one 1/120 s sub-step): how far the picture should lead the state.</summary>
@@ -743,7 +763,7 @@ namespace Ski.Sim.Ride
             s.T = 0; s.P = new V3(x, Footprint(x, z, yaw), z); s.V = new V3(f.X * speed, f.Y * speed, f.Z * speed);
             s.Yaw = yaw; s.YawRate = 0; s.Grounded = true; s.Crashed = false; s.CrashReason = null;
             s.Steer = 0; s.Slide = 0; s.Tuck = 0; s.Edge = 0; s.Skid = 0; s.Beta = 0; s.Speed = speed; s.Load = 1; s.Sink = 0;
-            s.Pushing = 0; s.Hiking = 0; s.Wobble = 0; s.Stumble = 0; s.LockT = 0; s.HasNEase = false; s.Backseat = 0; s.CrouchTime = 0;
+            s.Pushing = 0; s.Hiking = 0; s.Wobble = 0; s.Stumble = 0; s.LockT = 0; s.HasNEase = false; s.Backseat = 0; s.CrouchTime = 0; s.Charge = 0; s.Spring = 0;
             s.RockT = 0; s.PoleT = 0; s.Poling = 0; s.SpinMomentum = 0; s.Rest = false; s.WasHiking = false; s.LandT = 9; s.RevertT = 0;
             s.SpinOutT = 0; s.StallT = 0; s.RockSkid = 0; s.PipeSide = 0; s.HasFelt = false;
             s.AirTime = 0; s.Pitch = 0; s.SpinRate = 0; s.PitchRate = 0; s.SpinTotal = 0; s.FlipTotal = 0; s.N = n;
