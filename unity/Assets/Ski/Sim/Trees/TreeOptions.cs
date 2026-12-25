@@ -19,8 +19,15 @@ namespace Ski.Sim.Trees
             new[] { "Watercolour", "Ink", "Dry brush" }, new[] { "Flame", "Corkscrew", "Combed" },
         };
 
-        public static bool Has(TreeStyle style) => (int)style >= First && (int)style < First + Options * Breeds;
+        public static bool Has(TreeStyle style) => style == TreeStyle.Laden || (int)style >= First && (int)style < First + Options * Breeds;
+        public static string NameOf(TreeStyle style) => style == TreeStyle.Laden ? "Laden" : $"{Names[((int)style - First) / Breeds]} / {BreedNames[((int)style - First) / Breeds][((int)style - First) % Breeds]}";
         public static TreeStyle Style(int option, int breed) => (TreeStyle)(First + Breeds * option + breed);
+
+        /// <summary>The forests offered in Settings. The owner liked option 7 best, so its three paints come first.</summary>
+        public static readonly (string Name, TreeStyle Style)[] Choices =
+        {
+            ("Brush", Style(6, 2)), ("Wash", Style(6, 0)), ("Ink", Style(6, 1)), ("Heaped", TreeStyle.Laden),
+        };
 
         sealed class Inks
         {
@@ -31,7 +38,7 @@ namespace Ski.Sim.Trees
         static readonly Inks Fir = new() { Deep = new uint[] { 0x14312f, 0x183a34, 0x122b30 }, Mid = new uint[] { 0x2c5f4c, 0x346a50, 0x27564a }, Lit = new uint[] { 0x5f8f68, 0x6c9a70, 0x528062 } };
         static readonly Inks Sage = new() { Deep = new uint[] { 0x2a4340, 0x304a44, 0x263c40 }, Mid = new uint[] { 0x57806a, 0x628b70, 0x4d7566 }, Lit = new uint[] { 0x9cb592, 0xa9bf9b, 0x8aa888 } };
         static readonly Inks Violet = new() { Deep = new uint[] { 0x232a4c, 0x2a2f54, 0x1f2a44 }, Mid = new uint[] { 0x2f5c66, 0x39666a, 0x3a5a72 }, Lit = new uint[] { 0x7fa77f, 0xc09a62, 0x6f9c8c } };
-        static readonly Inks Sumi = new() { Deep = new uint[] { 0x141c26, 0x18212c, 0x10181f }, Mid = new uint[] { 0x26343c, 0x2d3d44, 0x223038 }, Lit = new uint[] { 0x4c6266, 0x586f70, 0x43575e } };
+        static readonly Inks Sumi = new() { Deep = new uint[] { 0x14233a, 0x192a42, 0x101d30 }, Mid = new uint[] { 0x2a4258, 0x334c60, 0x243a50 }, Lit = new uint[] { 0x6d8795, 0x7d95a0, 0x5d7888 } };
         static readonly Inks Gold = new() { Deep = new uint[] { 0x5f3426, 0x6d3d28, 0x54302c }, Mid = new uint[] { 0xb06a2c, 0xc07a32, 0x9f5c2a }, Lit = new uint[] { 0xd9a857, 0xe2b768, 0xcb964a } };
 
         /// <summary>How a form stands: where its crown starts and how far it reaches, up the tree.</summary>
@@ -77,7 +84,8 @@ namespace Ski.Sim.Trees
 
         public static TreeShape Form(TreeStyle style, TreeForm form)
         {
-            int n = (int)style - First, option = n / Breeds, breed = n % Breeds;
+            var laden = style == TreeStyle.Laden;
+            int n = (int)style - First, option = laden ? 2 : n / Breeds, breed = laden ? 1 : n % Breeds;
             var k = new TreeKit(4211 + 131 * n + 17 * (int)form);
             var t = new Tree { K = k, P = Palette(option, breed) };
             if (form == TreeForm.Young) { t.Low = .07; t.Reach = .175; }
@@ -85,7 +93,8 @@ namespace Ski.Sim.Trees
             if (form == TreeForm.Pine) { t.Low = .34; t.Reach = .20; t.Dome = true; }
             if (form == TreeForm.Wind)
                 k.Bend = p => { var y = Math.Max(0, p.Y); return new V(p.X * (p.X < 0 ? .66 : 1.2) + .17 * y * y, p.Y - .05 * y * y, p.Z * .92); };
-            switch (option)
+            if (laden) Laden(t);
+            else switch (option)
             {
                 case 0: Puffs(t, breed); break;
                 case 1: Sprays(t, breed); break;
@@ -227,6 +236,47 @@ namespace Ski.Sim.Trees
             t.K.Lump(new V(0, .97, 0), .016, .035, .016, breed == 0 ? t.Lit : t.Snow, t.Mid, breed == 0 ? .3 : 1);
         }
 
+        /// <summary>The owner's first combination: 3B's skirts and brushed fringe, with 5A's snow heaped on every tier and
+        /// needle sprays showing from under it.</summary>
+        static void Laden(Tree t)
+        {
+            t.Trunk(.5, .021);
+            const int skirts = 5;
+            var turn = t.R() * 6;
+            for (var i = 0; i < skirts; i++)
+            {
+                double u = i / (double)skirts, r = t.Radius(u), step = (.95 - t.Low) / skirts;
+                double top = Math.Min(t.Y(u) + step * 1.42, .985), hem = t.Y(u) - .012;
+                var last = i == skirts - 1;
+                var inner = last ? .004 : t.Radius(u + .25) * .35;
+                double fall = (top - hem) / (r - inner);
+                // Where the skirt's cloth is, k of the way from its top to its hem.
+                V On_(double a, double k, double lift) => On(a, inner + (r * .88 - inner) * k, top + (hem + .012 - top) * k + lift);
+                t.K.Skirt(top, inner, hem + .012, r * .88, last ? t.Mid : t.Deep, t.Mid, t.Deep, 0, 6, .10, .2);
+                var tufts = 24 - 3 * i;
+                for (var j = 0; j < tufts; j++)
+                {
+                    var a = 2 * Math.PI * j / tufts + t.J(.09);
+                    t.K.Card(On_(a, .62, .012), Tilt(a, 1.05), Round(a), .055 + r * (.36 + .1 * t.R()), .012 + r * .15, .12, Stuff.Dab, t.Deep, j % 3 == 0 ? t.Lit : t.Mid, 0, TreeKit.Cushion(On(a, 1, 0), .6), j % 2 == 0);
+                }
+                // Heaps between the boughs: uneven, a gap here and there where one has slid off.
+                var heaps = i < 2 ? 6 : i < 4 ? 5 : 3;
+                turn += .5;
+                for (var j = 0; j < heaps; j++)
+                {
+                    var a = turn + 2 * Math.PI * j / heaps + t.J(.16);
+                    var wide = Math.PI * r * .66 / heaps * (1.0 + t.J(.16));
+                    var k = last ? .5 : .60 + t.J(.05);
+                    for (var s = -1; s <= 1; s++)
+                        t.K.Card(On_(a + s * .75 * wide / (r * .7), k + .10, .020), Tilt(a + s * .4, .72 * fall), Round(a + s * .4), .040 + .42 * r, .012 + .13 * r, .16, Stuff.Needles, t.Mid, t.Lit, .2, TreeKit.Cushion(On(a, 1, 0), .8), s == 0);
+                    if (t.R() < .13 && !last) continue;
+                    t.K.Heap(On_(a, k, .020), a, fall * .8, .026 + .30 * r, wide, .020 + .13 * r, t.Snow, 0x9db3d3, i < 2 ? 2 : 1);
+                }
+            }
+            t.Tip(t.Mid, .87, .036);
+            t.K.Heap(new V(.004, .955, 0), 0, .3, .020, .020, .022, t.Snow, 0x9db3d3);
+        }
+
         /// <summary>4. A solid heart under brushed feathers: the two together.</summary>
         static void Feathered(Tree t, int breed)
         {
@@ -353,24 +403,28 @@ namespace Ski.Sim.Trees
                 {
                     // Pools lying on the slope of the crown, pale ones over dark.
                     var white = t.R() < .22;
-                    var at = On(a, r * .62, y + .075);
-                    t.K.Card(at, Tilt(a + t.J(.3), 1.25 + t.J(.3)), Round(a), .085 + .55 * r, .034 + .34 * r, .1, Stuff.Wash, white ? t.Snow : t.Mid, white ? 0xdfe8f0u : i % 4 == 1 ? 0x5f8aa6u : i % 2 == 0 ? t.Lit : t.Mid, white ? 1 : .10, TreeKit.Cushion(at, .6), i % 2 == 0);
+                    var at = On(a, r * .62, y + .075 - .07 * u * u);
+                    var size = .70 + .65 * t.R();
+                    t.K.Card(at, Tilt(a + t.J(.4), 1.15 + t.J(.45)), Round(a + t.J(.35)), (.085 + .55 * r) * size, (.030 + .28 * r) * size, .1, Stuff.Wash, white ? t.Snow : i % 3 == 0 ? t.Deep : t.Mid, white ? 0xdfe8f0u : i % 4 == 1 ? 0x5f8aa6u : i % 2 == 0 ? t.Lit : t.Mid, white ? 1 : .10, TreeKit.Cushion(at, .6), i % 2 == 0);
                 }
                 else if (breed == 1)
                 {
                     // A few flat pulls of ink to each side with the paper left between them.
                     var at = On(a, r * .04, y + .03);
-                    t.K.Card(at, Tilt(a, .42), Round(a), r * (1.02 + t.J(.12)), .014 + .22 * r, .16, Stuff.Dry, t.Deep, t.Mid, 0, TreeKit.Cushion(On(a, 1, 0), .4));
+                    t.K.Card(at, Tilt(a, .42), Round(a), r * (1.02 + t.J(.12)), .014 + .22 * r, .16, Stuff.Dry, t.Deep, i % 3 == 1 ? t.Mid : t.Lit, 0, TreeKit.Cushion(On(a, 1, 0), .4));
                     if (i % 3 == 0) t.K.Card(at.AddScaled(new V(0, 1, 0), .022), Tilt(a, .36), Round(a), r * .92, .012 + .24 * r, .16, Stuff.Dry, t.Snow, t.Snow, 1, TreeKit.Cushion(On(a, 1, 0), 1));
                 }
                 else
                 {
-                    var at = On(a, r * .52, y + .075);
+                    var at = On(a, r * .52, y + .075 - .07 * u * u);
                     var white = t.R() < .2;
                     t.K.Card(at, Tilt(a + t.J(.15), 1.45), Round(a), .07 + .46 * r, .016 + .13 * r, .05, Stuff.Dry, white ? 0xc3d2e4u : i % 3 == 0 ? t.Mid : t.Deep, white ? t.Snow : i % 2 == 0 ? t.Lit : t.Mid, white ? 1 : .12, TreeKit.Cushion(at, .5), i % 2 == 0);
                 }
             }
-            for (var j = 0; j < 3; j++) t.K.Card(new V(0, 1.0, 0), new V(Math.Cos(j * 2.1) * .14, -1, Math.Sin(j * 2.1) * .14), Round(j * 2.1), .17, .024, 0, breed == 0 ? Stuff.Wash : Stuff.Dry, t.Mid, t.Mid, .3, TreeKit.Cushion(Out(j * 2.1)));
+            // The leader: a point under the last few strokes.
+            t.Tip(breed == 1 ? t.Deep : t.Mid, breed == 1 ? .90 : .85, breed == 1 ? .018 : .034);
+            for (var j = 0; j < 4; j++)
+                t.K.Card(On(j * 1.6, .010, .965 - .02 * (j % 2)), Tilt(j * 1.6, 2.6), Round(j * 1.6), .10, .017, 0, breed == 0 ? Stuff.Wash : Stuff.Dry, t.Deep, j == 1 ? t.Snow : t.Mid, j == 1 ? 1 : .1, TreeKit.Cushion(Out(j * 1.6)));
         }
 
         /// <summary>8. Drawn in long turning strokes, after Van Gogh's cypresses.</summary>

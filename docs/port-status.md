@@ -1345,7 +1345,7 @@ feel, and whether the bigger kickers throw too far.
 ## Tree options — eight ways to make a tree, three breeds of each (2026-12-25, Mac)
 
 The owner asked for trees nearer to [TreeGen](https://github.com/SamG-Coder/treegen-native)'s, "a mixture of being more solid
-and more fluffy and painted", as options to pick from and combine. The game still plants Boughs until they choose.
+and more fluffy and painted", as options to pick from and combine.
 
 - `TreeKit` has the pieces: solids (lumps, skirts, knife slabs, limbs) and brushed cards (needles, dabs, washes, dry brush),
   cut out and lit by `TreePaint.hlsl`. From TreeGen come two ideas, no code: foliage as sprays, dark at the socket and light
@@ -1358,3 +1358,10 @@ and more fluffy and painted", as options to pick from and combine. The game stil
 ![options 1 to 4](captures/tree-options-1.jpg)
 ![options 5 to 8](captures/tree-options-2.jpg)
 ![all 24 from skiing distance](captures/tree-options-far.jpg)
+
+**Picked** (2026-12-25): the owner first asked for 3B's shape with 5A's snow (`Laden`), then liked option 7 best. The forest is
+now 7C (Brush), and Settings has **Trees**: Brush, Wash, Ink (7C, 7A, 7B) and Heaped (`Laden`), swapped where they stand and
+kept (`ski-trees.json`). Option 7 was reworked after the boards above: pointed tops, watercolour in uneven, bleeding pools,
+ink blue-black that thins to grey. Boughs is still there as `-ski-trees 0`.
+
+![Wash, Ink, Brush and Heaped](captures/tree-choices.jpg)

@@ -54,6 +54,7 @@ namespace Ski.Game
             var only = LaunchArgs.Value("-ski-only", "");
             var styles = new List<int> { 0 };
             for (var i = 0; i < Ski.Sim.Trees.TreeOptions.Options * Ski.Sim.Trees.TreeOptions.Breeds; i++) styles.Add(Ski.Sim.Trees.TreeOptions.First + i);
+            styles.Add((int)Ski.Sim.Trees.TreeStyle.Laden);
             foreach (var style in styles)
             {
                 if (only != "" && Array.IndexOf(only.Split(','), style.ToString()) < 0) continue;

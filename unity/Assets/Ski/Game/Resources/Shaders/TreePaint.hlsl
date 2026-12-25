@@ -40,8 +40,8 @@ float2 TreeMask(float4 e)
     {
         float2 q = float2(u, 2. * v - 1.);
         float a = atan2(q.y, q.x);
-        float edge = .93 - .26 * TreeNoise(float2(a * 1.6 + 5., seed)) - length(q);
-        return float2(edge, .55 * (TreeNoise(q * 1.7 + seed) - .5) - 1.5 * smoothstep(.12, .02, edge));
+        float edge = .95 - .24 * TreeNoise(float2(a * 1.6 + 5., seed)) - .13 * TreeNoise(float2(a * 5. + 20., seed)) - length(q);
+        return float2(edge, 1.5 * (TreeNoise(q * 1.7 + seed) - .5) + .5 * (TreeNoise(q * 6. + seed) - .5) - 1.5 * smoothstep(.12, .02, edge));
     }
     // dry: streaks that break up as the brush runs out
     float streak = TreeNoise(float2(u * 11. + seed, v * 1.7 + seed));

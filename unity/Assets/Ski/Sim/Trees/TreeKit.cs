@@ -124,6 +124,28 @@ namespace Ski.Sim.Trees
             for (var t = 0; t < idx.Length; t += 3) Tri(first + idx[t], first + idx[t + 1], first + idx[t + 2]);
         }
 
+        /// <summary>A heap of snow lying on a slope that falls away from the trunk: fat in the middle, thin at its uneven
+        /// edge, blue underneath. <paramref name="along"/> is half its length down the slope, <paramref name="wide"/> half its width.</summary>
+        public void Heap(V c, double angle, double fall, double along, double wide, double thick, uint ink, uint under, int level = 1)
+        {
+            var (at, idx, parent) = Balls[level - 1];
+            var first = shape.Count;
+            double seed = R(), a = R() * 9, b = R() * 9;
+            V down = new V(Math.Cos(angle), -fall, Math.Sin(angle)).Normalize(), side = new(-Math.Sin(angle), 0, Math.Cos(angle));
+            var up = side.Cross(down);
+            if (up.Y < 0) up = new V(-up.X, -up.Y, -up.Z);
+            foreach (var p in at)
+            {
+                var edge = 1 + .16 * Math.Sin(3 * Math.Atan2(p.Z, p.X) + a) + .09 * Math.Sin(5 * Math.Atan2(p.Z, p.X) + b);
+                var lift = p.Y > 0 ? p.Y : .35 * p.Y;
+                var q = c.AddScaled(down, p.X * along * edge).AddScaled(side, p.Z * wide * edge).AddScaled(up, lift * thick);
+                var n = new V(0, 0, 0).AddScaled(down, p.X * .55).AddScaled(side, p.Z * .55).AddScaled(up, .25 + p.Y);
+                Add(q, n, Mix(under, ink, Math.Min(1, Math.Max(0, .75 + 1.4 * p.Y))), p.X, .5 + .5 * p.Y, Stuff.Soft, 1, seed);
+            }
+            for (var i = 0; i < at.Length; i++) shape.Cluster[first + i] = first + parent[i];
+            for (var t = 0; t < idx.Length; t += 3) Tri(first + idx[t], first + idx[t + 1], first + idx[t + 2]);
+        }
+
         /// <summary>A skirt round the trunk from one ring down to a scalloped hem, turned under in the dark.</summary>
         public void Skirt(double y0, double r0, double y1, double r1, uint ink, uint hem, uint under, double snow, int lobes = 7, double scallop = .14, double flare = .25, int sides = 28, double lift = 0)
         {

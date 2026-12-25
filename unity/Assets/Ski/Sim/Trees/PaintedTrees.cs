@@ -16,6 +16,8 @@ namespace Ski.Sim.Trees
         Ghosts,
         Web,
         // 10 to 33: TreeOptions, eight ways to make a tree in three breeds each.
+        /// <summary>The owner's pick of those: 3B's fringed skirts laden with 5A's heaped snow.</summary>
+        Laden = 40,
     }
 
     /// <summary>
