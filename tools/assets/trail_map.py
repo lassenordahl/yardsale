@@ -13,7 +13,9 @@ runs down the middle under the summit, and for
 the trail map from high in front, where every drop shows: every ridge, cliff, hut and lake where it is. This paints that picture: thousands of brush strokes that follow the fall of the slope, wide to
 fine, the last of them where the painting is still furthest from the mountain, under a brushed sky; then the runs at
 their real width, the lakes, the lifts, and a little tree for each tree (map.json says where). The strokes are the same
-in every palette, only the paint changes. pins.json is where each drop is, for the menu.
+in every palette, only the paint changes. The title's mountain is
+lit from the left, from its own shape (relief.bin), and its summit is re-made as a rocky peak (CREST, RIBS): the game's own
+ends in a smooth spike. pins.json is where each drop is, for the menu.
 """
 import json
 import math
@@ -52,24 +54,140 @@ def step(a, b, x):
     return t * t * (3 - 2 * t)
 
 
-def relief(path):
-    """How squarely the mountain faces a light on the picture's left, as the eye sees it: the grid's squares, far to near."""
-    grid = np.fromfile(path, np.float32).reshape(-1, 4)
-    n = int(round(math.sqrt(len(grid))))
-    grid = grid.reshape(n, n, 4)
-    x, y, far, face = (grid[..., k] for k in range(4))
-    img = Image.new("F", (W, H), 0)
-    draw = ImageDraw.Draw(img)
-    mid = (far[:-1, :-1] + far[1:, 1:]) / 2
-    for k in np.argsort(-mid, axis=None):
-        j, i = divmod(int(k), n - 1)
-        if mid[j, i] < 120:  # under the eye: out of the picture, and too near to be drawn as a flat square
-            continue
-        ring = [(float(x[b, a]) * W, float(y[b, a]) * H) for b, a in ((j, i), (j, i + 1), (j + 1, i + 1), (j + 1, i))]
-        if max(p[0] for p in ring) < 0 or min(p[0] for p in ring) > W or min(p[1] for p in ring) > H:
-            continue
-        draw.polygon(ring, fill=float(face[j:j + 2, i:i + 2].mean()))
-    return np.asarray(img, np.float32)
+# The summit as it is painted. The mountain's own ends in a smooth spike some 27 m high; a trail map's painter would give it
+# the top it ought to have. Ridge lines, in metres across the picture, toward the eye, and down from the summit.
+CREST = [(-128, -8, -112), (-92, -4, -78), (-66, 2, -57), (-52, 0, -41), (-41, -2, -37), (-31, 2, -40), (-19, 0, -23), (-9, 1, -9), (-3, 0, -1), (3, 0, 0), (9, -1, -8),
+         (17, 1, -21), (23, 0, -25), (30, 0, -20), (37, 1, -27), (47, 0, -44), (62, -3, -50), (78, -2, -66), (104, -6, -88), (132, -8, -116)]
+RIBS = [CREST, [(1, 0, 0), (-5, 14, -17), (-3, 30, -34), (-12, 52, -56), (-9, 82, -84), (-16, 120, -120)],
+        [(30, 0, -20), (35, 16, -36), (33, 34, -52), (44, 60, -75), (47, 100, -108)],
+        [(-41, -2, -37), (-46, 18, -52), (-43, 38, -67), (-56, 66, -90), (-60, 110, -124)],
+        [(62, -3, -50), (72, 22, -70), (78, 56, -98), (90, 100, -130)], [(12, -1, -12), (15, 18, -34), (13, 36, -53), (17, 60, -74)]]
+
+
+def rough(x, y, cell, rng):
+    """Smooth noise over metres, -1 to 1."""
+    n = 64
+    grid = rng.random((n, n)) * 2 - 1
+    u, v = (x / cell) % n, (y / cell) % n
+    i, j = np.floor(u).astype(int), np.floor(v).astype(int)
+    fu, fv = u - i, v - j
+    fu, fv = fu * fu * (3 - 2 * fu), fv * fv * (3 - 2 * fv)
+    g = lambda a, b: grid[(j + b) % n, (i + a) % n]
+    return (g(0, 0) * (1 - fu) + g(1, 0) * fu) * (1 - fv) + (g(0, 1) * (1 - fu) + g(1, 1) * fu) * fv
+
+
+def crown(grid, right, toward):
+    """The summit grid with its top re-made: each rib a sharp edge between two faces, broken up as rock breaks."""
+    rng = np.random.default_rng(6)
+    top = grid.reshape(-1, 3)[np.argmax(grid[..., 1])]
+    off = grid - top
+    a, b, old = off @ right, off @ toward, off[..., 1]
+    away = np.hypot(a, b)
+    a2, b2 = a + 3.5 * rough(a, b, 17, rng) + 1.5 * rough(a, b, 6, rng), b + 3.5 * rough(a, b, 15, rng)
+    high = np.full(old.shape, -1e9)
+    for rib in RIBS:
+        for (a0, b0, y0), (a1, b1, y1) in zip(rib, rib[1:]):
+            da, db = a1 - a0, b1 - b0
+            t = np.clip(((a2 - a0) * da + (b2 - b0) * db) / (da * da + db * db), 0, 1)
+            d = np.hypot(a2 - a0 - da * t, b2 - b0 - db * t)
+            high = np.maximum(high, y0 + (y1 - y0) * t - d * 1.25 - .012 * d * d)
+    # The mountain under it, its spike taken off.
+    under = np.minimum(old, -30 - .62 * away)
+    jag = 2.6 * (1 - 2 * np.abs(rough(a, b, 11, rng))) + 1.2 * (1 - 2 * np.abs(rough(a, b, 4.5, rng)))
+    made = np.maximum(high + jag, under)
+    keep = step(85, 128, away)
+    new = grid.copy()
+    new[..., 1] = top[1] + made * (1 - keep) + np.maximum(old, made * (1 - keep) + old * keep) * keep
+    return new, step(1.0, 4.0, np.abs(new[..., 1] - grid[..., 1])), rough(a, b, 13, rng) * .6 + rough(a, b, 5, rng) * .4
+
+
+class Shape:
+    """The mountain as the eye sees it (relief.bin), its summit re-made: for each pixel how squarely it faces a light on
+    the picture's left, whether it is the new summit's, how much of that is bare rock; and where the old summit's things go."""
+
+    def __init__(self, folder, lens):
+        raw, at, grids = (folder / "relief.bin").read_bytes(), 0, []
+        while at < len(raw):
+            n = int(np.frombuffer(raw, np.int32, 1, at)[0])
+            grids.append(np.frombuffer(raw, np.float32, n * n * 3, at + 4).reshape(n, n, 3).astype(np.float64))
+            at += 4 + n * n * 12
+        lens = np.array(lens).reshape(4, 4)
+        right = lens[0, :3] / np.linalg.norm(lens[0, :3])
+        toward = -lens[3, :3] * (1, 0, 1)
+        toward /= np.linalg.norm(toward)
+        light = -right * .78 + toward * .28 + np.array([0, .56, 0])
+        light /= np.linalg.norm(light)
+
+        def see(g):
+            q = g @ lens[:, :3].T + lens[:, 3]
+            return (q[..., 0] / q[..., 3] * .5 + .5) * W, (.5 - q[..., 1] / q[..., 3] * .5) * H, q[..., 3]
+
+        whole, fine = grids
+        made, new, veins = crown(fine, right, toward)
+        self.old, self.new = see(fine), see(made)
+        # What stood on the old summit goes with the lie of the new one, not with every tooth of it.
+        self.shift = [blur((n - o).astype(np.float32), 26) for n, o in zip(self.new[:2], self.old[:2])]
+        half = np.abs(fine[..., 0]).max() - 1
+        cells = []
+        for g, extra in ((whole, None), (made, (new, veins))):
+            x, y, far = see(g)
+            across, down = np.gradient(g, axis=1), np.gradient(g, axis=0)
+            up = np.cross(across, down)
+            up /= np.linalg.norm(up, axis=-1, keepdims=True) + 1e-9
+            up *= np.where(up[..., 1:2] < 0, -1, 1)
+            ok = np.isfinite(x[:-1, :-1] + x[1:, 1:] + x[1:, :-1] + x[:-1, 1:]) & (far[:-1, :-1] > 120)
+            if extra is None:
+                ok &= ~((np.abs(g[:-1, :-1, 0]) < half) & (np.abs(g[:-1, :-1, 2]) < half))
+            j, i = np.nonzero(ok)
+            ring = np.stack([np.stack([v[j + b, i + a] for b, a in ((0, 0), (0, 1), (1, 1), (1, 0))], 1) for v in (x, y)], -1)
+            steep = up[..., 1]
+            rock = np.zeros_like(steep) if extra is None else step(.60, .47, steep + .15 * extra[1]) * extra[0]
+            cells.append((ring, far[j, i], (up @ light)[j, i], np.zeros(len(j)) if extra is None else extra[0][j, i], rock[j, i]))
+        ring, far, face, new, rock = (np.concatenate([c[k] for c in cells]) for k in range(5))
+        img = Image.new("I", (W, H), 0)
+        draw = ImageDraw.Draw(img)
+        inside = (ring[..., 0].max(1) > 0) & (ring[..., 0].min(1) < W) & (ring[..., 1].min(1) < H)
+        for k in np.argsort(-far):
+            if inside[k]:
+                draw.polygon(ring[k].ravel().tolist(), fill=int(k) + 1)
+        index = np.asarray(img)
+        self.land = index > 0
+        self.face, self.top, self.rock = (np.where(self.land, v[index - 1], 0).astype(np.float32) for v in (face, new, rock))
+
+    def shifted(self, q):
+        """How far a place on the old summit has gone, in pixels; none if it is not on it to be seen."""
+        x, y, far = self.old
+        d = np.hypot(x - q[0] * W, y - q[1] * H) + (far - far.min()) * .004
+        k = np.unravel_index(np.argmin(d), d.shape)
+        return None if math.hypot(x[k] - q[0] * W, y[k] - q[1] * H) > 9 else (self.shift[0][k], self.shift[1][k])
+
+    @staticmethod
+    def by(q, d):
+        """x and y moved by d; and in a run's points (x, y, metre, and its two edges) the edges with them."""
+        dx, dy = d[0] / W, d[1] / H
+        edges = [v + (dx if n % 2 == 0 else dy) for n, v in enumerate(q[3:])] if len(q) == 7 else q[3:]
+        return [q[0] + dx, q[1] + dy, *q[2:3], *edges]
+
+    def move(self, q):
+        return q if q is None else self.by(q, self.shifted(q) or (0, 0))
+
+    def move_line(self, line):
+        """A run or a lift, all of a piece: no point of it leaps where the ridge hid the ground under it."""
+        there = [n for n, q in enumerate(line) if q]
+        if len(there) < 2:
+            return line
+        found = [(n, d) for n, d in ((n, self.shifted(line[n])) for n in there) if d]
+        if not found:
+            return line
+        at = np.arange(len(line))
+        wide = max(3, len(line) // 6 | 1)
+        out = []
+        for axis in (0, 1):
+            v = np.pad(np.interp(at, [n for n, _ in found], [d[axis] for _, d in found]), wide, "edge")
+            v = np.array([np.median(v[k - wide // 2:k + wide // 2 + 1]) for k in range(wide, len(v) - wide)])
+            v = np.convolve(np.pad(v, wide // 2, "edge"), np.ones(wide) / wide, "valid")
+            out.append(v)
+        return [q and self.by(q, (out[0][n], out[1][n])) for n, q in enumerate(line)]
 
 
 class Canvas:
@@ -124,16 +242,29 @@ def main():
 
     light = shot @ np.array([.3, .59, .11], np.float32)
     warm = shot[..., 0] - shot[..., 2]
+    title = view == "title"
+    if title:
+        shape = Shape(folder, data["lens"])
+        # The new summit against the sky, and no trace of the old.
+        about = np.zeros(W, bool)
+        about[np.nonzero(shape.top.max(0) > .2)[0]] = True
+        sky = np.where(about[None, :], ~shape.land, sky)
+        ridge = np.where(about, np.argmax(~sky, 0), ridge)
+        data["pins"]["Summit"] = shape.move(data["pins"]["Summit"])
+        data["trees"] = [shape.move(q) for q in data["trees"]]
+        for kind in ("lifts", "runs"):
+            data[kind] = [shape.move_line(line) for line in data[kind]]
+        light = np.where(shape.top > .02, .95, light)
+        warm = np.where(shape.top > .02, .06, warm)
     # Rock (and every built thing) is what is neither the snow's cream nor its blue shade: warm, or dark.
     rock = np.clip(step(.15, .24, warm) + step(.50, .40, light) + step(.035, .08, warm) * step(.91, .82, light), 0, 1) * ~sky
     rock = blur(rock, 1.5)
     snow = np.where(rock > .3, blur(np.where(rock > .3, .82, light), 14), light)
     lit = np.clip((np.where(sky, .8, snow) - .46) / (.985 - .46), 0, 1)
     lit = np.clip(lit + .55 * (lit - blur(lit, 26)), 0, 1)  # the form a little stronger than the light makes it
-    title = view == "title"
     if title:
         # Lit from the left: a face in the sun, a face in blue shade, and every rib between them.
-        face = blur(relief(folder / "relief.bin"), 2)
+        face = blur(shape.face, 1.6)
         form = step(.12, .74, face + .9 * (face - blur(face, 40)))
         lit = np.clip(lit * (.16 + .84 * form), 0, 1)
     depth = np.clip((yy - ridge[None, :]) / (H - ridge[None, :] + 1), 0, 1)
@@ -146,6 +277,11 @@ def main():
     # The rock as it is, leaning to the palette's; a little deeper, as paint goes.
     stone = np.clip((shot[:, :, None, :] - .5) * 1.12 + .44, 0, 1) * .72 + P("Rock") * .28
     target = mix(target, stone, rock)
+    if title:
+        # The summit's own rock: its colour from the palette, light and dark from the form, veined down its faces.
+        vein = .82 + .36 * noise(W, H, 5, rng)
+        bare = (P("Rock") * .74 + P("Deep") * .22) * (.42 + .86 * form)[..., None, None] * vein[..., None, None] + P("Deep") * .10 * (1 - form)[..., None, None]
+        target = mix(target, np.clip(bare, 0, 1), blur(shape.rock, 1.3) * ~sky)
     # The valley falls away into blue shade, where the buttons go.
     target = mix(target, P("Deep") * .6 + P("Shade") * .4, .55 * step(.62, 1, depth))
 
@@ -170,8 +306,10 @@ def main():
     target = mix(target, P("Snow") * .80 + P("Shade") * .20, groomed * .8 * (1 - rock))
     lakes = [m for m in (polygon(ring) for ring in data["lakes"]) if m is not None]
     water = P("Accent") * .55 + P("Deep") * .15
+    still = np.zeros((H, W), bool)
     for m in lakes:
         target = mix(target, water, blur(m, 1.2))
+        still |= blur(m, 5) > .04
 
     # Sky: washes side to side, darker up top, banks of cloud behind the ridge.
     t = np.clip(yy / (H * .40), 0, 1)
@@ -192,7 +330,7 @@ def main():
     # Which way the strokes lie: down the fall of the slope, which on this cone fans out from the summit; across, in the sky.
     top = data["pins"]["Summit"]
     sx, sy = top[0] * W, top[1] * H
-    soft = blur(light, 10)
+    soft = blur(lit * .45, 8) if title else blur(light, 10)
     gy, gx = np.gradient(soft)
     # Wide to fine; the finest go where the picture is still furthest from the mountain (its cliffs, huts and gullies).
     for long, wide, count in ((60, 17, 2200), (34, 9, 6500), (19, 4.6, 14000), (11, 2.6, 26000), (6, 1.6, 34000)):
@@ -201,8 +339,11 @@ def main():
             off = np.abs(canvas.c - target).mean((-1, -2)) * ~sky + 1e-9
             pick = rng.choice(W * H, count, p=(off / off.sum()).ravel())
             xs, ys = pick % W + rng.random(count), pick // W + rng.random(count)
+        edge = blur(sky.astype(np.float32), max(3, wide * 1.3)) if title and wide > 3 else None
         for x, y in zip(xs, ys):
             i, j = min(H - 1, int(y)), min(W - 1, int(x))
+            if edge is not None and .03 < edge[i, j] < .97:
+                continue  # the skyline is drawn with the small brushes, or it is lost
             if sky[i, j]:
                 if wide < 5:
                     continue
@@ -214,6 +355,10 @@ def main():
                 along += math.pi * round((fall - along) / math.pi)
                 strong = min(1, math.hypot(gx[i, j], gy[i, j]) * 90)
                 angle = fall + (along - fall) * (.7 if wide > 4 else .95) * strong + rng.normal(0, .12)
+                if title and still[i, j]:
+                    if wide > 5:
+                        continue
+                    angle = rng.normal(0, .06)  # water lies flat
                 k = 1
             # Every stroke is mixed on the palette: a touch lighter or darker, warmer or cooler than what it covers.
             c = target[i, j] * (1 + rng.normal(0, .028 if wide > 2 else .015)) + np.array([1, 0, -1], np.float32) * rng.normal(0, .010)
@@ -224,7 +369,12 @@ def main():
         y = ridge[x]
         if y < H * .6:
             slope = math.atan2(float(ridge[min(W - 1, x + 8)]) - float(ridge[max(0, x - 8)]), 16)
-            canvas.stroke(x, y + 3, slope, 13, 3.0, P("Snow"), .85)
+            if title:  # only where the snow on the ridge is in the sun: a bright line round the whole of it is a cut-out
+                j = min(H - 1, int(y) + 6)
+                if lit[j, x] > .55 and shape.rock[j, x] < .3:
+                    canvas.stroke(x, y + 2, slope, 9, 1.8, P("Snow"), .7)
+            else:
+                canvas.stroke(x, y + 3, slope, 13, 3.0, P("Snow"), .85)
 
     def path(line, colour, wide, every=1, opacity=.95):
         for a, b in zip(line[::every], line[every::every]):
@@ -276,6 +426,8 @@ def main():
         i, j = int(py), int(px)
         if not (0 <= i < H and 0 <= j < W) or sky[i, j] or clear[i, j]:
             continue
+        if title and shape.top[i, j] > .3 and (shape.rock[i, j] > .15 or y < data["pins"]["Summit"][1] + .055):
+            continue  # no wood on the cliffs, nor so high
         h = min(34, max(7, tall * metre * H * 1.6)) * rng.uniform(.85, 1.15)
         larch = form == 4
         dark = P("Fir") if not larch else P("Rock") * .6 + P("Accent") * .4

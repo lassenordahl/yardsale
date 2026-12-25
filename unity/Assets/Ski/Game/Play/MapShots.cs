@@ -77,32 +77,26 @@ namespace Ski.Game
         }
 
         /// <summary>The shape of the mountain for the painter, which lights it from the picture's left (the game's own sun
-        /// stands behind the eye here, and flattens it): a square grid of the snow, and for each point where it falls in
-        /// the picture, how far off it is, and how squarely it faces that light (4 floats each).</summary>
+        /// stands behind the eye here, and flattens it): two square grids of the snow, the whole of it and the summit
+        /// finely, each its size and then x, y, z in scene metres (not a number where it is out of the picture).</summary>
         static void Relief(string path, Camera camera, Func<double, double, double> snow)
         {
-            const int n = 500;
-            const double reach = 90, cell = 2 * reach / (n - 1);
-            var at = new Vector3[n * n];
-            for (var j = 0; j < n; j++)
-                for (var i = 0; i < n; i++)
-                {
-                    double x = i * cell - reach, z = j * cell - reach;
-                    at[j * n + i] = SceneUnits.Point(x, snow(x, z), z);
-                }
-            var t = camera.transform;
-            var ahead = Vector3.ProjectOnPlane(t.forward, Vector3.up).normalized;
-            var light = (-t.right * .78f - ahead * .28f + Vector3.up * .56f).normalized;
             using var file = new BinaryWriter(File.Create(path));
-            for (var j = 0; j < n; j++)
-                for (var i = 0; i < n; i++)
-                {
-                    Vector3 a = at[j * n + Math.Min(n - 1, i + 1)] - at[j * n + Math.Max(0, i - 1)], b = at[Math.Min(n - 1, j + 1) * n + i] - at[Math.Max(0, j - 1) * n + i];
-                    var up = Vector3.Cross(a, b).normalized;
-                    if (up.y < 0) up = -up;
-                    var v = camera.WorldToViewportPoint(at[j * n + i]);
-                    file.Write(v.x); file.Write(1 - v.y); file.Write(v.z); file.Write(Vector3.Dot(up, light));
-                }
+            foreach (var (n, reach) in new[] { (500, 90.0), (400, 10.0) })
+            {
+                file.Write(n);
+                var cell = 2 * reach / (n - 1);
+                for (var j = 0; j < n; j++)
+                    for (var i = 0; i < n; i++)
+                    {
+                        double x = i * cell - reach, z = j * cell - reach;
+                        // A rough height (45 degrees down from the summit) is enough to know what is off to the side.
+                        var near = camera.WorldToViewportPoint(SceneUnits.Point(x, -JsMath.Hypot(x, z) + snow(0, 0), z));
+                        var seen = near.z > 90 && near.x > -.2f && near.x < 1.2f;
+                        var p = seen ? SceneUnits.Point(x, snow(x, z), z) : new Vector3(float.NaN, float.NaN, float.NaN);
+                        file.Write(p.x); file.Write(p.y); file.Write(p.z);
+                    }
+            }
         }
 
         static IEnumerator TrailMap(string output)
@@ -195,7 +189,11 @@ namespace Ski.Game
             foreach (var grove in mountain.Groves.Map.Values)
                 foreach (var t in grove)
                     if (!t.Debris && At(t.X, t.Z, 5) is { } at) { at.Add(Math.Round(t.H / Units.Metre, 1)); at.Add((double)(int)t.Form); trees.Add(at); }
-            File.WriteAllText(Path.Combine(output, "map.json"), Json.Write(new Dictionary<string, object> { ["pins"] = pins, ["runs"] = runs, ["lifts"] = lifts, ["lakes"] = lakes, ["pipe"] = pipe, ["trees"] = trees }));
+            // The lens, row by row: scene metres to the picture's clip space.
+            var see = camera.projectionMatrix * camera.worldToCameraMatrix;
+            var rows = new List<object>();
+            for (var k = 0; k < 16; k++) rows.Add((double)see[k / 4, k % 4]);
+            File.WriteAllText(Path.Combine(output, "map.json"), Json.Write(new Dictionary<string, object> { ["lens"] = rows, ["pins"] = pins, ["runs"] = runs, ["lifts"] = lifts, ["lakes"] = lakes, ["pipe"] = pipe, ["trees"] = trees }));
             Debug.Log($"[Ski] Trail map: {pins.Count} pins, {trees.Count} trees, {runs.Count} runs, {mountain.Tiles.Live} tiles.");
         }
     }

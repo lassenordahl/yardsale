@@ -1299,3 +1299,16 @@ two-thumb charge held and let go in the simulator. Not yet judged on the phone: 
 
 **Tested.** `check fast` 245, all EditMode tests, `build`, `verify startup`, every screen in two phone shapes. How the taps feel
 can only be judged on the phone.
+
+## Playtest 10 — a natural summit on the title (2026-12-24, Mac)
+
+- The mountain ends in a smooth spike (60° for its last 27 m, on 37° slopes), which on the title looked like anything but a
+  mountain top. The painter now re-makes the summit from ridge lines (`CREST`, `RIBS` in `trail_map.py`): a rocky main peak,
+  a lower horn to its right, a shoulder to its left, sharp ribs running down, snow in the gullies, no trees on the cliffs.
+  The runs and the lift that start up there are moved to lie on it.
+- **Only the painting.** The snow that is skied, and the trail map (seen from above, where the spike hardly shows), are as
+  they were. Re-shaping the real summit would change the first seconds of every run from the top: the owner's call.
+
+![the title in the three styles](captures/playtest10-title.jpg)
+
+**Tested.** `check fast` 245, all EditMode tests, `build`, `verify startup`, every screen in two phone shapes.
