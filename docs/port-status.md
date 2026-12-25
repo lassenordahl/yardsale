@@ -1341,3 +1341,20 @@ can only be judged on the phone.
 
 **Tested.** `check fast` 258, all EditMode tests, `build`, `verify startup`. Not yet skied by the owner: how quick the turns
 feel, and whether the bigger kickers throw too far.
+
+## Tree options — eight ways to make a tree, three breeds of each (2026-12-25, Mac)
+
+The owner asked for trees nearer to [TreeGen](https://github.com/SamG-Coder/treegen-native)'s, "a mixture of being more solid
+and more fluffy and painted", as options to pick from and combine. The game still plants Boughs until they choose.
+
+- `TreeKit` has the pieces: solids (lumps, skirts, knife slabs, limbs) and brushed cards (needles, dabs, washes, dry brush),
+  cut out and lit by `TreePaint.hlsl`. From TreeGen come two ideas, no code: foliage as sprays, dark at the socket and light
+  at the tip, and a cluster lit as one round cushion. `TreeOptions` has the 24 recipes, each in all five forms.
+- `-ski-trees N` plants one: N = 10 + 3 x (option - 1) + breed (A 0, B 1, C 2), so 4C is 21. The `treeoptions` capture
+  photographs all of them in one stand (`-ski-only 10,21` for some).
+- Cost on this Mac at a phone's size, mean and 95th percentile GPU ms: Boughs 10.3 / 16.1, 2B 10.6 / 19.2, 5A 9.7 / 15.9.
+  Not measured on the phone.
+
+![options 1 to 4](captures/tree-options-1.jpg)
+![options 5 to 8](captures/tree-options-2.jpg)
+![all 24 from skiing distance](captures/tree-options-far.jpg)

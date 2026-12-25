@@ -25,6 +25,7 @@ Shader "Ski/Canopy"
         {
             float3 position : POSITION; float3 normal : NORMAL;
             float3 paint : TEXCOORD0; float3 lowPosition : TEXCOORD1; float3 lowNormal : TEXCOORD2; float3 lowPaint : TEXCOORD3;
+            float4 extra : TEXCOORD4; // TreeKit's: u across, v along, what it is painted with + a seed, snow
             uint id : SV_InstanceID;
         };
 
@@ -38,6 +39,7 @@ Shader "Ski/Canopy"
             return float3(t.a.x, t.a.y, t.a.z) + r;
         }
         float3 ToScene(float3 m) { return float3(m.x, m.y, -m.z) / Metre; }
+        #include "TreePaint.hlsl"
         ENDHLSL
 
         Pass
@@ -48,7 +50,7 @@ Shader "Ski/Canopy"
             #pragma vertex vert
             #pragma fragment frag
             #pragma target 4.5
-            struct Varyings { float4 positionCS : SV_POSITION; float3 wash : TEXCOORD0; float3 n : TEXCOORD1; float3 p : TEXCOORD2; float lit : TEXCOORD3; float3 world : TEXCOORD4; };
+            struct Varyings { float4 positionCS : SV_POSITION; float3 wash : TEXCOORD0; float3 n : TEXCOORD1; float3 p : TEXCOORD2; float lit : TEXCOORD3; float3 world : TEXCOORD4; float4 extra : TEXCOORD5; };
 
             Varyings vert(Attributes v)
             {
@@ -69,6 +71,7 @@ Shader "Ski/Canopy"
                 o.n = float3(nq.x * c + nq.z * s, nq.y, -nq.x * s + nq.z * c);
                 o.lit = t.b.z;
                 o.world = world;
+                o.extra = v.extra;
                 return o;
             }
 
@@ -77,6 +80,8 @@ Shader "Ski/Canopy"
                 float3 sun = normalize(float3(.90, .81, -.44));
                 float3 wash = i.wash;
                 float3 p = i.p;
+                [branch] if (_Painted > .5 && i.extra.z >= 1.)
+                    return half4(TreeStroke(i.extra, wash, p, normalize(i.n), sun, i.lit), 1);
                 [branch] if (_Painted > .5)
                 {
                     // Playtest 3's trees (PaintedTrees): strokes of colour, lit as the cabins are (Painted.shader's map
@@ -129,7 +134,8 @@ Shader "Ski/Canopy"
             #pragma target 4.5
             #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Lighting.hlsl"
             float3 _LightDirection;
-            float4 vert(Attributes v) : SV_POSITION
+            struct Cut { float4 positionCS : SV_POSITION; float4 extra : TEXCOORD0; };
+            Cut vert(Attributes v)
             {
                 Tree t = _Trees[v.id];
                 float c, s;
@@ -140,9 +146,9 @@ Shader "Ski/Canopy"
                 #else
                 h.z = max(h.z, UNITY_NEAR_CLIP_VALUE);
                 #endif
-                return h;
+                Cut o; o.positionCS = h; o.extra = v.extra; return o;
             }
-            half4 frag() : SV_Target { return 0; }
+            half4 frag(Cut i) : SV_Target { TreeCut(i.extra); return 0; }
             ENDHLSL
         }
         Pass
@@ -154,13 +160,14 @@ Shader "Ski/Canopy"
             #pragma vertex vert
             #pragma fragment frag
             #pragma target 4.5
-            float4 vert(Attributes v) : SV_POSITION
+            struct Cut { float4 positionCS : SV_POSITION; float4 extra : TEXCOORD0; };
+            Cut vert(Attributes v)
             {
                 Tree t = _Trees[v.id];
                 float c, s;
-                return TransformWorldToHClip(ToScene(Place(t, lerp(v.position, v.lowPosition, t.b.w), c, s)));
+                Cut o; o.positionCS = TransformWorldToHClip(ToScene(Place(t, lerp(v.position, v.lowPosition, t.b.w), c, s))); o.extra = v.extra; return o;
             }
-            half frag() : SV_Target { return 0; }
+            half frag(Cut i) : SV_Target { TreeCut(i.extra); return 0; }
             ENDHLSL
         }
     }

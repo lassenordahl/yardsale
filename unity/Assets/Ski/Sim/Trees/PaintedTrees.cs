@@ -15,6 +15,7 @@ namespace Ski.Sim.Trees
         /// <summary>Snow ghosts: rime-loaded, rounded, with green only underneath.</summary>
         Ghosts,
         Web,
+        // 10 to 33: TreeOptions, eight ways to make a tree in three breeds each.
     }
 
     /// <summary>
@@ -95,6 +96,7 @@ namespace Ski.Sim.Trees
         public static TreeShape Form(TreeStyle style, TreeForm form)
         {
             if (style == TreeStyle.Web) return TreeShapes.Form(form);
+            if (TreeOptions.Has(style)) return TreeOptions.Form(style, form);
             var t = new Tree(178 + 97 * (int)form + 1009 * (int)style);
             if (form == TreeForm.Wind)
                 // Flagged by the prevailing wind: leaning, its boughs streaming off one side.

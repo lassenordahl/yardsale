@@ -65,7 +65,9 @@ namespace Ski.Game
 
         /// <summary>How the forest is painted. Set it before the mountain is built, or <see cref="Restyle"/> after.</summary>
         public static TreeStyle Style = TreeStyle.Boughs;
-        int build;
+        int build, built;
+        /// <summary>No repainting under way.</summary>
+        public bool Settled => built == build;
 
         /// <summary>Repaint the forest where it stands: the old trees stay until the new ones are ready.</summary>
         public void Restyle(TreeStyle style)
@@ -105,6 +107,7 @@ namespace Ski.Game
             }
             pocket = NewBatch(PocketMesh(), new Material(Resources.Load<Shader>("Shaders/TreePocket")) { name = "Tree pocket" }, false);
             ready = true;
+            built = mine;
         }
 
         static Batch NewBatch(Mesh mesh, Material material, bool shadows)
@@ -135,6 +138,7 @@ namespace Ski.Game
             var lowPos = new Vector3[n];
             var lowNor = new Vector3[n];
             var lowPaint = new Vector3[n];
+            var extra = new Vector4[n];
             for (var i = 0; i < n; i++)
             {
                 pos[i] = new Vector3(shape.Pos[3 * i], shape.Pos[3 * i + 1], shape.Pos[3 * i + 2]);
@@ -144,6 +148,7 @@ namespace Ski.Game
                 lowPos[i] = new Vector3(far.Pos[3 * k], far.Pos[3 * k + 1], far.Pos[3 * k + 2]);
                 lowNor[i] = new Vector3(far.Normal[3 * k], far.Normal[3 * k + 1], far.Normal[3 * k + 2]);
                 lowPaint[i] = new Vector3(far.Paint[3 * k], far.Paint[3 * k + 1], far.Paint[3 * k + 2]);
+                if (shape.Extra != null) extra[i] = new Vector4(shape.Extra[4 * i], shape.Extra[4 * i + 1], shape.Extra[4 * i + 2], shape.Extra[4 * i + 3]);
             }
             var mesh = new Mesh { name = name, indexFormat = n > 65535 ? IndexFormat.UInt32 : IndexFormat.UInt16 };
             mesh.SetVertices(pos);
@@ -152,6 +157,7 @@ namespace Ski.Game
             mesh.SetUVs(1, lowPos);
             mesh.SetUVs(2, lowNor);
             mesh.SetUVs(3, lowPaint);
+            mesh.SetUVs(4, extra);
             // The tree is drawn in the mountain's frame (the shader mirrors it into the scene), so three's winding stands.
             mesh.SetTriangles(shape.Idx, 0, false);
             mesh.bounds = new Bounds(Vector3.zero, Vector3.one * 100000);

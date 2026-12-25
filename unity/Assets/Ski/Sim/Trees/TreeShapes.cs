@@ -11,6 +11,10 @@ namespace Ski.Sim.Trees
         public float[] Normal;
         /// <summary>larch.mjs: the vertex each fine shoot collapses to in the far level (null: by position).</summary>
         public List<int> Cluster;
+        /// <summary>The tree options (<see cref="TreeKit"/>): (u, v, stuff + seed, snow) for each vertex, for the shader's brushwork.</summary>
+        public List<float> Extra;
+        /// <summary>A cluster stands where the vertex it is named for stands, not at its middle, so far strokes keep their length.</summary>
+        public bool Lead;
         public int Count => Pos.Count / 3;
 
         /// <summary>The JS builds in plain (double) arrays and stores them once as Float32BufferAttributes, then computeVertexNormals.</summary>
@@ -482,7 +486,17 @@ namespace Ski.Sim.Trees
                 b[6] += full.Normal[3 * i]; b[7] += full.Normal[3 * i + 1]; b[8] += full.Normal[3 * i + 2];
                 b[9]++;
             }
+            if (full.Lead)
+                foreach (var (key, id) in clusterBuckets)
+                    sums[id] = new double[] { full.Pos[3 * key], full.Pos[3 * key + 1], full.Pos[3 * key + 2], full.Paint[3 * key], full.Paint[3 * key + 1], full.Paint[3 * key + 2], full.Normal[3 * key], full.Normal[3 * key + 1], full.Normal[3 * key + 2], 1 };
             var far = new TreeShape { Normal = new float[sums.Count * 3] };
+            if (full.Extra != null)
+            {
+                var extra = new float[sums.Count * 4];
+                foreach (var (key, id) in clusterBuckets)
+                    for (var i = 0; i < 4; i++) extra[4 * id + i] = full.Extra[4 * key + i];
+                far.Extra = new List<float>(extra);
+            }
             for (var k = 0; k < sums.Count; k++)
             {
                 var b = sums[k];

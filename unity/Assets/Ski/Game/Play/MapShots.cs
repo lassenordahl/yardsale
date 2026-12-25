@@ -20,6 +20,7 @@ namespace Ski.Game
         public static void Register()
         {
             ShotCapture.Shots["trees"] = _ => TreesShot();
+            ShotCapture.Shots["treeoptions"] = c => TreeOptionsShot(c.Output);
             ShotCapture.Shots["trailmap"] = c => TrailMap(c.Output);
         }
 
@@ -41,6 +42,34 @@ namespace Ski.Game
             while (!mountain.TilesReady && Time.realtimeSinceStartup - start < 45) yield return null;
             for (var i = 0; i < 40; i++) yield return null; // the forest and resort come up the frame after the core
         }
+
+        /// <summary><c>treeoptions</c>: every tree option (or <c>-ski-only 10,14</c>; 0 is the forest as it is) in the same stand, close by and as the game sees it.</summary>
+        static IEnumerator TreeOptionsShot(string output)
+        {
+            yield return TreesShot();
+            var forest = UnityEngine.Object.FindAnyObjectByType<Forest>();
+            if (forest == null) yield break;
+            var camera = Stage.Camera;
+            var (at, from) = (stand, camera.transform.position);
+            var only = LaunchArgs.Value("-ski-only", "");
+            var styles = new List<int> { 0 };
+            for (var i = 0; i < Ski.Sim.Trees.TreeOptions.Options * Ski.Sim.Trees.TreeOptions.Breeds; i++) styles.Add(Ski.Sim.Trees.TreeOptions.First + i);
+            foreach (var style in styles)
+            {
+                if (only != "" && Array.IndexOf(only.Split(','), style.ToString()) < 0) continue;
+                forest.Restyle((Ski.Sim.Trees.TreeStyle)style);
+                while (!forest.Settled) yield return null;
+                foreach (var (view, back) in new[] { ("close", 1f), ("ride", LaunchArgs.Float("-ski-ride-dist", 3.2f)) })
+                {
+                    camera.transform.position = at + (from - at) * back;
+                    camera.transform.LookAt(at);
+                    for (var i = 0; i < 4; i++) yield return null;
+                    yield return HudShots.Picture(output, $"{style:00}-{view}");
+                }
+            }
+        }
+
+        static Vector3 stand;
 
         static IEnumerator TreesShot()
         {
@@ -64,7 +93,7 @@ namespace Ski.Game
                 }
             if (most < 0) { Debug.LogError($"[Ski] Trees shot: no {want}."); yield break; }
             var at = SceneUnits.Point(best.X, best.Y + best.H * .42, best.Z);
-            mountain.Focus = at;
+            mountain.Focus = stand = at;
             var camera = Stage.Camera;
             float d = LaunchArgs.Float("-ski-cam-dist", 4) * (float)(best.H / Units.Metre), tilt = LaunchArgs.Float("-ski-cam-tilt", 32) * Mathf.Deg2Rad;
             var down = new Vector3(at.x, 0, at.z).normalized;
