@@ -46,6 +46,9 @@ namespace Ski.Game
         /// <summary>The loose snow depth over the core (powder.mjs), shared with the skier's ground.</summary>
         public Ski.Sim.Mountain.Powder Powder { get; private set; }
 
+        /// <summary>The finished ground, for building things on off the main thread: one worker at a time (it keeps memos).</summary>
+        public SkierGround Survey { get; private set; }
+
         IEnumerator Start()
         {
             var seed = Seed;
@@ -94,6 +97,13 @@ namespace Ski.Game
         (CoreGrid, WorldResult, List<GroundMeshes.Part>, ResortBuild) Prepare(double seed, string dir, byte[] bytes, CoreGrid regenerated)
         {
             var started = DateTime.UtcNow;
+            // Beyond the web game: the places and lifts of the mountain below the resort, planned over the same generator as
+            // the tiles while the resort is laid out (it does not depend on it).
+            var planning = Task.Run(() =>
+            {
+                using var outer = new BurstSampler(seed);
+                return Country.Plan(outer.Surface, seed);
+            });
             var winter = new Winter(seed);
             using var sampler = new BurstSampler(seed);
             var grid = regenerated ?? CoreGrid.FromBytes(bytes);
@@ -130,6 +140,10 @@ namespace Ski.Game
             // The superpipe is cut and kept clear by hand: none of it lies there (it would hang where the snow was dug).
             if (world.Pipe != null) litter.RemoveAll(it => world.Pipe.Covers(it.X, it.Z));
             Litter = litter;
+            world.Country = planning.Result;
+            world.Country.Starts(world.Drops);
+            Survey = new SkierGround(world, coreAxis, new Ski.Sim.World.Groves(), Powder);
+            Debug.Log($"[Ski] Country: {world.Country.Places.Count} places and {world.Country.Lifts.Count} lifts.");
             var resort = ResortBuild.Build(world);
             PrepareMs = (DateTime.UtcNow - started).TotalMilliseconds;
             Debug.Log($"[Ski] Core seed {seed}: terrain {RegenerateMs + (generated - started).TotalMilliseconds:0} ms, world {(prepared - generated).TotalMilliseconds:0} ms, " +

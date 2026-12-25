@@ -184,25 +184,7 @@ namespace Ski.Game
                 if (!batch.Empty) PaintedMeshes.Spawn(resort.transform, PaintedMeshes.Upload(batch));
             if (build.PipeSnow != null)
                 GroundMeshes.Spawn(resort.transform, GroundMeshes.Upload(build.PipeSnow, keepReadable: false)).GetComponent<MeshRenderer>().shadowCastingMode = ShadowCastingMode.Off;
-            foreach (var (line, chair) in build.Lifts)
-            {
-                var mesh = PaintedMeshes.Upload(chair);
-                var lift = new Lift
-                {
-                    Line = line,
-                    Chair = mesh,
-                    // Scene = mirror and metres · the line's own frame (position, yaw); chairs then sit on its path.
-                    Frame = Matrix4x4.Scale(new Vector3((float)(1 / Units.Metre), (float)(1 / Units.Metre), (float)(-1 / Units.Metre))) *
-                            Matrix4x4.TRS(new Vector3((float)line.Mesh.X, 0, (float)line.Mesh.Z), Quaternion.Euler(0, (float)(line.Mesh.Yaw * 180 / Math.PI), 0), Vector3.one),
-                    Seats = new Matrix4x4[line.Chairs],
-                    Params = new RenderParams(PaintedMeshes.Material)
-                    {
-                        shadowCastingMode = ShadowCastingMode.Off, receiveShadows = false,
-                        worldBounds = new Bounds(Vector3.zero, Vector3.one * 100000),
-                    },
-                };
-                resort.lifts.Add(lift);
-            }
+            foreach (var (line, chair) in build.Lifts) resort.AddLift(line, chair);
             if (build.RampIdx.Count > 0)
             {
                 // Packed snow, drawn as the ground draws it (playtest 2: no painted face).
@@ -212,12 +194,7 @@ namespace Ski.Game
             var tarnShader = Resources.Load<Shader>("Shaders/Tarn");
             foreach (var sheet in build.Tarns ?? new List<Tarns.Sheet>())
             {
-                var material = new Material(tarnShader) { name = sheet.Site.Kind + " tarn" };
-                material.SetFloat("_Kind", sheet.Kind);
-                material.SetVector("_Site", new Vector4((float)sheet.Site.X, (float)sheet.Site.Z, (float)sheet.Site.R, (float)sheet.Site.Phase));
-                material.SetVector("_Hole", new Vector4((float)sheet.HoleX, (float)sheet.HoleZ, 0, 0));
-                resort.tarns.Add(material);
-                MountainMesh.Spawn(resort.transform, MountainMesh.Build(material.name, sheet.Pos, sheet.Idx, sheet.Shore, normals: false), material);
+                resort.tarns.Add(Tarn(resort.transform, tarnShader, sheet));
             }
             foreach (var (course, batch) in build.Courses)
             {
@@ -232,16 +209,48 @@ namespace Ski.Game
             }
             if (build.Crags.Count > 0) CragField.Create(resort.transform, build.Crags);
             Pictures(resort.transform, "ParkBanner", "Park banners", build.Banners);
-            if (build.Sponsor != null)
-            {
-                Picture(resort.transform, "RadGoat", "Sponsor dye", "Shaders/SnowDye", build.Sponsor.Dye.Pos, build.Sponsor.Dye.Uv, build.Sponsor.Dye.Idx);
-                Picture(resort.transform, "RadGoatFlag", "Sponsor flags", "Shaders/Banner", build.Sponsor.Flags.Pos, build.Sponsor.Flags.Uv, build.Sponsor.Flags.Idx);
-                Picture(resort.transform, "RadGoatCan", "Sponsor cans' wraps", "Shaders/Banner", build.Sponsor.Cans.Pos, build.Sponsor.Cans.Uv, build.Sponsor.Cans.Idx);
-            }
+            if (build.Sponsor != null) Sponsor(resort.transform, build.Sponsor);
             foreach (var sign in build.Signs) Pictures(resort.transform, sign.Key, sign.Key, sign.Value);
             resort.Pose();
             return resort;
         }
+
+        /// <summary>Sets a lift's chairs going round (its towers and rope are drawn with the rest).</summary>
+        public void AddLift(LiftLine line, PaintedMeshes.Batch chair) => lifts.Add(new Lift
+        {
+            Line = line,
+            Chair = PaintedMeshes.Upload(chair),
+            // Scene = mirror and metres · the line's own frame (position, yaw); chairs then sit on its path.
+            Frame = Matrix4x4.Scale(new Vector3((float)(1 / Units.Metre), (float)(1 / Units.Metre), (float)(-1 / Units.Metre))) *
+                    Matrix4x4.TRS(new Vector3((float)line.Mesh.X, 0, (float)line.Mesh.Z), Quaternion.Euler(0, (float)(line.Mesh.Yaw * 180 / Math.PI), 0), Vector3.one),
+            Seats = new Matrix4x4[line.Chairs],
+            Params = new RenderParams(PaintedMeshes.Material)
+            {
+                shadowCastingMode = ShadowCastingMode.Off, receiveShadows = false,
+                worldBounds = new Bounds(Vector3.zero, Vector3.one * 100000),
+            },
+        });
+
+        /// <summary>A lake's sheet; returns the material whose water moves.</summary>
+        public static Material Tarn(Transform parent, Shader shader, Tarns.Sheet sheet)
+        {
+            var material = new Material(shader) { name = sheet.Site.Kind + " tarn" };
+            material.SetFloat("_Kind", sheet.Kind);
+            material.SetVector("_Site", new Vector4((float)sheet.Site.X, (float)sheet.Site.Z, (float)sheet.Site.R, (float)sheet.Site.Phase));
+            material.SetVector("_Hole", new Vector4((float)sheet.HoleX, (float)sheet.HoleZ, 0, 0));
+            MountainMesh.Spawn(parent, MountainMesh.Build(material.name, sheet.Pos, sheet.Idx, sheet.Shore, normals: false), material);
+            return material;
+        }
+
+        /// <summary>The sponsor's emblem on the snow, flags and cans.</summary>
+        public static void Sponsor(Transform parent, Ski.Sim.Paint.SponsorPaint s)
+        {
+            Picture(parent, "RadGoat", "Sponsor dye", "Shaders/SnowDye", s.Dye.Pos, s.Dye.Uv, s.Dye.Idx);
+            Picture(parent, "RadGoatFlag", "Sponsor flags", "Shaders/Banner", s.Flags.Pos, s.Flags.Uv, s.Flags.Idx);
+            Picture(parent, "RadGoatCan", "Sponsor cans' wraps", "Shaders/Banner", s.Cans.Pos, s.Cans.Uv, s.Cans.Idx);
+        }
+
+        static readonly Dictionary<string, Material> pictures = new();
 
         /// <summary>Quads showing a picture from Resources/Textures (uv 0..1 across each), unlit, both sides.</summary>
         static void Pictures(Transform parent, string texture, string name, List<double[]> quads)
@@ -263,11 +272,14 @@ namespace Ski.Game
         static void Picture(Transform parent, string texture, string name, string shader, List<float> pos, List<float> uv, List<int> idx)
         {
             if (idx.Count == 0) return;
-            var picture = Resources.Load<Texture2D>("Textures/" + texture);
-            picture.anisoLevel = 4;
-            picture.wrapMode = TextureWrapMode.Clamp;
-            var material = new Material(Resources.Load<Shader>(shader)) { name = name };
-            material.SetTexture("_MainTex", picture);
+            if (!pictures.TryGetValue(name, out var material) || material == null)
+            {
+                var picture = Resources.Load<Texture2D>("Textures/" + texture);
+                picture.anisoLevel = 4;
+                picture.wrapMode = TextureWrapMode.Clamp;
+                material = pictures[name] = new Material(Resources.Load<Shader>(shader)) { name = name };
+                material.SetTexture("_MainTex", picture);
+            }
             MountainMesh.Spawn(parent, MountainMesh.Build(name, pos, idx, uv, normals: false), material);
         }
 

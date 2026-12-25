@@ -74,7 +74,8 @@ namespace Ski.Sim.Play
             "Terrain park" or "Kicker" or "Knoll" or "Rollers" or "Superpipe" or "Ski jump" => Topic.Park,
             "Giant slalom" or "Slalom" => Topic.Race,
             "Powder field" or "Pillows" or "Moguls" or "Frozen lake" => Topic.Snow,
-            "Groomed run" or "Catwalk" => Topic.Trails,
+            "Groomed run" or "Catwalk" or "Old forest" or "Larch grove" => Topic.Trails,
+            "Village" => Topic.Beacon,
             _ => Topic.Ride,
         };
 
@@ -91,6 +92,10 @@ namespace Ski.Sim.Play
             "Moguls" or "Knoll" or "Rollers" => "moguls",
             "Frozen lake" => "lake",
             "Groomed run" or "Catwalk" => "groomed",
+            "Old forest" or "Larch grove" => "forest",
+            "Village" => "village",
+            "Canyon" => "canyon",
+            "Boulder field" or "Rock spine" => "boulders",
             _ => "summit",
         };
 

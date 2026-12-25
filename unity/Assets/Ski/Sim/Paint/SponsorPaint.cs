@@ -66,6 +66,19 @@ namespace Ski.Sim.Paint
             return p;
         }
 
+        /// <summary>The kickers of a place on the lower mountain, and a can by the first (<paramref name="can"/>: where, and which way is down).</summary>
+        public static SponsorPaint Paint(List<RampSite> ramps, (double x, double z, double dx, double dz)? can, Func<double, double, double> surface)
+        {
+            var p = new SponsorPaint();
+            foreach (var ramp in ramps)
+            {
+                p.TakeOff(ramp, surface);
+                foreach (var side in new[] { -1, 1 }) p.Flag(ramp, side, surface);
+            }
+            if (can is { } c) p.Can(c.x, c.z, c.dx, c.dz, surface);
+            return p;
+        }
+
         static double Along(Park park, RampSite ramp)
         {
             double best = 0, near = double.PositiveInfinity;
@@ -130,26 +143,31 @@ namespace Ski.Sim.Paint
             {
                 var (x, z, dx, dz) = park.Spot(s, hand * (Park.Half + .07 + CanRadius + 1.2 * M));
                 if (!Free(w, x, z)) continue;
-                CanAt.Add((x, z));
-                var low = double.PositiveInfinity;
-                for (var k = 0; k < 8; k++) low = Math.Min(low, surface(x + CanRadius * Math.Cos(k * Math.PI / 4), z + CanRadius * Math.Sin(k * Math.PI / 4)));
-                double foot = low - .1 * M, top = surface(x, z) + CanHeight, face = Math.Atan2(dz, dx);
-                const int around = 20;
-                (double x, double y, double z) Ring(double a, double r, double y) => (x + r * Math.Cos(a), y, z + r * Math.Sin(a));
-                double[] P((double x, double y, double z) v) => new[] { v.x, v.y, v.z };
-                // The picture goes round once; its first panel's middle faces down the piste, to the camera.
-                Cans.Grid(around, 1, (u, v) => Ring(face - (u - .125) * 2 * Math.PI, CanRadius, foot + (top - foot) * v));
-                for (var k = 0; k < around; k++)
-                {
-                    double a = k * 2 * Math.PI / around, b = (k + 1) * 2 * Math.PI / around;
-                    // A solid core just inside the picture, the shoulder, and the lid with its tab.
-                    Solid.Quad(P(Ring(a, CanRadius * .985, foot)), P(Ring(b, CanRadius * .985, foot)), P(Ring(b, CanRadius * .985, top)), P(Ring(a, CanRadius * .985, top)), 0x152347);
-                    Solid.Quad(P(Ring(a, CanRadius, top)), P(Ring(b, CanRadius, top)), P(Ring(b, CanRadius * .8, top + .45 * M)), P(Ring(a, CanRadius * .8, top + .45 * M)), 0xcfd8e4);
-                    Solid.Quad(P(Ring(a, CanRadius * .8, top + .45 * M)), P(Ring(b, CanRadius * .8, top + .45 * M)), P(Ring(b, 0, top + .38 * M)), P(Ring(a, 0, top + .38 * M)), 0xaab6c6);
-                }
-                Solid.Mark(new[] { x - .5 * M * dx, top + .5 * M, z - .5 * M * dz }, new[] { x + .3 * M * dx, top + .5 * M, z + .3 * M * dz }, new[] { 0.0, 1, 0 }, .3 * M, .06 * M, 0xee5a24, .05);
+                Can(x, z, dx, dz, surface);
                 return;
             }
+        }
+
+        void Can(double x, double z, double dx, double dz, Func<double, double, double> surface)
+        {
+            CanAt.Add((x, z));
+            var low = double.PositiveInfinity;
+            for (var k = 0; k < 8; k++) low = Math.Min(low, surface(x + CanRadius * Math.Cos(k * Math.PI / 4), z + CanRadius * Math.Sin(k * Math.PI / 4)));
+            double foot = low - .1 * M, top = surface(x, z) + CanHeight, face = Math.Atan2(dz, dx);
+            const int around = 20;
+            (double x, double y, double z) Ring(double a, double r, double y) => (x + r * Math.Cos(a), y, z + r * Math.Sin(a));
+            double[] P((double x, double y, double z) v) => new[] { v.x, v.y, v.z };
+            // The picture goes round once; its first panel's middle faces down the piste, to the camera.
+            Cans.Grid(around, 1, (u, v) => Ring(face - (u - .125) * 2 * Math.PI, CanRadius, foot + (top - foot) * v));
+            for (var k = 0; k < around; k++)
+            {
+                double a = k * 2 * Math.PI / around, b = (k + 1) * 2 * Math.PI / around;
+                // A solid core just inside the picture, the shoulder, and the lid with its tab.
+                Solid.Quad(P(Ring(a, CanRadius * .985, foot)), P(Ring(b, CanRadius * .985, foot)), P(Ring(b, CanRadius * .985, top)), P(Ring(a, CanRadius * .985, top)), 0x152347);
+                Solid.Quad(P(Ring(a, CanRadius, top)), P(Ring(b, CanRadius, top)), P(Ring(b, CanRadius * .8, top + .45 * M)), P(Ring(a, CanRadius * .8, top + .45 * M)), 0xcfd8e4);
+                Solid.Quad(P(Ring(a, CanRadius * .8, top + .45 * M)), P(Ring(b, CanRadius * .8, top + .45 * M)), P(Ring(b, 0, top + .38 * M)), P(Ring(a, 0, top + .38 * M)), 0xaab6c6);
+            }
+            Solid.Mark(new[] { x - .5 * M * dx, top + .5 * M, z - .5 * M * dz }, new[] { x + .3 * M * dx, top + .5 * M, z + .3 * M * dz }, new[] { 0.0, 1, 0 }, .3 * M, .06 * M, 0xee5a24, .05);
         }
 
         /// <summary>Room for a can: no tree, lamp, lift, ramp, run or water within its reach.</summary>

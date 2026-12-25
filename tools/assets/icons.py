@@ -125,6 +125,14 @@ ICONS = {
 <path d="M18 50 V57 H46 V50" stroke-width="3.4" fill="none"/>''',
     "summit": f'''<path d="M3 57 L27 20 L38 35 L44 28 L61 57Z" fill="{TEAL}"/><path d="M27 20 L38 35 L33 34 L28 40 L23 34 L17 36Z" fill="{SNOW}" stroke-width="2.6"/>
 <path d="M27 21 V4" stroke-width="3.8" fill="none"/><path d="M27 4.5 L46 9.5 L27 16Z" fill="{RED}"/>''',
+    "forest": f'''{snowbank("M5 54 Q32 49 59 54")}<path d="M17 53 V44 M45 53 V42" stroke-width="5" fill="none"/>
+<path d="M17 18 L27 33 L23 33 L30 46 L4 46 L11 33 L7 33Z" fill="{TEAL}"/><path d="M44 5 L56 22 L51 22 L61 44 L28 44 L37 22 L32 22Z" fill="{GREEN}"/>{flat("M44 9.5 L51.5 20.4 L45 18 L38 20Z M17 21.5 L22 29.5 L17 28 L12.5 30Z", SNOW)}''',
+    "village": f'''{snowbank("M4 54 Q32 50 60 54")}<path d="M41 21 V9 H48 V27" fill="{STEEL}"/><path d="M14 31 H50 V54 H14Z" fill="{ROCK}"/>
+<path d="M32 12 L58 34 L52 39 L32 23 L12 39 L6 34Z" fill="{SNOW}"/><path d="M20 40 H29 V48 H20Z" fill="{GOLD}" stroke-width="2.6"/><path d="M36 54 V39 H45 V54Z" fill="{RED}" stroke-width="2.6"/>''',
+    "canyon": f'''<path d="M4 10 L21 8 L24 22 L20 31 L26 57 L4 57Z" fill="{ROCK}"/><path d="M60 10 L43 8 L40 24 L45 34 L38 57 L60 57Z" fill="{ROCK}"/>
+<path d="M26 57 L20.6 34 Q34 30 44.6 36 L38 57Z" fill="{SNOW}"/>{flat("M5.6 11.4 L19.8 9.8 L20.8 15 L5.6 17Z M58.4 11.4 L44.2 9.8 L43.2 15 L58.4 17Z", SNOW)}''',
+    "boulders": f'''{snowbank("M4 53 Q32 48 60 53")}<path d="M5 53 L8 38 L18 31 L28 38 L30 53Z" fill="{STEEL}"/><path d="M22 53 L27 25 L40 12 L53 23 L58 53Z" fill="{ROCK}"/>
+{flat("M28.4 25.4 L40 14 L51.6 23.6 L42 28 L37 24Z", SNOW)}{flat("M43 30 L52.6 25 L56.2 51.5 L45 51.5Z", INK, .25)}''',
     "clock": f'''<path d="M32 13 V6 M25 5 H39 M49 16 L53 12" stroke-width="5" fill="none"/><circle cx="32" cy="36" r="23" fill="{RED}"/><circle cx="32" cy="36" r="16" fill="{SNOW}" stroke-width="2.6"/>
 <path d="M32 36 V24.5 A11.5 11.5 0 0 1 41.8 42Z" fill="{GOLD}" stroke="none"/><path d="M32 36 V25 M32 36 L40.6 41" stroke-width="3.2" fill="none"/>''',
 }

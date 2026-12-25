@@ -2,6 +2,7 @@ using System;
 using System.Collections;
 using System.Collections.Generic;
 using System.IO;
+using System.Linq;
 using Ski.Sim;
 using Ski.Sim.World;
 using UnityEngine;
@@ -39,7 +40,8 @@ namespace Ski.Game
         static IEnumerator Settle(Mountain mountain)
         {
             var start = Time.realtimeSinceStartup;
-            while (!mountain.TilesReady && Time.realtimeSinceStartup - start < 45) yield return null;
+            yield return null;
+            while ((!mountain.TilesReady || mountain.Countryside == null || !mountain.Countryside.Ready) && Time.realtimeSinceStartup - start < 100) yield return null;
             for (var i = 0; i < 40; i++) yield return null; // the forest and resort come up the frame after the core
         }
 
@@ -132,11 +134,10 @@ namespace Ski.Game
         static IEnumerator TrailMap(string output)
         {
             Mountain mountain = null;
-            yield return Raise(m => mountain = m, 44);
+            yield return Raise(m => mountain = m, LaunchArgs.Float("-ski-map-reach", 58));
             if (mountain == null) yield break;
             while (mountain.Forest == null) yield return null;
             var summit = mountain.Summit();
-            mountain.Focus = summit;
             // The painter puts each tree in itself, and needs to see the rock and snow behind them.
             mountain.Forest.enabled = LaunchArgs.Has("-ski-map-trees");
             var camera = Stage.Camera;
@@ -150,15 +151,47 @@ namespace Ski.Game
             var lens = camera.projectionMatrix;
             lens.m00 *= LaunchArgs.Float("-ski-cam-wide", 1);
             camera.projectionMatrix = lens;
+            // The side that is seen, all the way down it.
+            mountain.Focus = summit + new Vector3(Mathf.Sin(turn), 0, -Mathf.Cos(turn)) * 430;
             yield return Settle(mountain);
             var w = mountain.Core.World;
             var eye = camera.transform.position;
             // Where a place falls in the picture (0..1, y down) and how many of the picture's heights a metre spans
             // there, or null when the mountain stands in front of it.
             // The snow as it is skied: the superpipe is laid over the world's own ground.
-            double Snow(double x, double z) => w.Pipe != null && w.Pipe.Surface(x, z, out var y, out _, out _) ? y : w.Surface(x, z);
+            // Below the resort, off a grid of it: the trees ask some millions of times whether they are seen.
+            var skied = new Ski.Sim.Mountain.SkierGround(w, mountain.Core.Axis);
+            const int cells = 500;
+            const double reach = 100;
+            var heights = new double[cells, cells];
+            var peak = w.Surface(0, 0);
+            var (tx, tz) = (Math.Sin(turn), Math.Cos(turn)); // the way to the eye: only that side is asked for
+            var rows0 = 0;
+            var asking = new System.Threading.Tasks.Task[8];
+            for (var k = 0; k < asking.Length; k++)
+                asking[k] = System.Threading.Tasks.Task.Run(() =>
+                {
+                    // A ground each: it keeps memos.
+                    var mine = new Ski.Sim.Mountain.SkierGround(w, mountain.Core.Axis, new Ski.Sim.World.Groves(), mountain.Core.Powder);
+                    for (var j = System.Threading.Interlocked.Increment(ref rows0) - 1; j < cells; j = System.Threading.Interlocked.Increment(ref rows0) - 1)
+                        for (var i = 0; i < cells; i++)
+                        {
+                            double x = i * 2 * reach / (cells - 1) - reach, z = j * 2 * reach / (cells - 1) - reach, r = JsMath.Hypot(x, z);
+                            heights[j, i] = r < reach && x * tx + z * tz > .25 * r ? mine.Bare(x, z) : peak - .65 * r;
+                        }
+                });
+            while (!System.Threading.Tasks.Task.WhenAll(asking).IsCompleted) yield return null;
+            double Below(double x, double z)
+            {
+                double u = Math.Min(cells - 1.001, Math.Max(0, (x + reach) / (2 * reach) * (cells - 1))), v = Math.Min(cells - 1.001, Math.Max(0, (z + reach) / (2 * reach) * (cells - 1)));
+                int i = (int)u, j = (int)v;
+                (u, v) = (u - i, v - j);
+                return (heights[j, i] * (1 - u) + heights[j, i + 1] * u) * (1 - v) + (heights[j + 1, i] * (1 - u) + heights[j + 1, i + 1] * u) * v;
+            }
+            double Snow(double x, double z) => !skied.InCore(x, z) ? Below(x, z) : w.Pipe != null && w.Pipe.Surface(x, z, out var y, out _, out _) ? y : w.Surface(x, z);
             List<object> At(double x, double z, double lift, bool seen = false)
             {
+                if (!skied.InCore(x, z) && x * tx + z * tz <= .25 * JsMath.Hypot(x, z)) return null; // round the back
                 var p = SceneUnits.Point(x, Snow(x, z), z) + Vector3.up * (float)lift;
                 var v = camera.WorldToViewportPoint(p);
                 if (v.z <= 0 || v.x < -.05f || v.x > 1.05f || v.y < -.05f || v.y > 1.05f) return null;
@@ -171,7 +204,7 @@ namespace Ski.Game
                 var metre = 1 / (2 * v.z * Mathf.Tan(camera.fieldOfView * Mathf.Deg2Rad / 2));
                 return new List<object> { Math.Round(v.x, 4), Math.Round(1 - v.y, 4), Math.Round(metre, 6) };
             }
-            Relief(Path.Combine(output, "relief.bin"), camera, new Ski.Sim.Mountain.SkierGround(w, mountain.Core.Axis).SurfaceY);
+            Relief(Path.Combine(output, "relief.bin"), camera, Snow);
             var pins = new Dictionary<string, object>();
             void Pin(string name, double x, double z) { var at = At(x, z, 6); if (at != null) pins[name] = at; }
             foreach (var (name, x, z, _) in Ski.Sim.Play.SkiSession.Presets) Pin(name, x, z);
@@ -193,15 +226,37 @@ namespace Ski.Game
                 }
                 runs.Add(line);
             }
+            // The jump lines and village streets below the resort are its runs down there.
+            foreach (var p in w.Country.Places)
+            {
+                if (p.Kind != PlaceKind.Jumps && p.Kind != PlaceKind.Village) continue;
+                var line = new List<object>();
+                double half = p.Kind == PlaceKind.Jumps ? 11 : 7, end = p.Radius - 6;
+                for (var s = -end; s <= end; s += 3)
+                {
+                    var (x, z) = p.At(s, 0);
+                    var at = At(x, z, 1);
+                    if (at != null)
+                        foreach (var side in new[] { -1, 1 })
+                        {
+                            var (ex, ez) = p.At(s, side * half);
+                            if (At(ex, ez, 1) is { } edge) { at.Add(edge[0]); at.Add(edge[1]); }
+                        }
+                    line.Add(at);
+                }
+                runs.Add(line);
+            }
+            var huts = new List<object>();
+            foreach (var hut in w.Cabins.Concat(w.Country.Places.SelectMany(p => p.Huts))) if (At(hut[0], hut[1], 2) is { } at) huts.Add(at);
             var lifts = new List<object>();
-            foreach (var route in w.Routes)
+            foreach (var route in w.Routes.Concat(w.Country.Lifts))
             {
                 var line = new List<object>();
                 foreach (var t in route) line.Add(At(t.X, t.Z, 10));
                 lifts.Add(line);
             }
             var lakes = new List<object>();
-            foreach (var tarn in w.Ponds.List)
+            foreach (var tarn in w.Ponds.List.Concat(w.Country.Ponds.List))
             {
                 var ring = new List<object>();
                 foreach (var q in Ponds.ShoreRing(tarn, 1)) ring.Add(At(q.x, q.z, 1));
@@ -223,7 +278,7 @@ namespace Ski.Game
             var see = camera.projectionMatrix * camera.worldToCameraMatrix;
             var rows = new List<object>();
             for (var k = 0; k < 16; k++) rows.Add((double)see[k / 4, k % 4]);
-            File.WriteAllText(Path.Combine(output, "map.json"), Json.Write(new Dictionary<string, object> { ["lens"] = rows, ["pins"] = pins, ["runs"] = runs, ["lifts"] = lifts, ["lakes"] = lakes, ["pipe"] = pipe, ["trees"] = trees }));
+            File.WriteAllText(Path.Combine(output, "map.json"), Json.Write(new Dictionary<string, object> { ["lens"] = rows, ["pins"] = pins, ["runs"] = runs, ["lifts"] = lifts, ["lakes"] = lakes, ["pipe"] = pipe, ["huts"] = huts, ["trees"] = trees }));
             Debug.Log($"[Ski] Trail map: {pins.Count} pins, {trees.Count} trees, {runs.Count} runs, {mountain.Tiles.Live} tiles.");
         }
     }

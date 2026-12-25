@@ -320,6 +320,10 @@ namespace Ski.Sim.World
         static readonly ConcurrentDictionary<(double seed, int i, int j), List<GroomLine>> districts = new();
 
         public static List<GroomLine> DistrictCached(Func<double, double, double> h, double seed, int i, int j) =>
+            // Asked every step of the skis: the survey's closure is made only when there is a survey to do.
+            districts.TryGetValue((seed, i, j), out var known) ? known : Surveyed(h, seed, i, j);
+
+        static List<GroomLine> Surveyed(Func<double, double, double> h, double seed, int i, int j) =>
             districts.GetOrAdd((seed, i, j), key => District(h, key.seed, key.i, key.j));
 
         /// <summary>Every surveyed outer run point and built feature so far (surveyedRuns), for the signposts.</summary>

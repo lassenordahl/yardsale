@@ -28,6 +28,8 @@ namespace Ski.Game
 
         public Resort Resort { get; private set; }
         public Forest Forest { get; private set; }
+        /// <summary>What stands in the places below the resort, near the focus.</summary>
+        public Countryside Countryside { get; internal set; }
         /// <summary>The trees by group, for the forest and the skier both (the core's, then each tile's stands).</summary>
         public readonly Ski.Sim.World.Groves Groves = new();
 
@@ -40,6 +42,7 @@ namespace Ski.Game
                 if (Core.Tips != null) Groves.Set("tips", Core.Tips);
                 if (Core.Litter != null) DebrisField.Create(transform, Core.Litter);
                 Forest = Forest.Create(transform, Groves);
+                Countryside.Create(this);
                 NightView.Create(transform, Core.World, Core.Resort.Lit); // M8-lights: the lamps at night
             }
             var camera = Stage.Camera;

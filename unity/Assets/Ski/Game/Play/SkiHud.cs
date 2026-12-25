@@ -374,7 +374,7 @@ namespace Ski.Game
             feel = new HudFeel(over, () => Game.Session.Rider.Feel, () => ski, () => saveFeelAt = Time.unscaledTime + 0.5f);
 
             // Signposts: the places of the prepared world; a view of the picture to aim them.
-            if (s.Ground.World != null) signposts.AddWorld(s.Ground.World);
+            if (s.Ground.World != null) { signposts.AddWorld(s.Ground.World); signposts.AddCountry(s.Ground.World.Country); }
             view = new View(this);
 
             // Touch, where there is a touch screen.

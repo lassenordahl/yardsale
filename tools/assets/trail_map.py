@@ -224,6 +224,25 @@ class Canvas:
         self.c[y0:y1, x0:x1] = self.c[y0:y1, x0:x1] * (1 - a) + (colour * (1 + ridge[iv, iu][..., None, None])) * a
 
 
+def groomed_or_built(data):
+    """Where the picture is dark or warm for what is built there: runs and the superpipe's arch are not rock."""
+    img = Image.new("L", (W, H))
+    draw = ImageDraw.Draw(img)
+    for run in data["runs"]:
+        for a, b in zip(run, run[1:]):
+            if a and b and len(a) > 6 and len(b) > 6:
+                draw.polygon([(q[k] * W, q[k + 1] * H) for q, k in ((a, 3), (a, 5), (b, 5), (b, 3))], fill=255)
+    if data["pipe"]:
+        lips = [q for lip in data["pipe"] for q in lip if q]
+        if lips:
+            xs, ys = [q[0] * W for q in lips], [q[1] * H for q in lips]
+            draw.rectangle((min(xs) - 14, min(ys) - 26, max(xs) + 14, max(ys) + 4), fill=255)
+    for x, y, metre in data.get("huts", []):
+        r = max(3, 6 * metre * H)
+        draw.ellipse((x * W - r, y * H - r, x * W + r, y * H + r), fill=255)
+    return np.asarray(img) > 0
+
+
 def main():
     folder, view = Path(sys.argv[1]), sys.argv[2]
     data = json.loads((folder / "map.json").read_text())
@@ -239,6 +258,16 @@ def main():
     ridge = np.minimum(ridge, int(H * .62))
     yy, xx = np.mgrid[0:H, 0:W].astype(np.float32)
     sky = yy < ridge[None, :]
+
+    # Nothing hangs in the sky: what has no mountain close under it is round the back.
+    def grounded(q):
+        if q is None:
+            return None
+        i, j = int(q[1] * H) + 16, int(q[0] * W)
+        return None if 0 <= i < H and 0 <= j < W and sky[i, j] else q
+    for kind in ("runs", "lifts", "lakes"):
+        data[kind] = [[grounded(q) for q in line] for line in data[kind]]
+    data["pins"] = {k: q for k, q in data["pins"].items() if grounded(q)}
 
     light = shot @ np.array([.3, .59, .11], np.float32)
     warm = shot[..., 0] - shot[..., 2]
@@ -281,7 +310,10 @@ def main():
         # The summit's own rock: its colour from the palette, light and dark from the form, veined down its faces.
         vein = .82 + .36 * noise(W, H, 5, rng)
         bare = (P("Rock") * .74 + P("Deep") * .22) * (.42 + .86 * form)[..., None, None] * vein[..., None, None] + P("Deep") * .10 * (1 - form)[..., None, None]
-        target = mix(target, np.clip(bare, 0, 1), blur(shape.rock, 1.3) * ~sky)
+        # The crags all the way down are the same rock, bolder than they are, as the summit's is; snow lies along their tops.
+        crag = np.clip(1.5 * blur(np.where(groomed_or_built(data), 0, rock), 1.6), 0, 1)
+        target = mix(target, P("Snow"), .8 * np.clip(np.roll(crag, -5, 0) - crag, 0, 1) * ~sky)
+        target = mix(target, np.clip(bare, 0, 1), np.maximum(blur(shape.rock, 1.3), crag) * ~sky)
     # The valley falls away into blue shade, where the buttons go.
     target = mix(target, P("Deep") * .6 + P("Shade") * .4, .55 * step(.62, 1, depth))
 
@@ -442,6 +474,17 @@ def main():
         if rng.random() < .6:
             canvas.stroke(px - h * .05, py - h * .72, -.5, h * .07, h * .045, P("Snow"), .85)
 
+    # Huts, half as big again as life: a red wall in the light, a dark one, and the snow on the roof.
+    for x, y, metre in sorted(data.get("huts", []), key=lambda q: q[1]):
+        px, py, h = x * W, y * H, min(13, max(4.5, 8 * metre * H * 1.6))
+        if not (0 <= px < W and 0 <= py < H) or sky[int(py), int(px)]:
+            continue
+        canvas.stroke(px + h * .35, py + h * .12, .1, h * .8, h * .16, P("Deep"), .6)
+        canvas.stroke(px, py - h * .18, 0, h * .55, h * .30, P("LogoArt") * .85, 1)
+        canvas.stroke(px + h * .30, py - h * .18, 0, h * .24, h * .30, P("LogoArt") * .5, 1)
+        canvas.stroke(px - h * .20, py - h * .55, -.42, h * .52, h * .15, P("Snow"), 1)
+        canvas.stroke(px + h * .28, py - h * .53, .5, h * .46, h * .14, P("Shade"), 1)
+
     # Runs in a confident line of the brush; lifts thin and straight, a tick at each tower.
     for n, run in enumerate(data["runs"]):
         path(run, P(RUN_LOOK.get(n, "Accent")), 1.7, 4, .9)
@@ -457,8 +500,8 @@ def main():
     OUT.mkdir(parents=True, exist_ok=True)
     for i in range(len(pal)):
         Image.fromarray((final[:, :, i] * 255).astype(np.uint8), "RGB").save(OUT / f"{view}-{i}.jpg", quality=88, subsampling=0)
-    if view == "map":
-        (OUT / "pins.json").write_text(json.dumps({k: v[:2] for k, v in data["pins"].items()}) + "\n")
+    if view == "map":  # what is lower lies under the list of trails: it is in the list only
+        (OUT / "pins.json").write_text(json.dumps({k: v[:2] for k, v in data["pins"].items() if v[1] < .7}) + "\n")
     print(f"{len(pal)} maps in {OUT}")
 
 

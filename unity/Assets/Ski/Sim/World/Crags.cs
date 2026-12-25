@@ -160,9 +160,23 @@ namespace Ski.Sim.World
         /// <summary>No one kind takes more than this share of a mountain's crags.</summary>
         public const double KindShare = .4;
 
-        static Crag Shape(Func<double, double, double> surface, double x, double z, double dx, double dz, double grade, Func<double> rand)
+        /// <summary>A crag of a given kind, <paramref name="size"/> times as big: what the lower mountain's places are set with (<see cref="Country"/>).</summary>
+        public static Crag Make(CragKind kind, double x, double z, double dx, double dz, double grade, double size, Func<double> rand)
         {
-            var kind = KindAt(grade, rand());
+            var crag = Shape(null, x, z, dx, dz, grade, rand, kind);
+            foreach (var p in crag.Pieces)
+            {
+                p.X = x + (p.X - x) * size;
+                p.Z = z + (p.Z - z) * size;
+                p.A *= size; p.B *= size; p.Height *= size; p.Sink *= size; p.Lean *= size;
+            }
+            crag.Radius *= size;
+            return crag;
+        }
+
+        static Crag Shape(Func<double, double, double> surface, double x, double z, double dx, double dz, double grade, Func<double> rand, CragKind? only = null)
+        {
+            var kind = only ?? KindAt(grade, rand());
             var crag = new Crag { Kind = kind, X = x, Z = z, Dx = dx, Dz = dz, Grade = grade, Type = TypeAt(kind, x, z, rand()) };
             // Across the fall line (the contour) and down it.
             double cx = dz, cz = -dx;

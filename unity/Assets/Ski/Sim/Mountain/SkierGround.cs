@@ -50,7 +50,12 @@ namespace Ski.Sim.Mountain
         // A small direct-mapped cache instead of the JS Map, so lookups do not allocate.
         const int MemoSize = 4096;
         readonly double[] memoX = new double[MemoSize], memoZ = new double[MemoSize], memoY = new double[MemoSize], memoPack = new double[MemoSize], memoHard = new double[MemoSize];
+        readonly double[] memoRock = new double[MemoSize], memoFill = new double[MemoSize];
         readonly bool[] memoSet = new bool[MemoSize];
+        // What a place of the country does at a corner of the tiles' grid: the skis stay on the drawn snow, as with the wild lift.
+        readonly Country country;
+        struct Corner { public bool Set; public double X, Z, Raise, Rock, Pack, Hard, Keep, Fill; }
+        readonly Corner[] corners = new Corner[MemoSize];
 
         public SkierGround(CoreGrid grid, double seed = 178, Powder powder = null)
         {
@@ -73,6 +78,7 @@ namespace Ski.Sim.Mountain
         {
             Groves = groves ?? new Groves();
             World = world;
+            country = world.Country;
             seed = world.Seed;
             outer = new Winter(seed);
             outer.Reserve(20000);
@@ -96,17 +102,60 @@ namespace Ski.Sim.Mountain
         /// <summary>outerAt(mx, mz): Winter plus the wild lift, then the districts' cut and pack (groom.mjs districtField).</summary>
         int OuterSlot(double mx, double mz)
         {
-            var key = (int)(((ulong)BitConverter.DoubleToInt64Bits(mx * 7919.13 + mz) * 0x9E3779B97F4A7C15UL) >> 52) & (MemoSize - 1);
+            var key = MemoKey(mx, mz);
             if (memoSet[key] && memoX[key] == mx && memoZ[key] == mz) return key;
-            var y = outer.Surface(mx, mz) + wildLift(mx, mz);
-            if (World != null)
+            var d = Uncountried(mx, mz);
+            memoY[key] = d.Y; memoPack[key] = d.Pack; memoHard[key] = d.Hard; memoRock[key] = 0; memoFill[key] = 0;
+            if (country != null && country.PlaceAt(mx, mz) != null)
             {
-                var d = Groom.DistrictField(winterH, seed, mx, mz, y);
-                memoY[key] = d.Y; memoPack[key] = d.Pack; memoHard[key] = d.Hard;
+                const double step = Tiles.Width / (double)Tiles.Subdivisions;
+                double x0 = Line(mx, step), z0 = Line(mz, step), x1 = Line(mx, step, 1), z1 = Line(mz, step, 1), u = (mx - x0) / (x1 - x0), v = (mz - z0) / (z1 - z0);
+                double wa = Math.Max(0, 1 - u - v), wd = Math.Max(0, u + v - 1), wb = u + v < 1 ? u : 1 - v, wc = u + v < 1 ? v : 1 - u;
+                double raise = 0, rock = 0, pack = 0, hard = 0, keep = 0, fill = 0;
+                void Take(double x, double z, double w)
+                {
+                    if (w <= 0) return;
+                    ref readonly var c = ref CornerAt(x, z);
+                    raise += w * c.Raise; rock += w * c.Rock; pack += w * c.Pack; hard += w * c.Hard; keep += w * c.Keep; fill += w * c.Fill;
+                }
+                Take(x0, z0, wa); Take(x1, z0, wb); Take(x0, z1, wc); Take(x1, z1, wd);
+                memoY[key] += raise; memoRock[key] = rock; memoFill[key] = fill;
+                memoPack[key] = Math.Max(d.Pack * keep, pack); memoHard[key] = Math.Max(d.Hard * keep, hard);
             }
-            else { memoY[key] = y; memoPack[key] = 0; memoHard[key] = 0; }
             memoSet[key] = true; memoX[key] = mx; memoZ[key] = mz;
             return key;
+        }
+
+        static int MemoKey(double x, double z) => (int)(((ulong)BitConverter.DoubleToInt64Bits(x * 7919.13 + z) * 0x9E3779B97F4A7C15UL) >> 52) & (MemoSize - 1);
+
+        /// <summary>The outer ground without the country's places.</summary>
+        Groom.DistrictAt Uncountried(double mx, double mz)
+        {
+            var y = outer.Surface(mx, mz) + wildLift(mx, mz);
+            return World != null ? Groom.DistrictField(winterH, seed, mx, mz, y) : new Groom.DistrictAt { Y = y };
+        }
+
+        /// <summary>The tiles' grid line at or below v, or the one after it (tiles.mjs axisStrip, both sides of the core).</summary>
+        double Line(double v, double step, int next = 0)
+        {
+            if (v >= axisMax) return axisMax + (Math.Floor((v - axisMax) / step) + next) * step;
+            if (v < axisMin) return axisMin - (Math.Ceiling((axisMin - v) / step) - next) * step;
+            int i = 0, j = axis.Length - 1;
+            while (j - i > 1) { var m = (i + j) >> 1; if (axis[m] <= v) i = m; else j = m; }
+            return axis[i + next];
+        }
+
+        ref readonly Corner CornerAt(double x, double z)
+        {
+            ref var c = ref corners[MemoKey(x, z)];
+            if (c.Set && c.X == x && c.Z == z) return ref c;
+            c = new Corner { Set = true, X = x, Z = z, Keep = 1 };
+            var p = country.PlaceAt(x, z);
+            if (p == null) return ref c;
+            var y = Uncountried(x, z).Y;
+            var g = Country.Shape(p, x, z, y);
+            c.Raise = g.Y - y; c.Rock = g.Rock; c.Pack = g.Pack; c.Hard = g.Hard; c.Keep = g.Keep; c.Fill = g.Fill;
+            return ref c;
         }
 
         double OuterY(double mx, double mz) => memoY[OuterSlot(mx, mz)];
@@ -133,6 +182,12 @@ namespace Ski.Sim.Mountain
             }
             var ramps = World?.Ramps;
             if (ramps == null) return y;
+            if (country != null && !InCore(mx, mz))
+            {
+                y = country.Ponds.Cap(y, mx, mz);
+                ramps = country.PlaceAt(mx, mz)?.Ramps;
+                if (ramps == null) return y;
+            }
             var ground = y;
             for (var i = 0; i < ramps.Count; i++)
             {
@@ -155,6 +210,30 @@ namespace Ski.Sim.Mountain
         /// <summary>visualSurfaceAt(mx, mz).y: the snow as drawn, in mountain units.</summary>
         /// <summary>The outer mountain's knolls, drops and kickers (skier.mjs wild), for the signposts. M9 shell.</summary>
         public Wild Wild => wild;
+
+        /// <summary>The drawn snow of the outer mountain round a point, on the tiles' own lines and triangles: what light is laid on.</summary>
+        public (float[] pos, int[] index) Patch(double mx, double mz, double reach)
+        {
+            const double step = Tiles.Width / (double)Tiles.Subdivisions;
+            var xs = new List<double>();
+            var zs = new List<double>();
+            for (var v = Line(mx - reach, step); v < mx + reach + step; v = Line(v + 1e-9, step, 1)) xs.Add(v);
+            for (var v = Line(mz - reach, step); v < mz + reach + step; v = Line(v + 1e-9, step, 1)) zs.Add(v);
+            var pos = new float[3 * xs.Count * zs.Count];
+            var index = new List<int>();
+            for (var j = 0; j < zs.Count; j++)
+                for (var i = 0; i < xs.Count; i++)
+                {
+                    var k = j * xs.Count + i;
+                    pos[3 * k] = (float)xs[i]; pos[3 * k + 1] = (float)(Bare(xs[i], zs[j]) + .004); pos[3 * k + 2] = (float)zs[j];
+                    if (i + 1 == xs.Count || j + 1 == zs.Count) continue;
+                    index.AddRange(new[] { k, k + 1, k + xs.Count, k + 1, k + xs.Count + 1, k + xs.Count });
+                }
+            return (pos, index.ToArray());
+        }
+
+        /// <summary>The outer mountain's snow as it is drawn, without the kickers on it or the ice of its lakes.</summary>
+        public double Bare(double mx, double mz) => InCore(mx, mz) ? coreSurface(mx, mz) : OuterY(mx, mz);
 
         public double SurfaceY(double mx, double mz) => VisualSurface(mx, mz, out _, out _);
 
@@ -194,7 +273,8 @@ namespace Ski.Sim.Mountain
         // --- cover: the mountain's snow cover as the ground shader reads it ---
 
         /// <summary>world.mjs coverAtJS: the cover (0 to <see cref="CoverScale"/>) smoothed as the shader smooths it.</summary>
-        public double Cover(double x, double z) => coverSnow == null ? 1 : CoverAt(axis, coverSnow, outer, x, z);
+        public double Cover(double x, double z) =>
+            coverSnow == null ? 1 : CoverAt(axis, coverSnow, outer, x, z) * (country == null || InCore(x, z) ? 1 : 1 - memoRock[OuterSlot(x, z)]);
 
         static double AxisAt(float[] axis, double v)
         {
@@ -254,8 +334,12 @@ namespace Ski.Sim.Mountain
         {
             box = World?.Parks != null && World.Parks.OnBox(mx, mz);
             if (box || World == null) return Ponds.Water.None;
-            return World.Ponds.At(mx, mz);
+            return country != null && !InCore(mx, mz) ? country.Ponds.At(mx, mz) : World.Ponds.At(mx, mz);
         }
+
+        /// <summary>The nearest dry ground to a point in a lake.</summary>
+        public (double x, double z) OutOfWater(double mx, double mz) =>
+            country != null && !InCore(mx, mz) ? country.Ponds.Exit(mx, mz) : World.Ponds.Exit(mx, mz);
 
         /// <summary>skier.mjs snowAt: depth (m), firm, ice, rock.</summary>
         public SnowAt SnowAtMountain(double mx, double mz)
@@ -268,6 +352,13 @@ namespace Ski.Sim.Mountain
                 var slick = WaterAt(mx, mz, out var box) != Ponds.Water.None || box;
                 ice = slick || (!onRamp && firm < 0.3 && Chute.InIce(mx, mz, chuteSite)) ? 1 : 0;
                 rock = !onRamp && firm < 0.3 && (World.Ridge != null || JsMath.Hypot(mx, mz) > 1.9) && !(wildLift(mx, mz) > 0.004) && BareAt(mx, mz, 0.009) ? 1 : 0;
+                if (country != null && !InCore(mx, mz))
+                {
+                    // A place has its own snow and its own rock.
+                    var slot = OuterSlot(mx, mz);
+                    if (memoRock[slot] > .72) rock = 1;
+                    else if (memoFill[slot] > .3) rock = 0;
+                }
             }
             var depth = ice != 0 || rock != 0 ? 0 : Lerp(Powder.DepthAt(mx, mz), GroomedDepth, firm);
             return new SnowAt(depth, firm, ice, 0, rock);

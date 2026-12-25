@@ -14,11 +14,16 @@ namespace Ski.Game
     {
         const double Area = 16;
 
+        static Material material;
+
         public static void Create(Transform parent, Crags.Mesh crags)
         {
-            var shader = Resources.Load<Shader>("Shaders/Rock");
-            if (shader == null) { Debug.LogError("[Ski] Missing shader Resources/Shaders/Rock."); return; }
-            var material = new Material(shader) { name = "Crags" };
+            if (material == null)
+            {
+                var shader = Resources.Load<Shader>("Shaders/Rock");
+                if (shader == null) { Debug.LogError("[Ski] Missing shader Resources/Shaders/Rock."); return; }
+                material = new Material(shader) { name = "Crags" };
+            }
             var root = new GameObject("Crags").transform;
             root.SetParent(parent, false);
             var buckets = new Dictionary<(int, int), List<int>>();

@@ -63,6 +63,8 @@ namespace Ski.Sim.World
         public List<Run> CourseRuns;
         /// <summary>Beyond the web game: named drops with their heading and speed (homemade jumps, cornices, gullies, the creek, the ski jumps).</summary>
         public Dictionary<string, Drop> Drops = new();
+        /// <summary>Beyond the web game: the places on the mountain below the resort, or null (the web's outer mountain).</summary>
+        public Country Country;
         public Placements.Blocked Blocked, Excluded, NearLift, NearAdded, Cliffy, Reserved, Structures, Occupied;
     }
 

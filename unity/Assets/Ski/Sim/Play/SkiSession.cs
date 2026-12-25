@@ -232,7 +232,7 @@ namespace Ski.Sim.Play
             var wp = WorldPosition();
             double x = wp.X, z = wp.Z;
             // Out of a lake: stand up on the nearest shore.
-            if (Ground.World != null && Ground.WaterAt(x, z, out _) == Ski.Sim.World.Ponds.Water.Open) (x, z) = Ground.World.Ponds.Exit(x, z);
+            if (Ground.World != null && Ground.WaterAt(x, z, out _) == Ski.Sim.World.Ponds.Water.Open) (x, z) = Ground.OutOfWater(x, z);
             // Off bare rock (playtest 11): there it would only be the next crash.
             else if (Ground.World != null && !ClearAhead(x, z)) (x, z) = SnowNear(x, z);
             Place(x, z, Ground.DownhillHeadingAt(x, z), 0);

@@ -1365,3 +1365,23 @@ is no setting for it. Option 7 was reworked after the boards above: pointed tops
 blue-black that thins to grey. The others are still there by `-ski-trees N` (Boughs is 0).
 
 ![the forest, before and after the extra snow](captures/tree-picked.jpg)
+
+## Playtest 12 — the lower mountain has places all the way down (2026-12-25, Mac)
+
+The web's resort ends 400 m from the summit and the run is 1300 m; below it there was one long slope with small bumps.
+
+- **`Country`** (`Sim/World/Country.cs`, beyond the web game) plans 236 places and six chairlifts over the rest, from the
+  seed: rock peaks and spines made as the summit is, cliff bands, lakes, villages, canyons, jump lines, moguls, powder,
+  boulder fields, old forest and larch groves. Each kind is spread round and down the mountain; none overlap. Straight down
+  from the resort, whichever way, there are at least six; the longest empty stretch is 73 m in the middle case, 193 m at worst.
+- **One ground.** `Country.Shape` is read by the tiles, the skier and the lights; the skier's is taken on the tiles' own
+  triangles. The web's ground and its goldens are untouched. A place has its own snow and its own rock.
+- **What stands there** (huts, masts, lakes, kickers, crags, collisions) is built by `Countryside` on a worker as the skier
+  comes near, and let go behind. Planning runs beside the resort's, so loading takes no longer.
+- **Tested** (`CountryTests`): a snow way through every place, no garbage, and a ride into each without looking: 25 falls
+  in 236, all but a few of them into lakes, off cliffs or into canyon walls.
+- **Signs, icons and starts**: four new icons, signposts name the places, six new starts in the trail list.
+- **The paintings** are repainted from the whole visible side, with the crags, huts, lanes, lakes and lifts lower down.
+
+![the title and six of the new places](captures/playtest12-country.jpg)
+- New captures: `places` (one of each kind from the air, `-ski-nth`, `-ski-wide`) and `tour` (each skied into).

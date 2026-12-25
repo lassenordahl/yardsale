@@ -26,6 +26,8 @@ namespace Ski.Game
             ["terrain"] = _ => TerrainOverview(),
             ["midrun"] = _ => MidRun(),
             ["landmark"] = _ => Landmark(),
+            ["places"] = c => Places(c),
+            ["tour"] = c => Tour(c),
             ["perf"] = c => PerfTrace.Run(c.Output),
         };
 
@@ -218,6 +220,97 @@ namespace Ski.Game
             while (!mountain.TilesReady && Time.realtimeSinceStartup - start < 60) yield return null;
             for (var i = 0; i < 30; i++) yield return null; // the forest and resort come up the frame after the core
             Debug.Log($"[Ski] Landmark shot: {name} at ({x:0.00}, {z:0.00}).");
+        }
+
+        /// <summary>
+        /// Skied into: from the top of one of each kind of place (<c>-ski-nth</c>) down through it, linking turns for
+        /// <c>-ski-frames</c> steps, a picture each as the player sees it.
+        /// </summary>
+        static IEnumerator Tour(ShotCapture capture)
+        {
+            var game = SkiGame.Create(LaunchArgs.Float("-ski-seed", 178));
+            game.FixedDt = 1.0 / 60;
+            var start = Time.realtimeSinceStartup;
+            while (!game.Ready && Time.realtimeSinceStartup - start < 90) yield return null;
+            var country = game.Session.Ground.World.Country;
+            var nth = (int)LaunchArgs.Float("-ski-nth", 0);
+            var frames = (int)LaunchArgs.Float("-ski-frames", 200);
+            if (LaunchArgs.Has("-ski-cam-dist")) game.Chase.Cam.Distance = LaunchArgs.Float("-ski-cam-dist", 5);
+            foreach (Ski.Sim.World.PlaceKind kind in System.Enum.GetValues(typeof(Ski.Sim.World.PlaceKind)))
+            {
+                var all = country.Places.FindAll(p => p.Kind == kind);
+                var place = all[nth % all.Count];
+                var (x, z) = Ski.Sim.World.Country.StartOf(place);
+                game.FixedDt = 1.0 / 60;
+                game.Session.Spawn(x, z, System.Math.Atan2(place.Dx, place.Dz), 4.5);
+                game.Chase.Snap(game.Session.WorldPosition());
+                var from = game.Frames;
+                game.Input = new ScriptedSkiInput { Script = f => ((f - from) / 40) % 2 == 0 ? new Ski.Sim.Play.HeldKeys { Left = true } : new Ski.Sim.Play.HeldKeys { Right = true } };
+                while (game.Frames - from < frames) yield return null;
+                var s = game.Session;
+                Debug.Log($"[Ski] Tour: {kind} {place.Index}, {s.S.Speed:0.0} m/s, {s.SnowType()}, {s.DistanceM:0} m, wiped out {s.WipedOut}.");
+                game.FixedDt = 1e-9;
+                start = Time.realtimeSinceStartup;
+                while ((!game.Mountain.TilesReady || game.Mountain.Countryside == null || !game.Mountain.Countryside.Ready) && Time.realtimeSinceStartup - start < 20) yield return null;
+                for (var i = 0; i < 8; i++) yield return null;
+                yield return new WaitForEndOfFrame();
+                ScreenCapture.CaptureScreenshot(Path.Combine(capture.Output, $"{(int)kind:00}-{kind}.png"));
+                yield return null;
+                yield return null;
+            }
+        }
+
+        /// <summary>
+        /// One of each kind of place on the lower mountain (<c>-ski-nth</c>: which of them, default the first), from the
+        /// air below it, a picture each named after its kind; the last is a wide look at the hill round it. -ski-hour as ever.
+        /// </summary>
+        static IEnumerator Places(ShotCapture capture)
+        {
+            var mountain = Mountain.Build(LaunchArgs.Float("-ski-seed", 178));
+            mountain.Radius = 9;
+            while (!mountain.Core.Ready)
+            {
+                if (mountain.Core.Failure != null) yield break;
+                yield return null;
+            }
+            var country = mountain.Core.World.Country;
+            var camera = Stage.Camera;
+            camera.fieldOfView = 40;
+            var nth = (int)LaunchArgs.Float("-ski-nth", 0);
+            IEnumerator Settle()
+            {
+                yield return null; // the tiles and places hear of the new focus
+                yield return null;
+                var start = Time.realtimeSinceStartup;
+                while ((!mountain.TilesReady || mountain.Countryside == null || !mountain.Countryside.Ready) && Time.realtimeSinceStartup - start < 40) yield return null;
+                for (var i = 0; i < 12; i++) yield return null;
+            }
+            foreach (Ski.Sim.World.PlaceKind kind in System.Enum.GetValues(typeof(Ski.Sim.World.PlaceKind)))
+            {
+                var all = country.Places.FindAll(p => p.Kind == kind);
+                var place = all[nth % all.Count];
+                var target = SceneUnits.Point(place.X, place.Y, place.Z);
+                mountain.Focus = target;
+                var down = new Vector3((float)place.Dx, 0, -(float)place.Dz);
+                var side = Vector3.Cross(Vector3.up, down);
+                var far = (float)place.Radius * 2.5f;
+                camera.transform.position = target + (down * .85f + side * .3f + Vector3.up * .42f) * far;
+                camera.transform.LookAt(target);
+                yield return Settle();
+                yield return new WaitForEndOfFrame();
+                ScreenCapture.CaptureScreenshot(Path.Combine(capture.Output, $"{(int)kind:00}-{kind}.png"));
+                yield return null;
+                yield return null;
+            }
+            if (!LaunchArgs.Has("-ski-wide")) yield break;
+            mountain.Radius = 34;
+            var at = country.Places.Find(p => p.Kind == Ski.Sim.World.PlaceKind.Village);
+            var here = SceneUnits.Point(at.X, at.Y, at.Z);
+            mountain.Focus = here;
+            var outward = new Vector3((float)at.Dx, 0, -(float)at.Dz);
+            camera.transform.position = here + outward * 760 + Vector3.up * 330;
+            camera.transform.LookAt(here + Vector3.up * 40);
+            yield return Settle();
         }
 
         /// <summary>Seed 178 from the south-east, high, the core and its tiles in view.</summary>

@@ -104,6 +104,17 @@ namespace Ski.Sim.Play
                 }
         }
 
+        /// <summary>Beyond the web game: the places below the resort, pointed at from above them.</summary>
+        public void AddCountry(Country country)
+        {
+            if (country == null) return;
+            foreach (var p in country.Places)
+            {
+                var (x, z) = p.At(-.55 * p.Radius, 0);
+                Add(p.Name, x, z, p.Y);
+            }
+        }
+
         /// <summary>
         /// updateGuides: every 250 ms, pick for each side of the screen the nearest reachable kind of place.
         /// Returns true when it looked.
@@ -131,7 +142,12 @@ namespace Ski.Sim.Play
             if (surveyed != null)
                 foreach (var p in surveyed) Weigh(KindOf(p.Kind ?? "Groomed run"), p.X, p.Y, p.Z, wp, mx, my, baseRadius, onGroomed, view);
             if (wild != null)
-                foreach (var f in wild) Weigh(KindOf(f.Kind), f.X, ground?.SurfaceY(f.X, f.Z) ?? wp.Y - 100, f.Z, wp, mx, my, baseRadius, onGroomed, view);
+                foreach (var f in wild)
+                {
+                    // Beyond the web game: below the resort a sign is for a place; a bump gets one only when it is close by, and out on its own.
+                    if (ground?.World?.Country is { } c && !ground.InCore(f.X, f.Z) && (JsMath.Hypot(f.X - wp.X, f.Z - wp.Z) > 5 || c.PlaceAt(f.X, f.Z) != null)) continue;
+                    Weigh(KindOf(f.Kind), f.X, ground?.SurfaceY(f.X, f.Z) ?? wp.Y - 100, f.Z, wp, mx, my, baseRadius, onGroomed, view);
+                }
 
             var left = Nearest(0, shownKind[0], -1);
             // The two sides name different things where they can.

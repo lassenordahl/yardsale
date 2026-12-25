@@ -50,6 +50,8 @@ namespace Ski.Game
         /// <summary>The mountain's groves: each tile's trees go in under its key while it is live.</summary>
         public Ski.Sim.World.Groves Groves;
         static Material rampMaterial;
+        /// <summary>Packed snow, drawn as the ground draws it (playtest 2: no painted face).</summary>
+        public static Material RampMaterial => rampMaterial != null ? rampMaterial : rampMaterial = new Material(Resources.Load<Shader>("Shaders/Ramp")) { name = "Ramp" };
 
         /// <summary>
         /// A tile in flight and the buffers it reuses: its axis strips and the job's outputs (native), then the ground
@@ -101,7 +103,7 @@ namespace Ski.Game
         {
             public readonly BurstSampler H;
             public readonly Wild Wild;
-            public float[] Normals, Sum;
+            public float[] Normals, Sum, Own;
             public bool[] Pinned;
 
             public Kit(double seed)
@@ -211,9 +213,7 @@ namespace Ski.Game
                 }
                 if (built.RampIdx != null && built.RampIdx.Count > 0)
                 {
-                    // Packed snow, drawn as the ground draws it (playtest 2: no painted face).
-                    if (rampMaterial == null) rampMaterial = new Material(Resources.Load<Shader>("Shaders/Ramp")) { name = "Ramp" };
-                    tile.Ramps = MountainMesh.Spawn(tile.Go.transform.parent, MountainMesh.Build("Tile kicker", built.RampPos, built.RampIdx, built.RampUv, built.RampWeight), rampMaterial);
+                    tile.Ramps = MountainMesh.Spawn(tile.Go.transform.parent, MountainMesh.Build("Tile kicker", built.RampPos, built.RampIdx, built.RampUv, built.RampWeight), RampMaterial);
                 }
                 live[id] = tile;
                 Groves?.Set(GroveKey(id), built.Trees);
@@ -326,6 +326,12 @@ namespace Ski.Game
                 // worker.mjs: the districts' runs cut into the tile (groom.mjs gradeTile).
                 var groom = Ski.Sim.World.Groom.GradeTile(p, tile.Snow, kit.H.Surface, seed);
                 var rim = slot.RimCopy;
+                // Beyond the web game: the place this tile is in, if any (Country), over everything the web puts there.
+                var country = core.World.Country;
+                double Before(double x, double z) => Ski.Sim.World.Groom.DistrictField(kit.H.Surface, seed, x, z, kit.H.Surface(x, z) + kit.Wild.Lift(x, z)).Y;
+                // Its snow is its own, not the cover map's, wherever a place has shaped it.
+                var own = country != null ? Kit.Buffer(ref kit.Own, count) : null;
+                if (country != null && !country.ShapeTile(p, tile.Snow, groom, rim, own, Before)) { country = null; own = null; }
                 // stream.mjs: copy the frozen border verbatim, including its Float32 rounding.
                 float lo = axis[0], hi = axis[axis.Length - 1];
                 for (var v = 0; v < count; v++)
@@ -349,7 +355,8 @@ namespace Ski.Game
                 // them and of anything packed.
                 var stands = new List<Ski.Sim.World.Tree>();
                 Ski.Sim.World.Trees.Stands(p, normals, tile.Snow, groom, stands);
-                stands.RemoveAll(t => kit.Wild.Clear(t.X, t.Z));
+                stands.RemoveAll(t => kit.Wild.Clear(t.X, t.Z) || core.World.Country != null && core.World.Country.Clear(t.X, t.Z));
+                country?.Plant(p, normals, tile.Snow, n, m, stands);
                 var built = new Built { Trees = stands.ToArray() };
                 var packed = new Dictionary<long, List<(double x, double z)>>();
                 for (var v = 0; v < count; v++)
@@ -373,13 +380,13 @@ namespace Ski.Game
                 var treeSpots = new List<(double, double, double, double)>();
                 foreach (var t in stands) treeSpots.Add((t.X, t.Y, t.Z, t.H));
                 var g = new Ski.Sim.World.GroundMesh { Position = p, Snow = tile.Snow, Index = tile.Indices, Groom = groom };
-                var ramps = Ski.Sim.World.Ramps.TileSites(g, treeSpots, (x, z) => (z < -30 && z > -39 && Math.Abs(x - 4.5) < 4) || Packed(x, z));
+                var ramps = Ski.Sim.World.Ramps.TileSites(g, treeSpots, (x, z) => (z < -30 && z > -39 && Math.Abs(x - 4.5) < 4) || Packed(x, z) || core.World.Country?.PlaceAt(x, z) != null);
                 if (ramps.Count > 0)
                 {
                     built.RampPos = new List<float>(); built.RampUv = new List<float>(); built.RampWeight = new List<float>(); built.RampIdx = new List<int>();
                     Ski.Sim.World.Ramps.Geometry(g, ramps, false, built.RampPos, built.RampUv, built.RampWeight, built.RampIdx, groomedRunIn: true);
                 }
-                built.Part = GroundMeshes.Convert("Tile", p, normals, tile.Snow, null, count, tile.Indices, tile.Indices.Length, groom);
+                built.Part = GroundMeshes.Convert("Tile", p, normals, tile.Snow, null, count, tile.Indices, tile.Indices.Length, groom, ownCover: own);
                 System.Threading.Interlocked.Add(ref finishTicks, System.Diagnostics.Stopwatch.GetTimestamp() - started);
                 System.Threading.Interlocked.Increment(ref finishCount);
                 return built;

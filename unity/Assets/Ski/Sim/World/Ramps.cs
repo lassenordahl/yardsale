@@ -303,15 +303,22 @@ namespace Ski.Sim.World
             bool groomedRunIn = false)
         {
             var grid = new Grid(g, core);
+            Geometry(sites, (x, z) => grid.Sample(x, z).y, groomedRunIn ? grid.Groomed : null, pos, uv, weights, indices);
+        }
+
+        /// <summary>The decks over any ground: its height, and how groomed it is (or null, where the in-runs are drawn).</summary>
+        public static void Geometry(List<RampSite> sites, Func<double, double, double> groundAt, Func<double, double, double> groomed, List<float> pos, List<float> uv,
+            List<float> weights, List<int> indices)
+        {
             foreach (var site in sites)
                 for (var j = 0; j <= Rows; j++)
                     for (var i = 0; i <= Cols; i++)
                     {
                         double s = (j - LipRow) * .01 * K * site.Size, q = (i - Cols / 2.0) * Width * site.Size / Cols;
                         var (x, z) = Point(site, s, q);
-                        var ground = grid.Sample(x, z).y;
+                        var ground = groundAt(x, z);
                         var d = DeckOf(site, s, q, ground);
-                        var lane = groomedRunIn ? d.Lane * (1 - grid.Groomed(x, z)) : d.Lane;
+                        var lane = groomed != null ? d.Lane * (1 - groomed(x, z)) : d.Lane;
                         var alpha = JsMath.Max(d.Blend, .42 * lane);
                         weights.Add((float)alpha); weights.Add((float)q);
                         var a = pos.Count / 3;

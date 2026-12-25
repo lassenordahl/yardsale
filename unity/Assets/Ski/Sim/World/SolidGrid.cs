@@ -108,8 +108,28 @@ namespace Ski.Sim.World
 
         static double Dist((double x, double y, double z) a, (double x, double y, double z) b) => JsMath.Hypot(a.x - b.x, a.y - b.y, a.z - b.z);
 
+        // Beyond the web game: the grids of the places near by (Country), each with the circle it lies in.
+        readonly List<(SolidGrid grid, double x, double z, double r)> others = new();
+        public void Attach(SolidGrid grid, double x, double z, double r) => others.Add((grid, x, z, r));
+        public void Detach(SolidGrid grid)
+        {
+            for (var i = others.Count - 1; i >= 0; i--) if (others[i].grid == grid) others.RemoveAt(i);
+        }
+
         /// <summary>hit: the nearest solid cell within r of (x, z) that a body standing at height y would touch.</summary>
         public bool Hit(double x, double y, double z, double r, out BuiltHit hit)
+        {
+            if (Own(x, y, z, r, out hit)) return true;
+            for (var i = 0; i < others.Count; i++)
+            {
+                var o = others[i];
+                double dx = x - o.x, dz = z - o.z;
+                if (dx * dx + dz * dz < o.r * o.r && o.grid.Own(x, y, z, r, out hit)) return true;
+            }
+            return false;
+        }
+
+        bool Own(double x, double y, double z, double r, out BuiltHit hit)
         {
             hit = default;
             var reach = (long)Math.Ceiling((r + Size * .5) / Size);
@@ -135,6 +155,10 @@ namespace Ski.Sim.World
             var list = new List<Cell>();
             foreach (var s in cells.Values)
                 if (!s.Soft && Math.Max(Math.Abs(s.X - x), Math.Abs(s.Z - z)) < range) list.Add(s);
+            foreach (var o in others)
+                if (JsMath.Hypot(o.x - x, o.z - z) < o.r + 1.5 * range)
+                    foreach (var s in o.grid.cells.Values)
+                        if (!s.Soft && Math.Max(Math.Abs(s.X - x), Math.Abs(s.Z - z)) < range) list.Add(s);
             list.Sort((p, q) => JsMath.Hypot(p.X - x, p.Z - z).CompareTo(JsMath.Hypot(q.X - x, q.Z - z)));
             if (list.Count > max) list.RemoveRange(max, list.Count - max);
             return list;
