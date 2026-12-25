@@ -166,6 +166,8 @@ namespace Ski.Game
             public Mesh Chair;
             public Matrix4x4 Frame;
             public Matrix4x4[] Seats;
+            /// <summary>Whether it is near enough to be drawn; always, without one.</summary>
+            public Func<bool> Shown;
             public RenderParams Params;
         }
 
@@ -216,8 +218,9 @@ namespace Ski.Game
         }
 
         /// <summary>Sets a lift's chairs going round (its towers and rope are drawn with the rest).</summary>
-        public void AddLift(LiftLine line, PaintedMeshes.Batch chair) => lifts.Add(new Lift
+        public void AddLift(LiftLine line, PaintedMeshes.Batch chair, Func<bool> shown = null) => lifts.Add(new Lift
         {
+            Shown = shown,
             Line = line,
             Chair = PaintedMeshes.Upload(chair),
             // Scene = mirror and metres · the line's own frame (position, yaw); chairs then sit on its path.
@@ -301,7 +304,7 @@ namespace Ski.Game
         void Pose()
         {
             foreach (var lift in lifts)
-                for (var i = 0; i < lift.Seats.Length; i++)
+                for (var i = 0; i < lift.Seats.Length && (lift.Shown == null || lift.Shown()); i++)
                 {
                     var (x, y, z, yaw) = lift.Line.ChairAt(i, Seconds);
                     lift.Seats[i] = lift.Frame * Matrix4x4.TRS(new Vector3((float)x, (float)y, (float)z), Quaternion.Euler(0, (float)(yaw * 180 / Math.PI), 0), Vector3.one);
@@ -315,7 +318,7 @@ namespace Ski.Game
             Pose();
             foreach (var m in tarns) m.SetFloat(TimeId, (float)Seconds);
             foreach (var lift in lifts)
-                if (lift.Seats.Length > 0) Graphics.RenderMeshInstanced(lift.Params, lift.Chair, 0, lift.Seats);
+                if (lift.Seats.Length > 0 && (lift.Shown == null || lift.Shown())) Graphics.RenderMeshInstanced(lift.Params, lift.Chair, 0, lift.Seats);
         }
     }
 }

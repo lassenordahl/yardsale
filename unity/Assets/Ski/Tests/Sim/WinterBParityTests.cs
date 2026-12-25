@@ -18,32 +18,33 @@ namespace Ski.Tests.Sim
         static float[] Axis() => CoreGrid.FromBytes(System.IO.File.ReadAllBytes(Goldens.Web("static/tools/ski/winter.bin"))).AxisCopy();
 
         /// <summary>Points over the whole mountain and beyond: the core, the flanks, the landforms, the far tiles.</summary>
-        public static (double x, double z)[] Points(int seed, int count)
+        public static (double x, double z)[] Points(int seed, int count, double reach = 70)
         {
             var random = new Random(seed);
             var points = new (double, double)[count];
             for (var k = 0; k < count; k++)
             {
-                var r = k % 4 == 0 ? random.NextDouble() * 4 : random.NextDouble() * 70;
+                var r = k % 4 == 0 ? random.NextDouble() * 4 : random.NextDouble() * reach;
                 var a = random.NextDouble() * Math.PI * 2;
                 points[k] = (r * Math.Cos(a), r * Math.Sin(a));
             }
             return points;
         }
 
-        [TestCase(178)]
-        [TestCase(42)]
-        public void SamplesMatchTheManagedWinter(int seed)
+        [TestCase(178, false)]
+        [TestCase(42, false)]
+        [TestCase(178, true)]
+        public void SamplesMatchTheManagedWinter(int seed, bool ridges)
         {
-            var H = new Winter(seed);
+            var H = new Winter(seed, ridges);
             var wild = new Wild(H);
-            using var B = new WinterSampler(seed);
+            using var B = new WinterSampler(seed, ridges: ridges);
             Assert.AreEqual(H.PowderSite.Seed, B.Winter.Powder.Seed, "powder site");
             Assert.AreEqual(H.PowderSite.X, B.Winter.Powder.X, "powder site x");
             int exact = 0, over = 0;
             double worst = 0;
             string at = null;
-            foreach (var (x, z) in Points(seed, 4000))
+            foreach (var (x, z) in Points(seed, 4000, ridges ? 165 : 70))
             {
                 var a = H.LayersAt(x, z);
                 var b = B.LayersAt(x, z);

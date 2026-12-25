@@ -80,7 +80,7 @@ namespace Ski.Sim.Mountain
             World = world;
             country = world.Country;
             seed = world.Seed;
-            outer = new Winter(seed);
+            outer = new Winter(seed, ridges: country != null || world.Ridges);
             outer.Reserve(20000);
             winterH = outer.Surface;
             this.axis = axis;
@@ -97,6 +97,9 @@ namespace Ski.Sim.Mountain
             if (!Groves.Map.ContainsKey("core")) Groves.Set("core", world.Trees.ToArray());
         }
 
+        /// <summary>Which survey of the outer runs this ground is cut by (<see cref="Massif.Key"/>).</summary>
+        public double SurveyKey => country != null ? Massif.Key(seed) : seed;
+
         public bool InCore(double mx, double mz) => mx >= axisMin && mx < axisMax && mz >= axisMin && mz < axisMax;
 
         /// <summary>outerAt(mx, mz): Winter plus the wild lift, then the districts' cut and pack (groom.mjs districtField).</summary>
@@ -106,7 +109,7 @@ namespace Ski.Sim.Mountain
             if (memoSet[key] && memoX[key] == mx && memoZ[key] == mz) return key;
             var d = Uncountried(mx, mz);
             memoY[key] = d.Y; memoPack[key] = d.Pack; memoHard[key] = d.Hard; memoRock[key] = 0; memoFill[key] = 0;
-            if (country != null && country.PlaceAt(mx, mz) != null)
+            if (country != null && country.Touches(mx, mz))
             {
                 const double step = Tiles.Width / (double)Tiles.Subdivisions;
                 double x0 = Line(mx, step), z0 = Line(mz, step), x1 = Line(mx, step, 1), z1 = Line(mz, step, 1), u = (mx - x0) / (x1 - x0), v = (mz - z0) / (z1 - z0);
@@ -132,7 +135,7 @@ namespace Ski.Sim.Mountain
         Groom.DistrictAt Uncountried(double mx, double mz)
         {
             var y = outer.Surface(mx, mz) + wildLift(mx, mz);
-            return World != null ? Groom.DistrictField(winterH, seed, mx, mz, y) : new Groom.DistrictAt { Y = y };
+            return World != null && country == null && !World.Ridges ? Groom.DistrictField(winterH, SurveyKey, mx, mz, y) : new Groom.DistrictAt { Y = y };
         }
 
         /// <summary>The tiles' grid line at or below v, or the one after it (tiles.mjs axisStrip, both sides of the core).</summary>
@@ -150,10 +153,9 @@ namespace Ski.Sim.Mountain
             ref var c = ref corners[MemoKey(x, z)];
             if (c.Set && c.X == x && c.Z == z) return ref c;
             c = new Corner { Set = true, X = x, Z = z, Keep = 1 };
-            var p = country.PlaceAt(x, z);
-            if (p == null) return ref c;
+            if (!country.Touches(x, z)) return ref c;
             var y = Uncountried(x, z).Y;
-            var g = Country.Shape(p, x, z, y);
+            var g = country.GroundAt(x, z, y);
             c.Raise = g.Y - y; c.Rock = g.Rock; c.Pack = g.Pack; c.Hard = g.Hard; c.Keep = g.Keep; c.Fill = g.Fill;
             return ref c;
         }

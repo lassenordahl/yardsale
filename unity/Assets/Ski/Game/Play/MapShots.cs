@@ -41,7 +41,7 @@ namespace Ski.Game
         {
             var start = Time.realtimeSinceStartup;
             yield return null;
-            while ((!mountain.TilesReady || mountain.Countryside == null || !mountain.Countryside.Ready) && Time.realtimeSinceStartup - start < 100) yield return null;
+            while ((!mountain.TilesReady || mountain.Countryside == null || !mountain.Countryside.Ready) && Time.realtimeSinceStartup - start < 140) yield return null;
             for (var i = 0; i < 40; i++) yield return null; // the forest and resort come up the frame after the core
         }
 
@@ -114,7 +114,7 @@ namespace Ski.Game
         static void Relief(string path, Camera camera, Func<double, double, double> snow)
         {
             using var file = new BinaryWriter(File.Create(path));
-            foreach (var (n, reach) in new[] { (500, 90.0), (400, 10.0) })
+            foreach (var (n, reach) in new[] { (760, 150.0), (500, 30.0) })
             {
                 file.Write(n);
                 var cell = 2 * reach / (n - 1);
@@ -134,7 +134,7 @@ namespace Ski.Game
         static IEnumerator TrailMap(string output)
         {
             Mountain mountain = null;
-            yield return Raise(m => mountain = m, LaunchArgs.Float("-ski-map-reach", 58));
+            yield return Raise(m => mountain = m, LaunchArgs.Float("-ski-map-reach", 100));
             if (mountain == null) yield break;
             while (mountain.Forest == null) yield return null;
             var summit = mountain.Summit();
@@ -152,7 +152,7 @@ namespace Ski.Game
             lens.m00 *= LaunchArgs.Float("-ski-cam-wide", 1);
             camera.projectionMatrix = lens;
             // The side that is seen, all the way down it.
-            mountain.Focus = summit + new Vector3(Mathf.Sin(turn), 0, -Mathf.Cos(turn)) * 430;
+            mountain.Focus = summit + new Vector3(Mathf.Sin(turn), 0, -Mathf.Cos(turn)) * 750;
             yield return Settle(mountain);
             var w = mountain.Core.World;
             var eye = camera.transform.position;
@@ -161,8 +161,8 @@ namespace Ski.Game
             // The snow as it is skied: the superpipe is laid over the world's own ground.
             // Below the resort, off a grid of it: the trees ask some millions of times whether they are seen.
             var skied = new Ski.Sim.Mountain.SkierGround(w, mountain.Core.Axis);
-            const int cells = 500;
-            const double reach = 100;
+            const int cells = 700;
+            const double reach = 150;
             var heights = new double[cells, cells];
             var peak = w.Surface(0, 0);
             var (tx, tz) = (Math.Sin(turn), Math.Cos(turn)); // the way to the eye: only that side is asked for
@@ -207,7 +207,7 @@ namespace Ski.Game
             Relief(Path.Combine(output, "relief.bin"), camera, Snow);
             var pins = new Dictionary<string, object>();
             void Pin(string name, double x, double z) { var at = At(x, z, 6); if (at != null) pins[name] = at; }
-            foreach (var (name, x, z, _) in Ski.Sim.Play.SkiSession.Presets) Pin(name, x, z);
+            foreach (var (name, x, z, _) in Ski.Sim.Play.SkiSession.Presets) if (w.Original || !w.Landmarks.ContainsKey(name)) Pin(name, x, z);
             foreach (var (name, spot) in w.Landmarks) if (spot is { } q) Pin(name, q.x, q.z);
             foreach (var (name, drop) in w.Drops) Pin(name, drop.X, drop.Z);
             var runs = new List<object>();
@@ -242,6 +242,22 @@ namespace Ski.Game
                             var (ex, ez) = p.At(s, side * half);
                             if (At(ex, ez, 1) is { } edge) { at.Add(edge[0]); at.Add(edge[1]); }
                         }
+                    line.Add(at);
+                }
+                runs.Add(line);
+            }
+            // And the trails: every one the resort has cut, down to its villages.
+            foreach (var trail in w.Country.Trails.List)
+            {
+                if (trail.Road) continue;
+                var line = new List<object>();
+                for (var k = 0; k < trail.Line.Length; k += 2)
+                {
+                    var q = trail.Line[k];
+                    var at = At(q.X, q.Z, 1);
+                    if (at != null)
+                        foreach (var side in new[] { -1, 1 })
+                            if (At(q.X + side * q.Dz * trail.Half, q.Z - side * q.Dx * trail.Half, 1) is { } edge) { at.Add(edge[0]); at.Add(edge[1]); }
                     line.Add(at);
                 }
                 runs.Add(line);

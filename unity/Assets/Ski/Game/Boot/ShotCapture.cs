@@ -28,6 +28,7 @@ namespace Ski.Game
             ["landmark"] = _ => Landmark(),
             ["places"] = c => Places(c),
             ["tour"] = c => Tour(c),
+            ["resort"] = c => Resort(c),
             ["perf"] = c => PerfTrace.Run(c.Output),
         };
 
@@ -311,6 +312,67 @@ namespace Ski.Game
             camera.transform.position = here + outward * 760 + Vector3.up * 330;
             camera.transform.LookAt(here + Vector3.up * 40);
             yield return Settle();
+        }
+
+        /// <summary>
+        /// The whole resort: its villages from the air and from the snow front, the square, the car park, the road out through
+        /// the forest, the summit and the range from two sides. -ski-only N takes one of them; -ski-hour as ever.
+        /// </summary>
+        static IEnumerator Resort(ShotCapture capture)
+        {
+            var mountain = Mountain.Build(LaunchArgs.Float("-ski-seed", 178));
+            mountain.Radius = 14;
+            while (!mountain.Core.Ready)
+            {
+                if (mountain.Core.Failure != null) yield break;
+                yield return null;
+            }
+            var country = mountain.Core.World.Country;
+            var camera = Stage.Camera;
+            camera.fieldOfView = 50;
+            Vector3 On(Ski.Sim.World.Place b, double s, double q, float up)
+            {
+                var (x, z) = b.At(s, q);
+                return SceneUnits.Point(x, System.Math.Max(b.Y, country.Land.At(x, z)), z) + Vector3.up * up; // the survey is the workers'
+            }
+            Vector3 Road(double metres, double q, float up)
+            {
+                var p = country.Away.Line[System.Math.Min(country.Away.Line.Length - 1, (int)(metres * Ski.Sim.Units.Metre))];
+                return SceneUnits.Point(p.X + q * Ski.Sim.Units.Metre * p.Dz, p.Y, p.Z - q * Ski.Sim.Units.Metre * p.Dx) + Vector3.up * up;
+            }
+            var home = country.Bases[0];
+            var summit = mountain.Summit();
+            var shots = new List<(string name, Vector3 from, Vector3 to, double radius)>
+            {
+                ("village", On(home, 210, 90, 95), On(home, 0, 0, 0), 22), ("front", On(home, -120, 25, 16), On(home, 10, 0, 4), 14), ("square", On(home, -36, 9, 3), On(home, 24, -4, 7), 14),
+                ("parking", On(home, 118, -40, 14), On(home, 40, 30, 0), 14), ("away", Road(60, 6, 9), Road(260, 0, 0), 24), ("bend", Road(330, -7, 5), Road(480, 0, 1), 22),
+                ("village2", On(country.Bases[2], 190, -80, 80), On(country.Bases[2], -20, 0, 0), 20),
+                ("summit", summit + new Vector3(-120, 40, 100), summit + new Vector3(10, -14, 0), 16),
+                ("range", summit + new Vector3(-1500, 60, 1100), summit + new Vector3(0, -330, 0), 110), ("range2", summit + new Vector3(1300, 160, -1300), summit + new Vector3(0, -330, 0), 110),
+                ("crest", summit + new Vector3(-330, 60, 300), summit + new Vector3(0, -30, 0), 40), ("start", summit + new Vector3(16, 22, -16), summit + new Vector3(-26, 0, 26), 30),
+                ("back", summit + new Vector3(300, 40, -330), summit + new Vector3(0, -40, 0), 40),
+            };
+            var only = (int)LaunchArgs.Float("-ski-only", -1);
+            for (var k = 0; k < shots.Count; k++)
+            {
+                if (only >= 0 && k != only) continue;
+                var (name, from, to, radius) = shots[k];
+                mountain.Radius = radius;
+                mountain.Focus = radius > 60 ? summit + (from - summit) * .3f : to;
+                camera.farClipPlane = 9000;
+                camera.transform.position = from;
+                camera.transform.LookAt(to);
+                yield return null;
+                yield return null;
+                var start = Time.realtimeSinceStartup;
+                while ((!mountain.TilesReady || mountain.Countryside == null || !mountain.Countryside.Ready) && Time.realtimeSinceStartup - start < 45) yield return null;
+                for (var i = 0; i < 12; i++) yield return null;
+                Debug.Log($"[Ski] Resort: {name}, {Time.realtimeSinceStartup - start:0.0} s, {mountain.Countryside.Count} places up.");
+                yield return new WaitForEndOfFrame();
+                ScreenCapture.CaptureScreenshot(Path.Combine(capture.Output, $"{k:00}-{name}.png"));
+                yield return null;
+                yield return null;
+            }
         }
 
         /// <summary>Seed 178 from the south-east, high, the core and its tiles in view.</summary>

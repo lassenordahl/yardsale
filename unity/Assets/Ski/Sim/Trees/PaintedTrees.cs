@@ -98,6 +98,7 @@ namespace Ski.Sim.Trees
         public static TreeShape Form(TreeStyle style, TreeForm form)
         {
             if (style == TreeStyle.Web) return TreeShapes.Form(form);
+            if (form == TreeForm.Aspen) return TreeOptions.Aspen();
             if (TreeOptions.Has(style)) return TreeOptions.Form(style, form);
             var t = new Tree(178 + 97 * (int)form + 1009 * (int)style);
             if (form == TreeForm.Wind)

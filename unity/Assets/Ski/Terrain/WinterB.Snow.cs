@@ -126,6 +126,7 @@ namespace Ski.BurstTerrain
         double Rock(double x, double z, LocalB* locals, int n, double @base, ref WinterCache cache)
         {
             var amount = Ease((Js.Hypot(x, z) - 3.5) / 3);
+            if (landCount > 0) amount *= Massif.Rise(@base);
             if (amount == 0) return @base;
             double d = S67 * x + C67 * z, q = C67 * x - S67 * z;
             var strength = .82;

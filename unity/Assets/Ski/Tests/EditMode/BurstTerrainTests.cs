@@ -47,7 +47,7 @@ namespace Ski.Tests
             }
         }
 
-        static double[] Sample(int seed, (double x, double z)[] points, out bool burst)
+        static double[] Sample(int seed, (double x, double z)[] points, out bool burst, bool ridges = false)
         {
             var xs = new NativeArray<double>(points.Length, Allocator.TempJob);
             var zs = new NativeArray<double>(points.Length, Allocator.TempJob);
@@ -57,7 +57,7 @@ namespace Ski.Tests
             var caches = TerrainCaches.Create();
             try
             {
-                new SampleJob { Winter = WinterB.Create(seed), Caches = caches, X = xs, Z = zs, Out = output, Managed = managed }
+                new SampleJob { Winter = WinterB.Create(seed, ridges), Caches = caches, X = xs, Z = zs, Out = output, Managed = managed }
                     .Schedule(points.Length, 32).Complete();
                 burst = managed[0] == 0;
                 return output.ToArray();
@@ -76,16 +76,17 @@ namespace Ski.Tests
             Assert.IsTrue(burst, "the sampling job ran as managed code");
         }
 
-        [TestCase(178)]
-        [TestCase(42)]
-        public void SamplesMatchTheManagedWinter(int seed)
+        [TestCase(178, false)]
+        [TestCase(42, false)]
+        [TestCase(178, true)]
+        public void SamplesMatchTheManagedWinter(int seed, bool ridges)
         {
-            var points = WinterBParityTests.Points(seed, 20000);
+            var points = WinterBParityTests.Points(seed, 20000, ridges ? 165 : 70);
             var clock = Stopwatch.StartNew();
-            var mine = Sample(seed, points, out var burst);
+            var mine = Sample(seed, points, out var burst, ridges);
             var burstMs = clock.Elapsed.TotalMilliseconds;
             Assert.IsTrue(burst, "not Burst-compiled");
-            var H = new Winter(seed);
+            var H = new Winter(seed, ridges);
             var wild = new Wild(H);
             string[] names = { "bed", "depth", "tone", "raw bed", "raw depth", "grade", "lift" };
             var exact = 0;

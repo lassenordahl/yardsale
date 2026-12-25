@@ -1385,3 +1385,28 @@ The web's resort ends 400 m from the summit and the run is 1300 m; below it ther
 
 ![the title and six of the new places](captures/playtest12-country.jpg)
 - New captures: `places` (one of each kind from the air, `-ski-nth`, `-ski-wide`) and `tour` (each skied into).
+
+## Playtest 13 — a whole mountain: ridges, villages, and a valley floor where the run ends (2026-12-25, Mac)
+
+The owner's words: ridges and sub-peaks that run into each other, not a pyramid; no "nipple", no square in the middle;
+irregular forests with golden aspens; "wayyyyy more content"; a flat base with villages, car parks and a road out; a lift at every base.
+
+- **The land** (`Sim/Mountain/Massif.cs`, `Winter(seed, ridges: true)`) takes the place of the web's cone at the root of the
+  generator: a long summit crest, six more mountains joined to it by passes, spurs and ribs every way, down to a flat floor
+  800 m under the summit. The web's mountain is still there without `ridges`, and its goldens are untouched. `WinterB` is
+  the same land for Burst. The core is baked: `python3 tools/world-relief.py --core` writes `StreamingAssets/ski/range.bin`
+  after any change to it (`MassifTests.TheBakedCoreIsTheGeneratorsOwn` says when it was forgotten).
+- **The summit** is a crest of tops much of a height with the start in a saddle; `SummitCrags` breaks it back to rock.
+- **The resort lays itself out** (`Country`, `Trails`): five villages on a ring road, lifts from each, and every lift
+  reaches the summit by further lifts and cat tracks (`Climbs`); greens, blues and blacks down to the villages; some 800 places.
+  Trails carry who marked them (`TrailMarker`): the resort marks the groomed ones; players will mark their own later.
+- **Forests** (`Woods`) grow by height, sun, slope and gully, with glades, a ragged treeline and groves of golden aspen.
+- **Villages** (`VillagePaint`, `Carpenter`): hotels, a square, a clock tower, terraces, car parks; the road out runs 1.3 km through
+  a forest, with cars on it and on the ring road (`Traffic`, instanced, no garbage).
+- **The run ends** on the valley floor.
+- **Checked against the owner's goals** (`RangeGoalsTests`, fast lane): several tops from most sides, no cone at any distance,
+  no edge at the resort's square, a foot that is no circle, forests not banded by distance, every village to the summit,
+  a run that finishes in the valley, cars that leave by the forest road.
+- Capture: `resort` (`-ski-only N`: villages, car park, road, summit, the range from two sides).
+
+![villages, the road out, the summit and the range](captures/playtest13-range.jpg)

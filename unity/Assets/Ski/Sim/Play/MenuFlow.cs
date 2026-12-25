@@ -83,7 +83,7 @@ namespace Ski.Sim.Play
             "Village" => ("The village", TrailSign.Green),
             "Canyon" => ("The canyon", TrailSign.Black),
             "JumpLine" => ("Jump line", TrailSign.Park),
-            "OldForest" => ("Old forest", TrailSign.Blue),
+            "OldForest" => ("Aspen grove", TrailSign.Blue),
             _ => (view, TrailSign.Blue),
         };
 

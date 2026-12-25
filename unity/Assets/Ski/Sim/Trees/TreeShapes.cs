@@ -524,6 +524,7 @@ namespace Ski.Sim.Trees
             World.TreeForm.Wind => Spruce(367, .69, "wind"),
             World.TreeForm.Pine => StonePine(),
             World.TreeForm.Larch => Larch(),
+            World.TreeForm.Aspen => TreeOptions.Aspen(),
             _ => Spruce(),
         };
     }

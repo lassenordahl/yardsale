@@ -68,7 +68,7 @@ namespace Ski.Game
 
         static Baked Bake(WorldResult w, float[] axis)
         {
-            var winter = new Winter(w.Seed);
+            var winter = new Winter(w.Seed, ridges: w.Country != null);
             var b = new Baked { Axis = axis, Pieces = GroundBake.AxisPieces(axis) };
             b.Heights = GroundBake.HorizonHeights(w.Mesh.Position, axis, (x, z) => { var l = winter.LayersAt(x, z); return l.Bed + l.Depth; });
             b.Cover = GroundBake.ApronCover(w.Mesh.Snow, axis, axis, (x, z) => winter.LayersAt(x, z).Depth);

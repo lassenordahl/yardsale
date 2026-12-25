@@ -10,6 +10,10 @@ namespace Ski.Sim.World
     {
         public double Seed;
         public bool Original;
+        /// <summary>Beyond the web game: on the ridges of <see cref="Massif"/> and not the web's cone.</summary>
+        /// <summary>The ridges under it all, or null on the web's mountain.</summary>
+        public Massif Land;
+        public bool Ridges;
         /// <summary>The core mesh before incision (g): what ramps and outcrops sample.</summary>
         public GroundMesh Bare;
         /// <summary>The finished core mesh (chute incised, moguls refined).</summary>
@@ -131,19 +135,31 @@ namespace Ski.Sim.World
             return StationIndex.For(runs, links).Near(x, z, pad);
         }
 
+        /// <summary>A top, or a nose with the ground falling away all round it: no place for a lake.</summary>
+        static bool Knoll(Func<double, double, double> h, double x, double z)
+        {
+            double here = h(x, z);
+            var under = 0;
+            for (var k = 0; k < 12; k++) if (h(x + 3 * Math.Cos(k * Math.PI / 6), z + 3 * Math.Sin(k * Math.PI / 6)) < here - .35) under++;
+            return under >= 8;
+        }
+
         /// <summary>
         /// prepareWorld(g, seed, load). g is changed in place; load reads one of the authored files (routes.json,
         /// huts.json, clear.json) as text, and is only asked for seed 178.
         /// </summary>
-        public static WorldResult Prepare(GroundMesh g, double seed, Func<string, string> load, Action<string, GroundMesh> stage = null, Action<string> mark = null)
+        public static WorldResult Prepare(GroundMesh g, double seed, Func<string, string> load, Action<string, GroundMesh> stage = null, Action<string> mark = null, bool ridges = false, List<List<LiftPoint>> express = null)
         {
-            var w = new WorldResult { Seed = seed, Bare = g };
+            var w = new WorldResult { Seed = seed, Bare = g, Ridges = ridges };
             var hs = new Sampler(g);
             Func<double, double, double> h = hs.At;
             w.H = h;
-            var original = seed == 178;
+            // The authored lines are drawn on the web's cone. On the game's own land everything is laid out by what the ground is, as for any other seed.
+            var original = seed == 178 && !ridges;
             w.Original = original;
-            var sites = new Winter(seed).Sites;
+            var winter = new Winter(seed, ridges);
+            var sites = winter.Sites;
+            w.Land = winter.Land;
             Site SiteOf(int id) => Array.Find(sites, p => p.Id == id);
             var lip = SiteOf(11);
             var site3 = SiteOf(3);
@@ -161,6 +177,13 @@ namespace Ski.Sim.World
                 blocked = (x, z, pad) => false;
             }
             else (routes, blocked) = Placements.LiftPlan(h, seed, lip, site3);
+            if (express != null)
+            {
+                // The lifts to the summit from below stand here already.
+                var first = blocked;
+                blocked = (x, z, pad) => first(x, z, pad) || NearLine(express, x, z, pad + .1);
+                routes.RemoveAll(route => route.Exists(p => NearLine(express, p.X, p.Z, 1)));
+            }
             w.Blocked = blocked;
             Benches.Settle(g, h, routes);
             stage?.Invoke("settle", g);
@@ -188,7 +211,7 @@ namespace Ski.Sim.World
             w.Routes = routes;
             w.Added = added; mark?.Invoke("extraRoutes");
             Placements.Blocked nearAdded = (x, z, pad) => NearLine(added, x, z, pad);
-            Placements.Blocked nearLift = (x, z, pad) => NearLine(routes, x, z, pad);
+            Placements.Blocked nearLift = (x, z, pad) => NearLine(routes, x, z, pad) || express != null && NearLine(express, x, z, pad);
             w.NearAdded = nearAdded;
             w.NearLift = nearLift;
             var keepOut = keepClear; // the same list, built the same way
@@ -222,7 +245,7 @@ namespace Ski.Sim.World
             w.Links = links;
             Placements.Blocked excluded = (x, z, pad) => OnRuns(runs, links, x, z, pad);
             w.Excluded = excluded;
-            var ponds = new Ponds(Ponds.Sites(h, seed, (x, z, pad) => blocked(x, z, pad) || cliffy(x, z, pad) || excluded(x, z, pad) || nearLift(x, z, pad), keepOut));
+            var ponds = new Ponds(Ponds.Sites(h, seed, (x, z, pad) => ridges && (JsMath.Hypot(x, z) < 9 + pad || Knoll(h, x, z)) || blocked(x, z, pad) || cliffy(x, z, pad) || excluded(x, z, pad) || nearLift(x, z, pad), keepOut));
             Ponds.Shape(g, ponds.List);
             stage?.Invoke("ponds", g);
             w.Ponds = ponds;
@@ -255,9 +278,16 @@ namespace Ski.Sim.World
                 candidates = new List<TreeSite>();
                 foreach (var r in ParseRows(load("clear.json"))) candidates.Add(new TreeSite { X = r[0], Y = r[1], Z = r[2], Scale = r[3], Yaw = r[4], Light = r[5] });
             }
-            else candidates = Placements.ForestSites(g, seed, occupied);
+            else candidates = ridges ? new List<TreeSite>() : Placements.ForestSites(g, seed, occupied);
             w.Candidates = candidates; mark?.Invoke("forest");
-            w.Trees = Trees.PlantCore(candidates, surface, (x, z, pad) => excluded(x, z, pad) || nearAdded(x, z, pad + .1) || cliffy(x, z, pad) || ponds.Inside(x, z, pad - .1), chute); mark?.Invoke("plant");
+            w.Trees = Trees.PlantCore(candidates, surface, (x, z, pad) => excluded(x, z, pad) || nearAdded(x, z, pad + .1) || cliffy(x, z, pad) || ponds.Inside(x, z, pad - .1), chute);
+            if (ridges)
+            {
+                // Beyond the web game: the woods run through the resort as they do below it, not in a ring round it.
+                w.Trees = Woods.PlantCore(surface, (x, z) => Chute.InIce(x, z, chute) || occupied(x, z, .14) || cliffy(x, z, .14) || nearLift(x, z, .14), 30.05);
+                foreach (var t in w.Trees) candidates.Add(new TreeSite { X = t.X, Y = t.Y, Z = t.Z, Scale = t.H, Yaw = t.Yaw, Light = t.Light });
+            }
+            mark?.Invoke("plant");
             // Kickers keep off the runs, but their packed in-runs may come off one.
             var beside = new List<RunAt>();
             foreach (var run in runs)
@@ -280,7 +310,7 @@ namespace Ski.Sim.World
         public static void Furnish(WorldResult w)
         {
             // Beyond the web game: a rocky ridge for a summit, before anything is painted on the snow.
-            w.Ridge = SummitRidge.Shape(w);
+            w.Ridge = w.Ridges ? SummitCrags.Shape(w, w.Land) : SummitRidge.Shape(w); // the game's own land has its crest
             var surface = w.Surface;
             var runs = w.Runs;
             var ponds = w.Ponds;
@@ -452,7 +482,7 @@ namespace Ski.Sim.World
         /// </summary>
         public static List<Crag> PlaceCrags(WorldResult w, Func<double, double, double> cover, IEnumerable<(string name, double x, double z)> views = null)
         {
-            var starts = KeepClear.Starts(w, views ?? KeepClear.WebViews(w.Seed));
+            var starts = KeepClear.Starts(w, views ?? KeepClear.WebViews(w.Ridges ? double.NaN : w.Seed));
             bool Closed(double x, double z, double pad)
             {
                 // The race courses and the first seconds of every drop stay open snow.

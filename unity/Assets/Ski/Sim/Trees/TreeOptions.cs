@@ -105,6 +105,52 @@ namespace Ski.Sim.Trees
             return k.Shape();
         }
 
+        /// <summary>
+        /// Asked for by the owner: the golden aspens of Colorado and Utah, under snow. A pale trunk with black eyes, bare for
+        /// its lower third, forking into a round, airy crown of small dry dabs of gold, with snow caught along its top.
+        /// </summary>
+        public static TreeShape Aspen()
+        {
+            var k = new TreeKit(9071);
+            uint[] pale = { 0xf1ead8, 0xe6dfd0, 0xf7f1e2 }, scar = { 0x2e2a30, 0x3b3438 }, deep = { 0xa85f1c, 0xb86c1f, 0x97541f }, mid = { 0xe09a22, 0xe8a92c, 0xd68a1e }, lit = { 0xffd55c, 0xffcb45, 0xffe07a }, snow = { 0xfff8e8, 0xfffcf2 };
+            V lean = new(.035, 1, -.02);
+            V Up(double y) => new(lean.X * y * y, y, lean.Z * y * y);
+            k.Limb(new V(0, -.06, 0), Up(.52), .020, .014, k.Pick(pale), .05);
+            k.Limb(Up(.50), Up(.90), .014, .004, k.Pick(pale), .05);
+            for (var i = 0; i < 9; i++)
+            {
+                // The eyes: short black dashes across the bark, all round it.
+                double a = Golden * i, y = .05 + .05 * i, r = .0215 - .010 * y;
+                k.Limb(Up(y).AddScaled(Out(a), r).AddScaled(Round(a), -.010), Up(y + .004).AddScaled(Out(a), r).AddScaled(Round(a), .010), .0042, .0022, k.Pick(scar));
+            }
+            var tips = new System.Collections.Generic.List<V>();
+            for (var i = 0; i < 8; i++)
+            {
+                double a = Golden * i + k.J(.2), y = .36 + .055 * i, l = .19 - .012 * i;
+                V from = Up(y), tip = from.AddScaled(new V(Math.Cos(a), 1.05, Math.Sin(a)).Normalize(), l);
+                k.Limb(from, tip, .0075, .003, k.Pick(pale));
+                tips.Add(tip);
+            }
+            tips.Add(Up(.86));
+            // The crown: loose clouds of leaves round every limb's end, with sky between them.
+            for (var c = 0; c < tips.Count; c++)
+            {
+                double size = c == tips.Count - 1 ? .105 : .125 - .004 * c;
+                k.Lump(tips[c], size * .58, size * .52, size * .58, k.Pick(mid), k.Pick(deep), .10, .22, 1, .8);
+                for (var i = 0; i < 22; i++)
+                {
+                    double a = Golden * i + c, v = 1 - 2 * (i + .5) / 22, r = Math.Sqrt(1 - v * v);
+                    var dir = new V(r * Math.Cos(a), v, r * Math.Sin(a));
+                    var at = tips[c].AddScaled(dir, size * (.55 + .2 * k.R()));
+                    var white = v > .35 && k.R() < .42;
+                    if (white) at = at.AddScaled(new V(0, 1, 0), .008);
+                    var way = new V(dir.X + k.J(.6), dir.Y * .4 - .35 + k.J(.4), dir.Z + k.J(.6)).Normalize();
+                    k.Card(at, way, Round(a + k.J(.6)), size * (.55 + .3 * k.R()), size * (.20 + .1 * k.R()), .08, Stuff.Dry, white ? 0xc3d2e4u : k.Pick(v > 0 ? mid : deep), white ? k.Pick(snow) : k.Pick(i % 3 == 0 ? mid : lit), white ? 1 : .05, new V(dir.X, dir.Y + .5, dir.Z).Normalize(), i % 2 == 0);
+                }
+            }
+            return k.Shape();
+        }
+
         static Inks Palette(int option, int breed) => new[,]
         {
             { Fir, Sage, Blue }, { Blue, Fir, Violet }, { Sage, Fir, Blue }, { Fir, Violet, Blue },

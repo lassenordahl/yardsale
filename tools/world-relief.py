@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Render the mountain from the engine-free C# Winter as a hillshade map, in seconds and with no Editor.
 
-Compiles unity/Assets/Ski/Sim (Js, Mountain, Units) with Unity's bundled .NET runtime and Roslyn, samples
+Compiles unity/Assets/Ski/Sim with Unity's bundled .NET runtime and Roslyn, samples
 Winter.LayersAt on a grid, and shades it with numpy/PIL: snow white, thin snow and rock grey, lit from the north-west.
 --compare REV adds the same map from another git revision and a difference panel.
 """
@@ -21,8 +21,6 @@ import evidence
 
 ROOT = Path(__file__).resolve().parents[1]
 SIM = "unity/Assets/Ski/Sim"
-SOURCE_DIRS = ("Js", "Mountain")
-SOURCE_FILES = ("Units.cs",)
 COVER = .08  # core.mjs coverScale
 
 spec = importlib.util.spec_from_file_location("fast_tests", ROOT / "tools/fast-tests.py")
@@ -37,6 +35,7 @@ def parser():
     p.add_argument("--size", type=int, default=768, help="Samples (and pixels) per side")
     p.add_argument("--centre", type=float, nargs=2, default=(0, 0), metavar=("X", "Z"))
     p.add_argument("--compare", metavar="REVISION", help="Add the same map from another git revision")
+    p.add_argument("--core", action="store_true", help="Write the core grid of the game's land (range.bin) and stop")
     p.add_argument("--output", type=Path, help="Output directory (default: artifacts/runs/Ski-relief/<stamp>)")
     return p
 
@@ -50,7 +49,7 @@ def sources(revision, folder):
                                   capture_output=True, text=True).stdout.split()
     for path in sorted(set(tracked)):
         relative = path[len(SIM) + 1:]
-        if not path.endswith(".cs") or not (relative.split("/")[0] in SOURCE_DIRS or relative in SOURCE_FILES):
+        if not path.endswith(".cs"):
             continue
         if revision:
             target = folder / relative
@@ -62,7 +61,7 @@ def sources(revision, folder):
     return files
 
 
-def sample(args, revision, work):
+def compiled(revision, work):
     dotnet, csc, framework = fast_tests.runtime()
     folder = work / (revision or "working-tree").replace("/", "-")
     folder.mkdir()
@@ -79,6 +78,21 @@ def sample(args, revision, work):
     result = subprocess.run([str(dotnet), str(csc), f"@{rsp}"], capture_output=True, text=True)
     if result.returncode:
         raise SystemExit(result.stdout + result.stderr)
+    return dotnet, exe, folder
+
+
+def core(seed):
+    """Write the core's grid on the game's land into StreamingAssets (range.bin), after any change to the land."""
+    data = ROOT / "unity/Assets/StreamingAssets/ski"
+    with tempfile.TemporaryDirectory() as work:
+        dotnet, exe, _ = compiled(None, Path(work))
+        subprocess.run([str(dotnet), str(exe), "core", str(data / "winter.bin"), str(data / "range.bin"), str(seed)], check=True, timeout=900)
+    print(f"Wrote {data / 'range.bin'}")
+    return 0
+
+
+def sample(args, revision, work):
+    dotnet, exe, folder = compiled(revision, work)
     half = args.span / 2
     out = folder / "relief.bin"
     subprocess.run([str(dotnet), str(exe), str(out), str(args.seed), str(args.centre[0] - half), str(args.centre[1] - half),
@@ -114,6 +128,8 @@ def difference(a, b):
 
 def main(argv=None):
     args = parser().parse_args(argv)
+    if args.core:
+        return core(args.seed)
     stamp = datetime.now(timezone.utc).strftime("%Y%m%dT%H%M%SZ")
     output = (args.output or evidence.run_dir("Ski-relief", f"{stamp}-seed{args.seed:g}")).resolve()
     output.mkdir(parents=True, exist_ok=True)

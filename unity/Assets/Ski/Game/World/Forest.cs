@@ -14,7 +14,7 @@ using Tree = Ski.Sim.World.Tree;
 namespace Ski.Game
 {
     /// <summary>
-    /// The forest (trees.mjs plantBatches): five forms, each with a near and a far level, plus the snow pocket round
+    /// The forest (trees.mjs plantBatches): six forms, each with a near and a far level, plus the snow pocket round
     /// every trunk. Every frame the trees in view are written into one GPU buffer per batch (no allocation) and each
     /// batch is one instanced draw that reads its trees from that buffer. The web tests every tree's crown sphere
     /// against the frustum; here the groves are first sorted into square cells of the mountain (rebuilt only when a
@@ -24,7 +24,7 @@ namespace Ski.Game
     {
         static readonly ProfilerMarker CullMarker = new("Ski.Forest");
         static readonly int TreesId = Shader.PropertyToID("_Trees");
-        const int Capacity = 24000;
+        const int Capacity = 24000, Forms = 6;
 
         struct Instance { public float4 A, B; }
 
@@ -49,7 +49,7 @@ namespace Ski.Game
 
         /// <summary>Trees by group (the core, each tile): the skier's own groves, shared.</summary>
         public Groves Groves;
-        readonly Batch[,] batches = new Batch[5, 2];
+        readonly Batch[,] batches = new Batch[Forms, 2];
         Batch pocket;
         readonly Plane[] planes = new Plane[6];
         bool ready;
@@ -82,8 +82,8 @@ namespace Ski.Game
             var (style, mine) = (Style, ++build);
             var shapes = await Task.Run(() =>
             {
-                var list = new (TreeShape near, TreeShape far, int[] ids)[5];
-                for (var f = 0; f < 5; f++)
+                var list = new (TreeShape near, TreeShape far, int[] ids)[Forms];
+                for (var f = 0; f < Forms; f++)
                 {
                     var form = (TreeForm)f;
                     list[f] = TreeShapes.DetailLevels(PaintedTrees.Form(style, form), form == TreeForm.Pine ? 19 : 29);
@@ -94,12 +94,12 @@ namespace Ski.Game
             foreach (var old in batches) Release(old);
             Release(pocket);
             var canopy = Resources.Load<Shader>("Shaders/Canopy");
-            for (var f = 0; f < 5; f++)
+            for (var f = 0; f < Forms; f++)
             {
                 var (near, far, ids) = shapes[f];
                 var material = new Material(canopy) { name = "Canopy " + (TreeForm)f };
                 material.SetFloat("_Larch", (TreeForm)f == TreeForm.Larch ? 1 : 0);
-                var painted = style != TreeStyle.Web;
+                var painted = style != TreeStyle.Web || (TreeForm)f == TreeForm.Aspen;
                 material.SetFloat("_Painted", painted ? 1 : 0);
                 material.SetFloat("_CullMode", painted ? 0 : 2);
                 batches[f, 0] = NewBatch(MeshOf(near, far, ids, "Tree " + (TreeForm)f + " near"), material, true);

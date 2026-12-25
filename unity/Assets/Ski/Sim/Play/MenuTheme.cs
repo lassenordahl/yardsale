@@ -70,12 +70,12 @@ namespace Ski.Sim.Play
         /// <summary>A signpost's topic, from the kind of place it points at.</summary>
         public static Topic Of(string place) => place switch
         {
-            "Cliff drop" or "Drop" or "Ice chute" => Topic.Danger,
-            "Terrain park" or "Kicker" or "Knoll" or "Rollers" or "Superpipe" or "Ski jump" => Topic.Park,
+            "Cliff drop" or "Drop" or "Ice chute" or "Snow fences" => Topic.Danger,
+            "Terrain park" or "Kicker" or "Knoll" or "Rollers" or "Superpipe" or "Ski jump" or "Log jump" => Topic.Park,
             "Giant slalom" or "Slalom" => Topic.Race,
             "Powder field" or "Pillows" or "Moguls" or "Frozen lake" => Topic.Snow,
-            "Groomed run" or "Catwalk" or "Old forest" or "Larch grove" => Topic.Trails,
-            "Village" => Topic.Beacon,
+            "Groomed run" or "Catwalk" or "Old forest" or "Aspen grove" => Topic.Trails,
+            "Village" or "Base village" or "Warming hut" or "Yurt camp" or "Ski patrol" or "Igloos" or "Snowmen" or "Campfire" => Topic.Beacon,
             _ => Topic.Ride,
         };
 
@@ -85,17 +85,17 @@ namespace Ski.Sim.Play
             "Cliff drop" or "Drop" => "cliff",
             "Ice chute" => "ice",
             "Terrain park" => "park",
-            "Kicker" or "Ski jump" => "kicker",
+            "Kicker" or "Ski jump" or "Log jump" => "kicker",
             "Superpipe" => "pipe",
             "Giant slalom" or "Slalom" => "gate",
             "Powder field" or "Pillows" => "powder",
             "Moguls" or "Knoll" or "Rollers" => "moguls",
             "Frozen lake" => "lake",
             "Groomed run" or "Catwalk" => "groomed",
-            "Old forest" or "Larch grove" => "forest",
-            "Village" => "village",
+            "Old forest" or "Aspen grove" => "forest",
+            "Village" or "Base village" or "Warming hut" or "Yurt camp" or "Ski patrol" or "Igloos" or "Snowmen" or "Campfire" => "village",
             "Canyon" => "canyon",
-            "Boulder field" or "Rock spine" => "boulders",
+            "Boulder field" or "Rock spine" or "Rock tower" => "boulders",
             _ => "summit",
         };
 

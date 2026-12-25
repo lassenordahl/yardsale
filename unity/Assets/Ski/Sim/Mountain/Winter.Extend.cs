@@ -103,6 +103,19 @@ namespace Ski.Sim.Mountain
                 D = d, U = u, Tilt = tilt, X = x, Z = z, S = sn, C = c,
             };
             site.Base = FlankAt(x, z, null);
+            if (Land != null)
+            {
+                // It faces down the slope it is on, wherever that is; its own frame is still measured from the summit.
+                const double e = 1.5;
+                double gx = (FlankAt(x - e, z, null) - FlankAt(x + e, z, null)) / (2 * e), gz = (FlankAt(x, z - e, null) - FlankAt(x, z + e, null)) / (2 * e);
+                var fall = Math.Sqrt(gx * gx + gz * gz);
+                if (fall > .05)
+                {
+                    site.S = gx / fall; site.C = gz / fall;
+                    site.D = x * site.S + z * site.C; site.U = x * site.C - z * site.S;
+                }
+                site.Fall = fall < 1.05 ? fall : 1.05;
+            }
             if (sites.Count >= 512) sites.Clear();
             sites[key] = site;
             return site;
@@ -292,7 +305,7 @@ namespace Ski.Sim.Mountain
                     break;
                 }
             }
-            return site.Base + size * (h - .73 * t);
+            return site.Base + size * (h - site.Fall * t);
         }
 
         // A seeded tree of rays in world space, independent of view direction.
@@ -310,13 +323,13 @@ namespace Ski.Sim.Mountain
         double FlankAt(double x, double z, List<Local> locals)
         {
             var r = JsMath.Hypot(x, z);
-            if (r <= core) return Original(x, z);
+            if (r <= core && Land == null) return Original(x, z);
             double warp = Fbm(.24 * x + 4, .24 * z + 7), spur = Fbm(.22 * x - 17, .22 * z + 6);
             var amp = Ease(r / 4);
             var X = x + amp * (1.66 * warp + 3.4 * Fbm(x * .069 + 13, z * .069));
             var Z = z + amp * (1.66 * spur + 3.4 * Fbm(x * .069, z * .069 + 12));
             var gap = double.PositiveInfinity;
-            for (var k = 0; k < branches.Count; k++)
+            for (var k = 0; k < (Land == null ? branches.Count : 0); k++)
             {
                 var b = branches[k];
                 double u = X - b.X, v = Z - b.Z, along = u * b.Dx + v * b.Dz;
@@ -325,8 +338,18 @@ namespace Ski.Sim.Mountain
             }
             var rock = Fbm(x * GScale + 7.3, z * GScale - 2.1);
             var detail = 1.3 * warp + .99 * spur + .47 * rock - .65 * Math.Abs(Fbm(X * .61, Z * .61));
-            var flank = .677 * GHeight - .73 * r - 1.05 * gap / (1 + .09 * gap) + GRough * detail;
-            var w = Ease((r - core) / width);
+            double flank, rise = 1, w = 1;
+            if (Land == null)
+            {
+                flank = .677 * GHeight - .73 * r - 1.05 * gap / (1 + .09 * gap) + GRough * detail;
+                w = Ease((r - core) / width);
+            }
+            else
+            {
+                flank = Land.At(X - amp * 1.1 * warp, Z - amp * 1.1 * spur);
+                rise = Massif.Rise(flank);
+                flank += (.03 + .67 * rise) * GRough * detail;
+            }
             if (w < 1) return Original(x, z) * (1 - w) + flank * w;
             if (locals == null) return flank;
             double delta = 0, total = 0;
@@ -336,7 +359,7 @@ namespace Ski.Sim.Mountain
                 var change = Landform(local.Site, local.T, local.Q, rock, warp, spur) - flank;
                 // Limit the grade introduced where a shoulder meets an existing gully.
                 var limit = .78 + 1.65 * local.W;
-                delta += local.W * limit * JsMath.Tanh(change / limit);
+                delta += rise * local.W * limit * JsMath.Tanh(change / limit);
                 total += local.W;
             }
             return flank + delta / JsMath.Max(1, total);

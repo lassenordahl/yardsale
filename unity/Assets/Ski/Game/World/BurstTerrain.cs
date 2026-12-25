@@ -172,8 +172,8 @@ namespace Ski.Game
         }
 
         /// <summary>Regenerates <paramref name="data"/> (winter.bin layout, axis filled) for a seed on the job threads.</summary>
-        public static JobHandle Schedule(double seed, NativeArray<float> data, TerrainCaches caches) =>
-            new RegenerateJob { Winter = WinterB.Create(seed), Caches = caches, N = CoreGrid.N, Data = data }.Schedule(CoreGrid.N, 4);
+        public static JobHandle Schedule(double seed, NativeArray<float> data, TerrainCaches caches, bool ridges = false) =>
+            new RegenerateJob { Winter = WinterB.Create(seed, ridges), Caches = caches, N = CoreGrid.N, Data = data }.Schedule(CoreGrid.N, 4);
     }
 
     /// <summary>Burst-compiled entry points for managed callers (direct calls, any thread).</summary>
@@ -204,10 +204,10 @@ namespace Ski.Game
         public readonly Func<double, double, double> Surface;
         public readonly Func<double, double, Layers> LayersAt;
 
-        public BurstSampler(double seed)
+        public BurstSampler(double seed, bool ridges = true)
         {
             Seed = seed;
-            winter = WinterB.Create(seed);
+            winter = WinterB.Create(seed, ridges);
             cache = WinterCache.Create(UnsafeUtility.Malloc(WinterCache.Bytes(), 64, Allocator.Persistent));
             cache->Prepare(seed);
             Surface = SurfaceAt;

@@ -113,6 +113,8 @@ namespace Ski.Sim.Play
                 var (x, z) = p.At(-.55 * p.Radius, 0);
                 Add(p.Name, x, z, p.Y);
             }
+            foreach (var t in country.Trails.List)
+                if (!t.Road) for (var k = 3; k < t.Line.Length - 8; k += 8) Add("Groomed run", t.Line[k].X, t.Line[k].Z, t.Line[k].Y);
         }
 
         /// <summary>

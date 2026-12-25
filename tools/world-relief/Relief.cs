@@ -8,8 +8,23 @@ using Ski.Sim.Mountain;
 
 static class Relief
 {
+    // The core's grid on the game's own land, kept as the web's winter.bin is (its axis is taken from that file).
+    static int Core(string axisFrom, string output, double seed)
+    {
+        var data = CoreGrid.Blank(CoreGrid.FromBytes(File.ReadAllBytes(axisFrom)).AxisCopy());
+        const int rows = 8;
+        Parallel.For(0, CoreGrid.N / rows, j => Terrain.Regenerate(data, seed, Make(seed), j * rows, (j + 1) * rows));
+        File.WriteAllBytes(output, new CoreGrid(data).ToBytes());
+        return 0;
+    }
+
+    // With its ridges, where the revision has them.
+    static Winter Make(double seed) =>
+        (Winter)(typeof(Winter).GetConstructor(new[] { typeof(double), typeof(bool) })?.Invoke(new object[] { seed, true }) ?? Activator.CreateInstance(typeof(Winter), seed));
+
     static int Main(string[] args)
     {
+        if (args[0] == "core") return Core(args[1], args[2], double.Parse(args[3]));
         var output = args[0];
         var seed = double.Parse(args[1]);
         double x0 = double.Parse(args[2]), z0 = double.Parse(args[3]), span = double.Parse(args[4]);
@@ -20,7 +35,7 @@ static class Relief
         // One generator per row: Winter's caches are not shared between threads.
         Parallel.For(0, n, j =>
         {
-            var h = new Winter(seed);
+            var h = Make(seed);
             for (var i = 0; i < n; i++)
             {
                 var l = h.LayersAt(x0 + i * step, z0 + j * step);

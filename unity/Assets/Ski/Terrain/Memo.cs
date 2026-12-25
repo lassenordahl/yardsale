@@ -137,9 +137,9 @@ namespace Ski.BurstTerrain
         IntPtr block;
         public WinterCache* Cache => (WinterCache*)block;
 
-        public WinterSampler(double seed, int knots = WinterCache.KnotCapacity)
+        public WinterSampler(double seed, int knots = WinterCache.KnotCapacity, bool ridges = false)
         {
-            Winter = WinterB.Create(seed);
+            Winter = WinterB.Create(seed, ridges);
             block = Marshal.AllocHGlobal((IntPtr)WinterCache.Bytes(knots));
             WinterCache.Create((void*)block, knots)->Prepare(seed);
         }

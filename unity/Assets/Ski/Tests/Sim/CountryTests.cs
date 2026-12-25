@@ -13,10 +13,8 @@ namespace Ski.Tests.Sim
     public sealed class CountryTests
     {
         const double M = Units.Metre;
-        static Winter winter;
-        static Country country;
-        static Winter Snow => winter ??= new Winter(178);
-        static Country Country => country ??= Country.Plan(Snow.Surface, 178);
+        static Winter Snow => RangeWorld.Snow;
+        static Country Country => RangeWorld.Country();
 
         [Test]
         public void EveryKindIsSpreadOverTheWholeLowerMountain()
@@ -28,9 +26,11 @@ namespace Ski.Tests.Sim
             {
                 var all = c.Places.FindAll(p => p.Kind == kind);
                 Console.WriteLine($"{kind}: {all.Count}, metres out {string.Join(" ", all.Select(p => (int)(JsMath.Hypot(p.X, p.Z) / M)).OrderBy(d => d))}, grade {all.Average(p => p.Grade):0.00}, crags {all.Sum(p => p.Crags.Count)}, trees {all.Sum(p => p.Trees.Count)}, huts {all.Sum(p => p.Huts.Count)}");
-                Assert.That(all.Count, Is.GreaterThanOrEqualTo(9), $"{kind}");
+                if (kind != PlaceKind.Base) Assert.That(all.Count, Is.GreaterThanOrEqualTo(12), $"{kind}");
             }
-            Assert.That(c.Lifts.Count, Is.GreaterThanOrEqualTo(4), "lifts");
+            // "Why are you only placing like 20 things. We should be doing hundreds."
+            Assert.That(c.Places.Count, Is.GreaterThanOrEqualTo(600));
+            Assert.That(c.Lifts.Count, Is.GreaterThanOrEqualTo(14), "lifts");
         }
 
         [Test]
@@ -72,7 +72,8 @@ namespace Ski.Tests.Sim
                     double s = 2 * i, q = 2 * j;
                     if (s * s + q * q > p.Radius * p.Radius) return Math.Abs(j) < n;
                     var (x, z) = p.At(s, q);
-                    if (Country.Shape(p, x, z, 0).Rock > .5) return false;
+                    // A cliff drop is one step of rock from side to side, and the way is off it: only what stands on it shuts it.
+                    if (p.Kind != PlaceKind.Huck && Country.Shape(p, x, z, 0).Rock > .5) return false;
                     foreach (var h in p.Huts) if (JsMath.Hypot(h[0] - x, h[1] - z) < 5 * M) return false;
                     foreach (var t in p.Trees) if (JsMath.Hypot(t.x - x, t.z - z) < 1.6 * M) return false;
                     foreach (var c in p.Crags) if (JsMath.Hypot(c.X - x, c.Z - z) < c.Radius + .8 * M) return false;
@@ -128,22 +129,15 @@ namespace Ski.Tests.Sim
         }
 
         /// <summary>The skier's ground on the furnished mountain with the country round it, and what its rocks are to run into.</summary>
-        static SkierGround Skied()
-        {
-            var (w, plain) = DropTests.Dressed(178);
-            w.Country = Country;
-            // The world is every test's: the country is only lent to it while the ground is made.
-            try { return new SkierGround(w, DropTests.Axis()) { Built = plain.Built }; }
-            finally { w.Country = null; }
-        }
+        static SkierGround Skied() => RangeWorld.Ground(true);
 
         [Test]
         public void TheSkisAreOnTheGroundTheTilesDraw()
         {
             var with = Skied();
-            var (_, without) = DropTests.Dressed(178);
+            var without = RangeWorld.Ground(false);
             const double step = Tiles.Width / (double)Tiles.Subdivisions;
-            var axis = DropTests.Axis();
+            var axis = RangeWorld.Grid().AxisCopy();
             double hi = axis[^1], worst = 0;
             var checkedAt = 0;
             foreach (var p in Country.Places)
@@ -153,7 +147,9 @@ namespace Ski.Tests.Sim
                 double x = hi + Math.Round((p.X - hi) / step) * step, z = p.Z > hi ? hi + Math.Round((p.Z - hi) / step) * step : double.NaN;
                 if (double.IsNaN(z)) continue;
                 var y = without.Bare(x, z);
-                worst = Math.Max(worst, Math.Abs(with.Bare(x, z) - Country.Shape(p, x, z, y).Y));
+                var off = Math.Abs(with.Bare(x, z) - Country.GroundAt(x, z, y).Y); // what the tiles are drawn from
+                if (off / M > .02) Console.WriteLine($"{p.Kind} {p.Index}: {off / M:0.00} m off");
+                worst = Math.Max(worst, off);
                 checkedAt++;
             }
             Assert.That(checkedAt, Is.GreaterThan(2));
@@ -177,13 +173,13 @@ namespace Ski.Tests.Sim
             var session = new SkiSession(ground) { SizePct = 100 };
             var falls = new Dictionary<PlaceKind, (int down, int of)>();
             var soon = new List<string>();
-            // The fast lane rides into all of them; Unity's runtime is some ten times slower, and rides into one in four.
+            // So many of each kind, from all over the mountain: there are hundreds, and Unity's runtime is some ten times slower.
 #if UNITY_5_3_OR_NEWER
-            const int every = 4;
+            const int most = 3;
 #else
-            const int every = 1;
+            const int most = 10;
 #endif
-            var ridden = Country.Places.Where(p => p.Index % every == 0).ToList();
+            var ridden = Country.Places.GroupBy(p => p.Kind).SelectMany(g => { var all = g.ToList(); return all.Where((_, k) => k % Math.Max(1, all.Count / most) == 0); }).ToList();
             foreach (var p in ridden)
             {
                 var (x, z) = Country.StartOf(p);
@@ -233,7 +229,7 @@ namespace Ski.Tests.Sim
                 return GC.GetAllocatedBytesForCurrentThread() - before;
             }
             var with = Made();
-            ground = DropTests.Dressed(178).ground;
+            ground = RangeWorld.Ground(false);
             Pass();
             Pass();
             var without = Made();

@@ -3,7 +3,7 @@ using System.Collections.Generic;
 
 namespace Ski.Sim.World
 {
-    public enum TreeForm { Mature, Young, Wind, Pine, Larch }
+    public enum TreeForm { Mature, Young, Wind, Pine, Larch, Aspen }
 
     /// <summary>A planted tree (trees.mjs treeSite): where, how tall, its form and how it sits on the slope.</summary>
     public struct Tree
@@ -100,7 +100,7 @@ namespace Ski.Sim.World
 
         static double ShadowWidth(TreeForm f) => f switch
         {
-            TreeForm.Mature => .21, TreeForm.Wind => .21, TreeForm.Young => .16, TreeForm.Larch => .145, _ => .245,
+            TreeForm.Mature => .21, TreeForm.Wind => .21, TreeForm.Young => .16, TreeForm.Larch => .145, TreeForm.Aspen => .17, _ => .245,
         };
 
         static double Saturate(double x) => JsMath.Max(0, JsMath.Min(1, x));

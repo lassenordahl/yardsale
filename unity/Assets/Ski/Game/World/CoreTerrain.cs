@@ -11,7 +11,7 @@ using UnityEngine;
 namespace Ski.Game
 {
     /// <summary>
-    /// The 512² core (view.js unpack + world.mjs rimNormals/smoothNormals), loaded from StreamingAssets/ski/winter.bin
+    /// The 512² core (view.js unpack + world.mjs rimNormals/smoothNormals), loaded from StreamingAssets/ski/range.bin (tools/world-relief.py --core)
     /// for seed 178 or regenerated for other seeds (a Burst job over the grid's rows, <see cref="RegenerateJob"/>),
     /// normals worked out once over the whole grid on a worker thread, then cut into chunks of <see cref="Chunk"/>²
     /// cells so each can be culled.
@@ -53,7 +53,7 @@ namespace Ski.Game
         {
             var seed = Seed;
             var dir = Path.Combine(Application.streamingAssetsPath, "ski");
-            var read = Task.Run(() => File.ReadAllBytes(Path.Combine(dir, "winter.bin")));
+            var read = Task.Run(() => File.ReadAllBytes(Path.Combine(dir, "range.bin")));
             while (!read.IsCompleted) yield return null;
             if (read.IsFaulted)
             {
@@ -68,7 +68,7 @@ namespace Ski.Game
                 var started = DateTime.UtcNow;
                 var data = new NativeArray<float>(CoreGrid.Blank(CoreGrid.FromBytes(read.Result).AxisCopy()), Allocator.Persistent);
                 var caches = TerrainCaches.Create(Ski.BurstTerrain.WinterCache.RowKnotCapacity);
-                var job = RegenerateJob.Schedule(seed, data, caches);
+                var job = RegenerateJob.Schedule(seed, data, caches, ridges: true);
                 while (!job.IsCompleted) yield return null;
                 job.Complete();
                 regenerated = new CoreGrid(data.ToArray());
@@ -99,16 +99,19 @@ namespace Ski.Game
             var started = DateTime.UtcNow;
             // Beyond the web game: the places and lifts of the mountain below the resort, planned over the same generator as
             // the tiles while the resort is laid out (it does not depend on it).
+            var land = new Massif(seed);
+            List<List<LiftPoint>> express;
+            using (var first = new BurstSampler(seed)) express = Country.SummitLines(first.Surface, land, seed);
             var planning = Task.Run(() =>
             {
                 using var outer = new BurstSampler(seed);
-                return Country.Plan(outer.Surface, seed);
+                return Country.Plan(outer.Surface, seed, land);
             });
-            var winter = new Winter(seed);
+            var winter = new Winter(seed, ridges: true);
             using var sampler = new BurstSampler(seed);
             var grid = regenerated ?? CoreGrid.FromBytes(bytes);
             var generated = DateTime.UtcNow;
-            var world = Ski.Sim.World.World.Prepare(GroundMesh.FromGrid(grid), seed, file => File.ReadAllText(Path.Combine(dir, file)));
+            var world = Ski.Sim.World.World.Prepare(GroundMesh.FromGrid(grid), seed, file => File.ReadAllText(Path.Combine(dir, file)), ridges: true, express: express);
             Ski.Sim.World.World.Furnish(world);
             var prepared = DateTime.UtcNow;
             // world.mjs build: rim normals from the height function, then two smoothing passes (the moguls kept sharp).
@@ -143,7 +146,7 @@ namespace Ski.Game
             world.Country = planning.Result;
             world.Country.Starts(world.Drops);
             Survey = new SkierGround(world, coreAxis, new Ski.Sim.World.Groves(), Powder);
-            Debug.Log($"[Ski] Country: {world.Country.Places.Count} places and {world.Country.Lifts.Count} lifts.");
+            Debug.Log($"[Ski] Country: {world.Country.Places.Count} places, {world.Country.Trails.List.Count - 1} trails and {world.Country.Lifts.Count} lifts.");
             var resort = ResortBuild.Build(world);
             PrepareMs = (DateTime.UtcNow - started).TotalMilliseconds;
             Debug.Log($"[Ski] Core seed {seed}: terrain {RegenerateMs + (generated - started).TotalMilliseconds:0} ms, world {(prepared - generated).TotalMilliseconds:0} ms, " +

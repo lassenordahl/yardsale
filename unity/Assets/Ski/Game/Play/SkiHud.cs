@@ -457,7 +457,7 @@ namespace Ski.Game
         void ShowBeacon()
         {
             var s = Game.Session;
-            phoneHud.Beacon = s.Beacon is { } b ? (float)ShellHud.Down(b.X, b.Z, s.BaseRadius) : -1;
+            phoneHud.Beacon = s.Beacon is { } b ? (float)s.DownAt(b.X, b.Z) : -1;
         }
 
         Slider timeSlider;
@@ -556,7 +556,7 @@ namespace Ski.Game
                 {
                     topShown = shell.TopVersion;
                     if (phoneHud == null) hudLine.text = shell.Top;
-                    else phoneHud.Update(shell, s.BaseRadius / Units.Metre);
+                    else phoneHud.Update(shell, s.WholeM);
                 }
                 if (shell.HikeVersion != hikeShown)
                 {
@@ -699,13 +699,13 @@ namespace Ski.Game
             {
                 // The outer mountain's surveyed runs grow as the tiles are made; read them now and then.
                 surveyedAt = now;
-                Groom.SurveyedRuns(ground.World?.Seed ?? Game.Seed, surveyed);
+                Groom.SurveyedRuns(ground.SurveyKey, surveyed);
             }
             if (now - guideAt < .25f) return;
             guideAt = now;
             ground.Wild.Near(wp.X, wp.Z, 42, wild);
             var onGroomed = ShellHud.SnowKind(s.S.Snow) == 2;
-            if (!signposts.Update(now, wp, s.WipedOut, onGroomed, s.BaseRadius, view, surveyed, wild, ground)) return;
+            if (!signposts.Update(now, wp, s.WipedOut, onGroomed, s.ToValley ? double.PositiveInfinity : s.BaseRadius, view, surveyed, wild, ground)) return;
             if (signposts.Version == guidesShown) return;
             guidesShown = signposts.Version;
             for (var k = 0; k < 2; k++)

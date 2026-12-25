@@ -9,7 +9,7 @@ namespace Ski.BurstTerrain
         public long Key;
         public int Id, Band, Lane;
         public uint Seed;
-        public double Size, D, U, Tilt, X, Z, S, C, Base;
+        public double Size, D, U, Tilt, X, Z, S, C, Base, Fall;
     }
 
     /// <summary>A site near a point, in its own frame (<see cref="Local"/>).</summary>
@@ -51,9 +51,24 @@ namespace Ski.BurstTerrain
 
         public double Core => core;
 
-        public static WinterB Create(double worldSeed)
+        /// <summary>The land's ridges (<see cref="Massif"/>), 0 segments for the web's cone.</summary>
+        // Addresses rather than pointers: a job may not hold a pointer, and this assembly knows nothing of Unity's attributes.
+        long land, landIndex;
+        int landCount, landShown;
+
+        double LandAt(double x, double z)
+        {
+            return Massif.At(new ReadOnlySpan<double>((double*)land, landCount * Massif.Stride), new ReadOnlySpan<int>((int*)landIndex, landShown), x, z);
+        }
+
+        public static WinterB Create(double worldSeed, bool ridges = false)
         {
             var w = new WinterB { WorldSeed = worldSeed, seed = Js.ToInt32(worldSeed) };
+            if (ridges)
+            {
+                var (table, index, count, shown) = LandTables.Of(worldSeed);
+                w.land = (long)table; w.landIndex = (long)index; w.landCount = count; w.landShown = shown;
+            }
             w.core = .31 * GRadius;
             w.width = .38 * GRadius;
             for (var i = 0; i < Roots; i++) w.axes[i] = i * Sector + .16 * w.Fbm(i, 17);
@@ -173,7 +188,21 @@ namespace Ski.BurstTerrain
                 Key = ((long)band << 32) | (uint)lane, Band = band, Lane = lane,
                 Id = id, Size = SizeOf(id), Seed = useed, D = d, U = u, Tilt = tilt, X = x, Z = z, S = sn, C = c,
             };
-            site.Base = FlankAt(x, z, null, 0, true);
+            site.Fall = .73;
+site.Base = FlankAt(x, z, null, 0, true);
+            if (landCount > 0)
+            {
+                // It faces down the slope it is on, wherever that is; its own frame is still measured from the summit.
+                const double e = 1.5;
+                double gx = (FlankAt(x - e, z, null, 0, true) - FlankAt(x + e, z, null, 0, true)) / (2 * e), gz = (FlankAt(x, z - e, null, 0, true) - FlankAt(x, z + e, null, 0, true)) / (2 * e);
+                var fall = Math.Sqrt(gx * gx + gz * gz);
+                if (fall > .05)
+                {
+                    site.S = gx / fall; site.C = gz / fall;
+                    site.D = x * site.S + z * site.C; site.U = x * site.C - z * site.S;
+                }
+                site.Fall = fall < 1.05 ? fall : 1.05;
+            }
             return site;
         }
 
@@ -340,7 +369,7 @@ namespace Ski.BurstTerrain
                     break;
                 }
             }
-            return site.Base + size * (h - .73 * t);
+            return site.Base + size * (h - site.Fall * t);
         }
 
         // A seeded tree of rays in world space, independent of view direction (built once, managed or not).
@@ -360,13 +389,13 @@ namespace Ski.BurstTerrain
         double FlankAt(double x, double z, LocalB* locals, int count, bool noLocals)
         {
             var r = Js.Hypot(x, z);
-            if (r <= core) return Original(x, z);
+            if (r <= core && landCount == 0) return Original(x, z);
             double warp = Fbm(.24 * x + 4, .24 * z + 7), spur = Fbm(.22 * x - 17, .22 * z + 6);
             var amp = Ease(r / 4);
             var X = x + amp * (1.66 * warp + 3.4 * Fbm(x * .069 + 13, z * .069));
             var Z = z + amp * (1.66 * spur + 3.4 * Fbm(x * .069, z * .069 + 12));
             var gap = double.PositiveInfinity;
-            for (var k = 0; k < branches; k++)
+            for (var k = 0; k < (landCount == 0 ? branches : 0); k++)
             {
                 double u = X - branchX[k], v = Z - branchZ[k], along = u * branchDx[k] + v * branchDz[k];
                 var distance = along < 0 ? Math.Sqrt(u * u + v * v) : Math.Abs(u * branchDz[k] - v * branchDx[k]);
@@ -374,8 +403,18 @@ namespace Ski.BurstTerrain
             }
             var rock = Fbm(x * GScale + 7.3, z * GScale - 2.1);
             var detail = 1.3 * warp + .99 * spur + .47 * rock - .65 * Math.Abs(Fbm(X * .61, Z * .61));
-            var flank = .677 * GHeight - .73 * r - 1.05 * gap / (1 + .09 * gap) + GRough * detail;
-            var w = Ease((r - core) / width);
+            double flank, rise = 1, w = 1;
+            if (landCount == 0)
+            {
+                flank = .677 * GHeight - .73 * r - 1.05 * gap / (1 + .09 * gap) + GRough * detail;
+                w = Ease((r - core) / width);
+            }
+            else
+            {
+                flank = LandAt(X - amp * 1.1 * warp, Z - amp * 1.1 * spur);
+                rise = Massif.Rise(flank);
+                flank += (.03 + .67 * rise) * GRough * detail;
+            }
             if (w < 1) return Original(x, z) * (1 - w) + flank * w;
             if (noLocals) return flank;
             double delta = 0, total = 0;
@@ -385,7 +424,7 @@ namespace Ski.BurstTerrain
                 if (local->W == 0) continue;
                 var change = Landform(local->Site, local->T, local->Q, rock, warp, spur) - flank;
                 var limit = .78 + 1.65 * local->W;
-                delta += local->W * limit * Js.Tanh(change / limit);
+                delta += rise * local->W * limit * Js.Tanh(change / limit);
                 total += local->W;
             }
             return flank + delta / Js.Max(1, total);
@@ -400,5 +439,22 @@ namespace Ski.BurstTerrain
         }
 
         double Grade(double x, double z, LocalB* locals, int n) => FlankAt(x, z, locals, n, false);
+    }
+
+    /// <summary>The land's tables for <see cref="WinterB"/>, outside it: Burst reads that type's own statics when it compiles, and cannot read these.</summary>
+    static class LandTables
+    {
+        // One copy outside the garbage collector for each seed met, kept: every thread reads it.
+        static readonly System.Collections.Concurrent.ConcurrentDictionary<double, (IntPtr table, IntPtr index, int count, int shown)> lands = new();
+
+        public static (IntPtr table, IntPtr index, int count, int shown) Of(double seed) => lands.GetOrAdd(seed, key =>
+        {
+            var massif = new Massif(key);
+            var table = System.Runtime.InteropServices.Marshal.AllocHGlobal(massif.Table.Length * sizeof(double));
+            var index = System.Runtime.InteropServices.Marshal.AllocHGlobal(massif.Index.Length * sizeof(int));
+            System.Runtime.InteropServices.Marshal.Copy(massif.Table, 0, table, massif.Table.Length);
+            System.Runtime.InteropServices.Marshal.Copy(massif.Index, 0, index, massif.Index.Length);
+            return (table, index, massif.Count, massif.Index.Length);
+        });
     }
 }

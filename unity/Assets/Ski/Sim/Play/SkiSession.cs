@@ -4,6 +4,7 @@ using System.Collections.Generic;
 using Ski.Sim.Mountain;
 using Ski.Sim.Look;
 using Ski.Sim.Ride;
+using Ski.Sim.World;
 
 namespace Ski.Sim.Play
 {
@@ -488,7 +489,7 @@ namespace Ski.Sim.Play
                 views = new List<(string, double, double, double)>(Presets);
                 var w = Ground.World;
                 if (w == null) return views;
-                if (w.Seed != 178)
+                if (!w.Original)
                     for (var i = views.Count - 1; i >= 0; i--)
                     {
                         if (!w.Landmarks.TryGetValue(views[i].name, out var p)) continue;
@@ -601,8 +602,34 @@ namespace Ski.Sim.Play
             var wp = WorldPosition();
             Snowfield.Recenter(wp.X, wp.Z);
             var r = JsMath.Hypot(wp.X, wp.Z);
-            if (!Finished && r > BaseRadius && !WipedOut) FinishedAt = Clock;
+            if (!Finished && !WipedOut && (ToValley ? InTheValley(wp) : r > BaseRadius)) FinishedAt = Clock;
             if (Finished && Clock - FinishedAt > LiftDelay) Summit();
+        }
+
+        /// <summary>Beyond the web game: the whole mountain ends where it runs out into its valley, not at a ring round it.</summary>
+        public bool ToValley => SizePct >= 100 && Ground.World?.Country != null;
+        /// <summary>Summit to valley floor, metres.</summary>
+        public double WholeM => ToValley ? (Massif.Summit - Country.Bottom) / M : BaseRadius / M;
+
+        /// <summary>How far there is to go from a place, metres: down to the valley floor, or out to the ring.</summary>
+        public double LeftM(double x, double z) => ToValley ? (Ground.SurfaceY(x, z) - Country.Bottom) / M : (BaseRadius - JsMath.Hypot(x, z)) / M;
+
+        /// <summary>How far down the mountain a place is: 0 the summit, 1 the bottom.</summary>
+        public double DownAt(double x, double z) => Math.Min(1, Math.Max(0, 1 - LeftM(x, z) / Math.Max(1e-9, WholeM)));
+
+        /// <summary>The flat is run out across as far as the skis carry, or to the banner before a village; then the run is over.</summary>
+        const double RunOutM = 90;
+        double flatX, flatZ;
+        bool onFlat;
+
+        bool InTheValley(in V3 wp)
+        {
+            if (wp.Y > Country.Bottom + .25) { onFlat = false; return false; }
+            if (!onFlat && wp.Y <= Country.Bottom && S.Grounded) (onFlat, flatX, flatZ) = (true, wp.X, wp.Z);
+            if (!onFlat || !S.Grounded) return false;
+            var home = Ground.World.Country.PlaceAt(wp.X, wp.Z);
+            if (home?.Kind == PlaceKind.Base) return home.Frame(wp.X, wp.Z).s > -50 || S.Speed < 2;
+            return S.Speed < 4 || JsMath.Hypot(wp.X - flatX, wp.Z - flatZ) > RunOutM * M;
         }
 
         /// <summary>How far each way the hill is read for which way it falls, metres: the lie of the slope, not its bumps.</summary>

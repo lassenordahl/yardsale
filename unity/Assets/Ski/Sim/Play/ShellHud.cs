@@ -72,7 +72,7 @@ namespace Ski.Sim.Play
             var wp = s.WorldPosition();
             var nowKmh = (long)JsMath.Round(st.Speed * 3.6 * s.Rider.Feel.HudScale);
             var nowMetres = (long)JsMath.Round(s.DistanceM);
-            var baseLeftM = (s.BaseRadius - JsMath.Hypot(wp.X, wp.Z)) / Units.Metre;
+            var baseLeftM = s.LeftM(wp.X, wp.Z);
             var nowLeft = baseLeftM > 0 ? (long)(JsMath.Round(baseLeftM / 10) * 10) : NoLeft;
             var nowSnow = SnowKind(st.Snow);
             var nowTags = (st.Tuck > .5 ? 1 : 0) | (airborne ? 2 : 0) | (hiking ? 4 : 0)

@@ -11,6 +11,8 @@ namespace Ski.Sim.Mountain
         public double Size, Zoom;
         public uint Seed;
         public double D, U, Tilt, X, Z, S, C, Base;
+        /// <summary>How steeply the ground falls away here: .73 on the web's cone.</summary>
+        public double Fall = .73;
     }
 
     /// <summary>A site near a point, in its own frame (winter.mjs nearby).</summary>
@@ -44,9 +46,13 @@ namespace Ski.Sim.Mountain
         readonly int seed;      // g.seed | 0
         readonly int gSeed;     // g.seed as used by ^ (ToInt32)
 
-        public Winter(double worldSeed = 178)
+        /// <summary>Beyond the web game: the land under it all, in the place of the web's cone, or null (the web's mountain).</summary>
+        public readonly Massif Land;
+
+        public Winter(double worldSeed = 178, bool ridges = false)
         {
             WorldSeed = worldSeed;
+            if (ridges) Land = new Massif(worldSeed);
             seed = JsMath.ToInt32(worldSeed);
             gSeed = seed;
             core = .31 * GRadius;

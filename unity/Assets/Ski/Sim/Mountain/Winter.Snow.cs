@@ -161,6 +161,7 @@ namespace Ski.Sim.Mountain
             }
             var @base = baseHeight ?? Grade(x, z, locals);
             var amount = Ease((JsMath.Hypot(x, z) - 3.5) / 3);
+            if (Land != null) amount *= Massif.Rise(@base);
             if (amount == 0) return @base;
             double d = S67 * x + C67 * z, q = C67 * x - S67 * z;
             var strength = .82;
