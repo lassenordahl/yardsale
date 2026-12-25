@@ -1228,3 +1228,21 @@ on the iPhone. The store screenshots show the old HUD.
 ![the superpipe in the slope](captures/playtest5-pipe.jpg)
 
 **Tested.** `check fast` 231, all EditMode tests, `build`, `verify startup`, every screen in two phone shapes, the superpipe from six places. Not yet judged on the phone: smoothness and heat at dusk, when the floodlights light the snow itself.
+
+## Playtest 6 — solid menus, faint signs while skiing, icons (2026-12-24, Mac)
+
+- **Solid menus, see-through signs.** "I like the solid menus when im not playing the game. I just need the in game menus to
+  have a low opacity." Every menu (pause too) is solid again, in its topic's colour. What is up while skiing is 42 % (signs)
+  and 58 % (the ski tray, cards), in linear light. Its words are white with an ink edge (`Paintwork.Loud`), so they read on
+  sunlit snow, rock and night alike.
+- **Icons.** 26 of them, drawn as SVG by `tools/assets/icons.py` into `art/icons`, and as the pictures the game shows into
+  `Resources/UI/Icons`. On the buttons, the menus' ways, every signpost, the how-to, the race clock and the crash. **The
+  beacon is an avalanche transceiver**; the skis are a crossed pair; slowing down is a slice of pizza.
+- Still to plan with the owner: a much larger choice of skis.
+
+![the icons](captures/icons.png)
+![the menus](captures/playtest6-menus.jpg)
+![skiing, the ski tray, after a crash, at night](captures/playtest6-riding.jpg)
+
+**Tested.** `check fast` 232, all EditMode tests, `build`, `verify startup`, every screen in two phone shapes and three sign
+styles, and at night; the beacon, the ski tray and the way back tapped in the simulator.

@@ -26,14 +26,14 @@ game's code have been run on the Mac; signing and a real iPhone have not. For th
   - both thumbs swept down when slow: a pole push;
   - in the air a held side spins;
   - after a wipeout, tap anywhere to stand up.
-- **Title and menus** (`MenuView`, `MenuFlow`): see-through signs, coloured by what they are about, over a painting of the
+- **Title and menus** (`MenuView`, `MenuFlow`): solid signs, coloured by what they are about, over a painting of the
   real mountain, in one of three resort sign styles (Settings, Signs). Title: Drop in, Trails, Skis, Settings. Pause: a button at the top left inside the
   safe area. The trail map drops you at any of the thirteen starts (tap a pin or its line in the legend). **The game
   waits while any screen is up**, and fingers on a button never steer. A first-run card teaches the gestures and fades
   at the first thumb (or after 12 s).
 - **While skiing**: the speed at the top middle, the race clock under it on a course, pause at the top left, the mountain
-  as a line down the left edge with the metres to go, and the signposts in the bottom corners. The flag at the top right
-  leaves a beacon; the skis under it open a tray to swap skis; the arrow, once there is a beacon, goes back to it. The shell is scaled to about 0.18 mm a unit, inside the safe area.
+  as a line down the left edge with the metres to go, and the signposts in the bottom corners. These are see-through. The
+  avalanche beacon at the top right marks the spot; the skis under it open a tray to swap skis; the arrow, once there is a beacon, goes back to it. The shell is scaled to about 0.18 mm a unit, inside the safe area.
 - **Camera upright**: the lens spans the screen's width and the skier sits a little above the middle, so more of the
   slope coming toward the camera shows. The distance is Close, Medium (the default: the skier is drawn 2.5 times as big as on the web) or
   Far (`CameraSettings.Phone*`).

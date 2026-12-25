@@ -93,23 +93,25 @@ namespace Ski.Game
         }
 
         /// <summary>A few ways off a screen, side by side, each in the colour of where it goes.</summary>
-        void Strip(VisualElement parent, params (string word, Topic topic, Action click)[] ways)
+        void Strip(VisualElement parent, params (string word, string icon, Topic topic, Action click)[] ways)
         {
             var strip = Box(parent, "strip");
-            foreach (var (word, topic, click) in ways)
+            foreach (var (word, icon, topic, click) in ways)
             {
                 var way = Tap(strip, click, "strip-way");
                 paint.Plate(way, topic);
+                way.Add(Paintwork.Icon(icon, 28));
                 Head(way, word, p => MenuTheme.On(p, topic));
             }
         }
 
         /// <summary>A screen's name across the top, the way back at its left.</summary>
-        void Header(VisualElement screen, string name, Topic topic)
+        void Header(VisualElement screen, string name, string icon, Topic topic)
         {
             var bar = Box(screen, "header-sign");
             paint.Plate(bar, topic);
             Head(bar, name, p => MenuTheme.On(p, topic));
+            bar.Add(Paintwork.Icon(icon, 30, "header-icon"));
             var back = Tap(bar, Flow.Back, "back");
             back.generateVisualContent += ctx =>
             {
@@ -142,7 +144,7 @@ namespace Ski.Game
             void Show()
             {
                 var chosen = on();
-                b.style.backgroundColor = (Color)Paintwork.Rgb(chosen ? MenuTheme.Color(paint.Palette, topic) : paint.Palette.Ink, chosen ? .92f : .07f);
+                b.style.backgroundColor = (Color)Paintwork.Rgb(chosen ? MenuTheme.Color(paint.Palette, topic) : paint.Palette.Ink, chosen ? 1 : .07f);
                 foreach (var w in words) w.style.color = (Color)Paintwork.Rgb(chosen ? MenuTheme.On(paint.Palette, topic) : paint.Palette.Ink);
             }
             refresh.Add(Show);
@@ -160,9 +162,9 @@ namespace Ski.Game
 
         void Go(Action act) { act(); Flow.Close(); }
 
-        (string, Topic, Action)[] Ways() => new (string, Topic, Action)[]
+        (string, string, Topic, Action)[] Ways() => new (string, string, Topic, Action)[]
         {
-            ("TRAILS", Topic.Trails, () => Flow.Push(MenuScreen.Mountain)), ("SKIS", Topic.Skis, () => Flow.Push(MenuScreen.Skis)), ("SETTINGS", Topic.Settings, () => Flow.Push(MenuScreen.Settings)),
+            ("TRAILS", "trails", Topic.Trails, () => Flow.Push(MenuScreen.Mountain)), ("SKIS", "skis", Topic.Skis, () => Flow.Push(MenuScreen.Skis)), ("SETTINGS", "settings", Topic.Settings, () => Flow.Push(MenuScreen.Settings)),
         };
 
         // --- screens ---
@@ -197,7 +199,7 @@ namespace Ski.Game
             pins.pickingMode = PickingMode.Ignore;
             pins.generateVisualContent += Leaders;
             pins.RegisterCallback<GeometryChangedEvent>(_ => PlacePins());
-            Header(s, "TRAILS", Topic.Trails);
+            Header(s, "TRAILS", "trails", Topic.Trails);
             Box(s, "grow").pickingMode = PickingMode.Ignore;
             legend = Box(s, "legend");
             paint.Sheet(legend, Topic.Trails);
@@ -262,7 +264,7 @@ namespace Ski.Game
         void SkiRack()
         {
             var s = Screen_(MenuScreen.Skis);
-            Header(s, "SKIS", Topic.Skis);
+            Header(s, "SKIS", "skis", Topic.Skis);
             var sheet = Sheet(s, Topic.Skis);
             for (var i = 0; i < Skis.All.Length; i++)
             {
@@ -275,7 +277,7 @@ namespace Ski.Game
         void Settings()
         {
             var s = Screen_(MenuScreen.Settings);
-            Header(s, "SETTINGS", Topic.Settings);
+            Header(s, "SETTINGS", "settings", Topic.Settings);
             var sheet = Sheet(s, Topic.Settings);
             var cam = game.Chase.Cam;
             (string, Func<bool>, Action) View(string name, double scale)
@@ -288,7 +290,7 @@ namespace Ski.Game
             Choices(sheet, "CAMERA", View("Close", CameraSettings.PhoneClose), View("Medium", CameraSettings.PhoneMid), View("Far", CameraSettings.PhoneFar));
             Choices(sheet, "LIGHT", Hour("Dawn", TimeOfDay_.Dawn), Hour("Midday", TimeOfDay_.Midday), Hour("Dusk", TimeOfDay_.Dusk), Hour("Night", TimeOfDay_.Night));
             Choices(sheet, "SIGNS", Signs(0), Signs(1), Signs(2));
-            Strip(sheet, ("HOW TO SKI", Topic.HowTo, () => Flow.Push(MenuScreen.HowTo)), ("TUNE FEEL", Topic.Ride, () => Flow.Push(MenuScreen.Feel)));
+            Strip(sheet, ("HOW TO SKI", "slow", Topic.HowTo, () => Flow.Push(MenuScreen.HowTo)), ("TUNE FEEL", "turn", Topic.Ride, () => Flow.Push(MenuScreen.Feel)));
             // The App Store wants the privacy policy reachable inside the app (guideline 5.1.1).
             Say(Tap(sheet, () => Application.OpenURL(SkiHud.PrivacyPolicyUrl), "link"), "Privacy policy", p => p.Ink, "small");
         }
@@ -302,16 +304,19 @@ namespace Ski.Game
         void HowTo()
         {
             var s = Screen_(MenuScreen.HowTo);
-            Header(s, "HOW TO SKI", Topic.HowTo);
+            Header(s, "HOW TO SKI", "slow", Topic.HowTo);
             var sheet = Sheet(s, Topic.HowTo);
-            foreach (var (what, how) in ShellText.PhoneMoves)
+            foreach (var (what, how, icon) in ShellText.PhoneMoves)
             {
-                Head(sheet, what, p => p.Ink, "label");
-                Say(sheet, how, p => p.Ink);
+                var row = Box(sheet, "move");
+                row.Add(Paintwork.Icon(icon, 36));
+                var words = Box(row, "move-words");
+                Head(words, what, p => p.Ink);
+                Say(words, how, p => p.Ink, "small");
             }
         }
 
-        void Feel() => Header(Screen_(MenuScreen.Feel), "FEEL", Topic.Ride);
+        void Feel() => Header(Screen_(MenuScreen.Feel), "FEEL", "turn", Topic.Ride);
 
         // --- the frame ---
 

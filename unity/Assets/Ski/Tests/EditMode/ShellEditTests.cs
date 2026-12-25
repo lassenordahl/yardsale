@@ -40,7 +40,7 @@ namespace Ski.Tests
             {
                 paint.Set(i);
                 var p = Ski.Sim.Play.MenuTheme.Palettes[i];
-                Assert.AreEqual((Color)Paintwork.Rgb(p.Primary, (float)Ski.Sim.Play.MenuTheme.ButtonOpacity), button.style.backgroundColor.value, p.Name);
+                Assert.AreEqual((Color)Paintwork.Rgb(p.Primary), button.style.backgroundColor.value, p.Name);
                 Assert.NotNull(map.style.backgroundImage.value.texture, p.Name + ": its map");
                 Assert.NotNull(word.style.unityFontDefinition.value.fontAsset, p.Name + ": its face");
             }

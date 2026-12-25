@@ -38,10 +38,9 @@ namespace Ski.Game
 
         public static Color32 Rgb(uint c, float alpha = 1) => new((byte)(c >> 16), (byte)(c >> 8), (byte)c, (byte)(alpha * 255));
 
-        static Texture2D Picture(string path) => Resources.Load<Texture2D>("UI/" + path);
+        public static Texture2D Picture(string path) => Resources.Load<Texture2D>("UI/" + path);
 
-        /// <summary>A flat patch of colour the mountain shows through, its corners just rounded. Nothing else: no edge, no
-        /// line, so a few of them together stay quiet.</summary>
+        /// <summary>A flat patch of colour, its corners just rounded. No edge, no line, so a few of them together stay quiet.</summary>
         void Patch(VisualElement e, Func<Palette, uint> color, double alpha, float radius)
         {
             e.style.borderTopLeftRadius = e.style.borderTopRightRadius = e.style.borderBottomLeftRadius = e.style.borderBottomRightRadius = radius;
@@ -49,10 +48,33 @@ namespace Ski.Game
         }
 
         /// <summary>A printed sheet, its paper tinted by what is on it; the one button that matters; any other sign, in its
-        /// topic's colour.</summary>
-        public void Sheet(VisualElement e, Topic topic = Topic.Ride) => Patch(e, p => MenuTheme.Over(MenuTheme.Color(p, topic), .10, p.Paper), MenuTheme.SheetOpacity, 12);
-        public void Button(VisualElement e) => Patch(e, p => p.Primary, MenuTheme.ButtonOpacity, 9);
-        public void Plate(VisualElement e, Topic topic = Topic.Ride) => Patch(e, p => MenuTheme.Color(p, topic), MenuTheme.SignOpacity, 9);
+        /// topic's colour. Solid in a menu; see-through while riding.</summary>
+        public void Sheet(VisualElement e, Topic topic = Topic.Ride, bool riding = false) =>
+            Patch(e, p => MenuTheme.Over(MenuTheme.Color(p, topic), .10, p.Paper), riding ? MenuTheme.RidingSheet : 1, 12);
+        public void Button(VisualElement e) => Patch(e, p => p.Primary, 1, 9);
+        public void Plate(VisualElement e, Topic topic = Topic.Ride, bool riding = false) =>
+            Patch(e, p => MenuTheme.Color(p, topic), riding ? MenuTheme.RidingSign : 1, 9);
+
+        /// <summary>What a see-through sign says: white with an ink edge, to read on snow, rock or night;
+        /// in the headline's face, heavy enough to keep its white inside the edge.</summary>
+        public void Loud(Label l) => Job(() =>
+        {
+            Face(l, Palette.Riding ?? Palette.Head);
+            l.style.color = (Color)Rgb(Palette.OnPlate);
+            l.style.unityTextOutlineColor = (Color)Rgb(Palette.Ink);
+            l.style.unityTextOutlineWidth = .7f;
+        });
+
+        /// <summary>One of the game's icons (art/icons, tools/assets/icons.py).</summary>
+        public static VisualElement Icon(string name, float size, params string[] classes)
+        {
+            var e = new VisualElement { pickingMode = PickingMode.Ignore };
+            foreach (var c in classes) e.AddToClassList(c);
+            e.style.width = e.style.height = size;
+            e.style.flexShrink = 0;
+            e.style.backgroundImage = Picture("Icons/" + name);
+            return e;
+        }
 
         public void Ink(VisualElement e, Func<Palette, uint> color) => Job(() => e.style.color = (Color)Rgb(color(Palette)));
 

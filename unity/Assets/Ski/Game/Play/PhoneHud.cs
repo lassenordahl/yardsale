@@ -7,8 +7,8 @@ using UnityEngine.UIElements;
 namespace Ski.Game
 {
     /// <summary>
-    /// What the phone shows while skiing: the speed on a sign at the top middle; pause at its left; the flag that leaves
-    /// a beacon at its right, the skis below it, and the way back to the beacon once there is one; and down the left edge the mountain as a
+    /// What the phone shows while skiing: the speed on a sign at the top middle; pause at its left; the avalanche beacon,
+    /// which marks the spot, at its right, the skis below it, and the way back to the beacon once there is one; and down the left edge the mountain as a
     /// line, summit to base, with the skier and the beacon on it. Set only when what it shows changes.
     /// </summary>
     public sealed class PhoneHud
@@ -17,7 +17,7 @@ namespace Ski.Game
 
         readonly Paintwork paint;
         readonly Label speed, left;
-        readonly VisualElement run;
+        readonly VisualElement run, planted;
         readonly Button back;
         long kmh = -1, leftShown = -1;
         float down, beacon = -1;
@@ -25,39 +25,19 @@ namespace Ski.Game
         public PhoneHud(VisualElement over, Paintwork paint, Action pause, Action plant, Action goBack, Func<int> ski, Action<int> pickSki)
         {
             this.paint = paint;
-            Key(over, pause, "pause-button", Topic.Ride, (p, c) => { Line(p, 3.6f, c + new Vector2(-4, -6), c + new Vector2(-4, 6)); Line(p, 3.6f, c + new Vector2(4, -6), c + new Vector2(4, 6)); });
-            Key(over, plant, "beacon-button", Topic.Beacon, (p, c) =>
-            {
-                Line(p, 2.2f, c + new Vector2(-6, -9), c + new Vector2(-6, 9));
-                Flag(p, c + new Vector2(-6, -9), 14, 10);
-            });
-            Key(over, () => OpenSkis(tray.ClassListContains("hidden")), "ski-button", Topic.Skis, (p, c) =>
-            {
-                // A pair, side by side, tips up and turned out.
-                foreach (var side in new[] { -1, 1 })
-                {
-                    Vector2 At(float x, float y) => c + new Vector2(side * x, y);
-                    p.lineWidth = 3.4f;
-                    p.BeginPath(); p.MoveTo(At(3.6f, 11)); p.LineTo(At(3.6f, -5)); p.BezierCurveTo(At(3.6f, -8), At(4.4f, -10), At(7, -11.5f)); p.Stroke();
-                    Line(p, 2.2f, At(6.6f, 2), At(3.6f, 2));
-                }
-            });
-            back = Key(over, goBack, "beacon-back", Topic.Beacon, (p, c) =>
-            {
-                // Up and back round to the left, as an undo is drawn.
-                p.lineWidth = 2.4f;
-                p.BeginPath(); p.MoveTo(c + new Vector2(-4, -4)); p.LineTo(c + new Vector2(2.5f, -4)); p.Arc(c + new Vector2(2.5f, 1.5f), 5.5f, -90, 90); p.LineTo(c + new Vector2(-5, 7)); p.Stroke();
-                p.BeginPath(); p.MoveTo(c + new Vector2(-10, -4)); p.LineTo(c + new Vector2(-3, -9)); p.LineTo(c + new Vector2(-3, 1)); p.ClosePath(); p.Fill();
-            });
+            Key(over, pause, "pause-button", Topic.Ride, "pause");
+            Key(over, plant, "beacon-button", Topic.Beacon, "beacon");
+            Key(over, () => OpenSkis(tray.ClassListContains("hidden")), "ski-button", Topic.Skis, "skis");
+            back = Key(over, goBack, "beacon-back", Topic.Beacon, "return");
 
             var middle = new VisualElement { pickingMode = PickingMode.Ignore };
             middle.AddToClassList("speed-place");
             over.Add(middle);
             speed = new Label("0 km/h") { pickingMode = PickingMode.Ignore };
             speed.AddToClassList("speed");
-            paint.Plate(speed);
+            paint.Plate(speed, Topic.Ride, true);
             paint.Head(speed);
-            paint.Ink(speed, p => p.OnPlate);
+            paint.Loud(speed);
             middle.Add(speed);
 
             run = new VisualElement { pickingMode = PickingMode.Ignore };
@@ -66,16 +46,18 @@ namespace Ski.Game
             over.Add(run);
             left = new Label { pickingMode = PickingMode.Ignore };
             left.AddToClassList("run-left");
-            paint.Fill(left, p => p.Plate, (float)MenuTheme.SignOpacity);
-            paint.Ink(left, p => p.OnPlate);
+            paint.Fill(left, p => p.Plate, (float)MenuTheme.RidingSign);
+            paint.Loud(left);
             run.Add(left);
+            run.Add(planted = Paintwork.Icon("beacon", 22, "run-beacon"));
+            run.RegisterCallback<GeometryChangedEvent>(_ => planted.style.top = Y(beacon) - 11);
             paint.Job(run.MarkDirtyRepaint);
             Beacon = -1;
 
             // The skis there are, each as it is painted: tap one and it is on.
             tray = new VisualElement();
             tray.AddToClassList("ski-tray");
-            paint.Sheet(tray, Topic.Skis);
+            paint.Sheet(tray, Topic.Skis, true);
             over.Add(tray);
             for (var i = 0; i < Skis.All.Length; i++)
             {
@@ -92,7 +74,7 @@ namespace Ski.Game
                 void Mark()
                 {
                     var on = ski() == index;
-                    row.style.backgroundColor = (Color)Paintwork.Rgb(MenuTheme.Color(paint.Palette, Topic.Skis), on ? .92f : 0);
+                    row.style.backgroundColor = (Color)Paintwork.Rgb(MenuTheme.Color(paint.Palette, Topic.Skis), on ? .85f : 0);
                     name.style.color = (Color)Paintwork.Rgb(on ? paint.Palette.OnPlate : paint.Palette.Ink);
                 }
                 paint.Job(Mark);
@@ -136,37 +118,21 @@ namespace Ski.Game
             {
                 beacon = value;
                 back.EnableInClassList("hidden", value < 0);
-                run.MarkDirtyRepaint();
+                planted.EnableInClassList("hidden", value < 0);
+                planted.style.top = Y(value) - 11;
             }
         }
 
-        Button Key(VisualElement over, Action tap, string place, Topic topic, Action<Painter2D, Vector2> icon)
+        Button Key(VisualElement over, Action tap, string place, Topic topic, string icon)
         {
             var b = new Button(tap) { focusable = false };
             b.AddToClassList("tap");
             b.AddToClassList("key-sign");
             b.AddToClassList(place);
-            paint.Plate(b, topic);
-            b.generateVisualContent += ctx =>
-            {
-                var p = ctx.painter2D;
-                p.strokeColor = p.fillColor = Paintwork.Rgb(paint.Palette.OnPlate);
-                p.lineCap = LineCap.Butt;
-                icon(p, b.layout.size / 2);
-            };
+            paint.Plate(b, topic, true);
+            b.Add(Paintwork.Icon(icon, icon == "pause" ? 24 : 34));
             over.Add(b);
             return b;
-        }
-
-        static void Line(Painter2D p, float width, Vector2 a, Vector2 b)
-        {
-            p.lineWidth = width;
-            p.BeginPath(); p.MoveTo(a); p.LineTo(b); p.Stroke();
-        }
-
-        static void Flag(Painter2D p, Vector2 at, float long_, float tall)
-        {
-            p.BeginPath(); p.MoveTo(at); p.LineTo(at + new Vector2(long_, tall / 2)); p.LineTo(at + new Vector2(0, tall)); p.ClosePath(); p.Fill();
         }
 
         /// <summary>The line's room above and below, for the summit's mark and the dot.</summary>
@@ -200,14 +166,6 @@ namespace Ski.Game
             p.lineWidth = 2;
             p.lineCap = LineCap.Butt;
             p.BeginPath(); p.MoveTo(new Vector2(x, 2)); p.LineTo(new Vector2(x + 8, 15)); p.LineTo(new Vector2(x - 8, 15)); p.ClosePath(); p.Stroke(); p.Fill();
-            if (beacon >= 0)
-            {
-                var foot = At(beacon);
-                p.strokeColor = Paintwork.Rgb(pal.Ink);
-                Line(p, 1.8f, foot, foot + new Vector2(0, -15));
-                p.fillColor = Paintwork.Rgb(pal.Primary);
-                Flag(p, foot + new Vector2(0, -15), 11, 8);
-            }
             p.fillColor = Paintwork.Rgb(pal.Primary);
             p.strokeColor = Paintwork.Rgb(pal.Paper);
             p.lineWidth = 2;

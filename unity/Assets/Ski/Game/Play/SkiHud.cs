@@ -36,6 +36,7 @@ namespace Ski.Game
         Button feelChip;
         readonly List<Button> skiChips = new();
         readonly VisualElement[] skiBars = new VisualElement[5];
+        VisualElement crash;
         readonly Guide[] guides = new Guide[2];
         HudFeel feel;
         HudResolution resolution;
@@ -70,6 +71,8 @@ namespace Ski.Game
         {
             public VisualElement Element, Arrow;
             public Color32 ArrowColor = new(0xff, 0xd2, 0x3f, 0xff);
+            /// <summary>The phone's: the place's picture; its arrow has the icons' dark edge.</summary>
+            public VisualElement Icon;
             public Label Kind, Metres;
             /// <summary>The kind of place it points at, as signposts name it.</summary>
             public string Place = "";
@@ -250,13 +253,18 @@ namespace Ski.Game
             {
                 var p = ctx.painter2D;
                 p.fillColor = g.ArrowColor;
+                p.strokeColor = new Color32(0x14, 0x20, 0x2c, 0xff);
+                p.lineWidth = 3;
+                p.lineJoin = LineJoin.Round;
                 p.BeginPath();
                 p.MoveTo(new Vector2(0, 0));
                 p.LineTo(new Vector2(16, 8));
                 p.LineTo(new Vector2(0, 16));
                 p.ClosePath();
+                if (g.Icon != null) p.Stroke();
                 p.Fill();
             };
+            if (phone) g.Icon = Add(g.Element, Paintwork.Icon("summit", 32), "place");
             var words = Add(g.Element, new VisualElement(), "words");
             g.Kind = Text(words, "", "kind");
             g.Metres = Text(words, "", "metres");
@@ -406,7 +414,7 @@ namespace Ski.Game
             foreach (var card in new[] { finishCard, howto })
             {
                 if (card == null) continue;
-                paint.Sheet(card, card == howto ? Topic.HowTo : Topic.Race);
+                paint.Sheet(card, card == howto ? Topic.HowTo : Topic.Race, true);
                 paint.Print(card);
                 card.Query<Label>().ForEach(l => paint.Ink(l, p => p.Ink));
                 card.Query<Label>(className: "strong").ForEach(paint.Head);
@@ -415,17 +423,21 @@ namespace Ski.Game
             foreach (var plate in new VisualElement[] { trick, hike, note, down, topLeft.Q(className: "race") })
             {
                 if (plate == null) continue;
-                paint.Plate(plate, plate == down ? Topic.Beacon : plate == trick ? Topic.Park : plate.ClassListContains("race") ? Topic.Race : Topic.Ride);
-                if (plate is Label self) paint.Ink(self, p => p.OnPlate);
-                plate.Query<Label>().ForEach(l => paint.Ink(l, p => p.OnPlate));
+                paint.Plate(plate, plate == down ? Topic.Beacon : plate == trick ? Topic.Park : plate.ClassListContains("race") ? Topic.Race : Topic.Ride, true);
+                plate.Query<Label>().ForEach(paint.Loud); // itself, if it is one, and all in it
             }
             foreach (var g in guides)
             {
-                paint.Plate(g.Element);
+                paint.Plate(g.Element, Topic.Ride, true);
                 paint.Head(g.Kind);
+                paint.Loud(g.Kind);
+                paint.Loud(g.Metres);
                 paint.Job(() => PaintGuide(g));
             }
             paint.Head(trick);
+            paint.Loud(trick);
+            crash = Add(over, Paintwork.Icon("crash", 46), "crash", "hidden"); // its own, over the sign: a label with a child is not sized by its words
+            topLeft.Q(className: "race").Add(Paintwork.Icon("clock", 26, "on-corner"));
             if (!ShotCapture.Requested) menu.Flow.Show(MenuScreen.Title);
         }
 
@@ -434,9 +446,9 @@ namespace Ski.Game
         {
             var p = paint.Palette;
             var topic = MenuTheme.Of(g.Place);
-            g.Element.style.backgroundColor = (Color)Paintwork.Rgb(MenuTheme.Color(p, topic), (float)MenuTheme.SignOpacity);
-            g.ArrowColor = Paintwork.Rgb(MenuTheme.On(p, topic));
-            g.Kind.style.color = g.Metres.style.color = (Color)g.ArrowColor;
+            g.Element.style.backgroundColor = (Color)Paintwork.Rgb(MenuTheme.Color(p, topic), (float)MenuTheme.RidingSign);
+            g.ArrowColor = Paintwork.Rgb(p.OnPlate);
+            g.Icon.style.backgroundImage = Paintwork.Picture("Icons/" + MenuTheme.Icon(g.Place));
             g.Arrow.MarkDirtyRepaint();
         }
 
@@ -561,6 +573,7 @@ namespace Ski.Game
                 {
                     cardShown = shell.CardVersion;
                     down.EnableInClassList("hidden", shell.Card != ShellHud.CardKind.Wipeout);
+                    crash?.EnableInClassList("hidden", shell.Card != ShellHud.CardKind.Wipeout);
                     if (shell.Card == ShellHud.CardKind.Wipeout)
                     {
                         // Down in the snow there is one thing to do: nothing else is said, and the ski tray shuts.

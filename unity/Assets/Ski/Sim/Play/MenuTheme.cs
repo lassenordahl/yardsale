@@ -12,6 +12,8 @@ namespace Ski.Sim.Play
         public string Name;
         /// <summary>A headline's faces and the small print's, "family|style"; and the space between a headline's letters.</summary>
         public string[] Head, Body;
+        /// <summary>The headline's on a see-through sign, where its own is too thin to hold an edge; else null.</summary>
+        public string[] Riding;
         public double Tracking;
         /// <summary>A printed sheet and its ink; the one button that matters; every other sign; a line or a number.</summary>
         public uint Paper, Ink, Primary, OnPrimary, Plate, OnPlate, Accent;
@@ -39,12 +41,13 @@ namespace Ski.Sim.Play
             // After Palisades Tahoe's: condensed capitals on navy labels, burgundy lifts, dark green forest.
             new() { Name = "Sierra", Head = new[] { "Avenir Next Condensed|Bold", "DIN Condensed|Bold" }, Body = new[] { "Avenir Next Condensed|Demi Bold", "Avenir Next|Demi Bold" }, Tracking = .5, Paper = 0xffffff, Ink = 0x1b2444, Primary = 0xa3203c, OnPrimary = 0xffffff, Plate = 0x1d3a6e, OnPlate = 0xffffff, Accent = 0x2170a6, LogoInk = 0xffffff, LogoArt = 0xa3203c, SkyTop = 0x3b7ab8, SkyLow = 0xd3e4f3, Cloud = 0xffffff, Snow = 0xffffff, Shade = 0xb7cadd, Deep = 0x7893b0, Fir = 0x1f4034, FirLit = 0x4c7860, Rock = 0x8c6a3a },
             // After Park City's: wide, light capitals, navy and brick red, a map in pale blues and spring greens.
-            new() { Name = "Wasatch", Head = new[] { "Avenir Next|Medium" }, Body = new[] { "Avenir Next|Medium" }, Tracking = 3, Paper = 0xf8f8f5, Ink = 0x1b2a4e, Primary = 0x96292a, OnPrimary = 0xffffff, Plate = 0x1b2a4e, OnPlate = 0xffffff, Accent = 0x24659f, LogoInk = 0xffffff, LogoArt = 0x96292a, SkyTop = 0x2a6b9a, SkyLow = 0xdaeef1, Cloud = 0xffffff, Snow = 0xfafcf8, Shade = 0xa3cbe0, Deep = 0x5f94bc, Fir = 0x3b5c3f, FirLit = 0x93ab60, Rock = 0x78756b },
+            new() { Name = "Wasatch", Head = new[] { "Avenir Next|Medium" }, Riding = new[] { "Avenir Next|Bold" }, Body = new[] { "Avenir Next|Medium" }, Tracking = 3, Paper = 0xf8f8f5, Ink = 0x1b2a4e, Primary = 0x96292a, OnPrimary = 0xffffff, Plate = 0x1b2a4e, OnPlate = 0xffffff, Accent = 0x24659f, LogoInk = 0xffffff, LogoArt = 0x96292a, SkyTop = 0x2a6b9a, SkyLow = 0xdaeef1, Cloud = 0xffffff, Snow = 0xfafcf8, Shade = 0xa3cbe0, Deep = 0x5f94bc, Fir = 0x3b5c3f, FirLit = 0x93ab60, Rock = 0x78756b },
         };
 
-        /// <summary>How solid a small sign, a printed sheet and the main button are: the mountain shows through them all.
-        /// Light adds up in linear colour, so snow comes through a dark sign more than the number suggests.</summary>
-        public const double SignOpacity = .88, SheetOpacity = .70, ButtonOpacity = .95;
+        /// <summary>How solid the signs and the sheets over the snow are while skiing, so the line shows through them; a menu,
+        /// with the game waiting behind it, is solid. Light adds up in linear colour: over snow these look fainter than
+        /// the numbers, so what is said on a sign is white with an ink edge (as the icons are), and reads on anything.</summary>
+        public const double RidingSign = .42, RidingSheet = .58;
 
         /// <summary>A topic's colour. The ride's is the style's own.</summary>
         public static uint Color(Palette p, Topic topic) => topic switch
@@ -73,6 +76,22 @@ namespace Ski.Sim.Play
             "Powder field" or "Pillows" or "Moguls" or "Frozen lake" => Topic.Snow,
             "Groomed run" or "Catwalk" => Topic.Trails,
             _ => Topic.Ride,
+        };
+
+        /// <summary>The icon of a signpost's place (Resources/UI/Icons, drawn by tools/assets/icons.py).</summary>
+        public static string Icon(string place) => place switch
+        {
+            "Cliff drop" or "Drop" => "cliff",
+            "Ice chute" => "ice",
+            "Terrain park" => "park",
+            "Kicker" or "Ski jump" => "kicker",
+            "Superpipe" => "pipe",
+            "Giant slalom" or "Slalom" => "gate",
+            "Powder field" or "Pillows" => "powder",
+            "Moguls" or "Knoll" or "Rollers" => "moguls",
+            "Frozen lake" => "lake",
+            "Groomed run" or "Catwalk" => "groomed",
+            _ => "summit",
         };
 
         /// <summary>One colour laid over another at an opacity, as the screen does it (in linear light).</summary>
