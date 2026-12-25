@@ -292,12 +292,6 @@ namespace Ski.Game
             Choices(sheet, "CAMERA", View("Close", CameraSettings.PhoneClose), View("Medium", CameraSettings.PhoneMid), View("Far", CameraSettings.PhoneFar));
             Choices(sheet, "LIGHT", Hour("Dawn", TimeOfDay_.Dawn), Hour("Midday", TimeOfDay_.Midday), Hour("Dusk", TimeOfDay_.Dusk), Hour("Night", TimeOfDay_.Night));
             Choices(sheet, "SIGNS", Signs(0), Signs(1), Signs(2));
-            Choices(sheet, "TREES", Array.ConvertAll(Ski.Sim.Trees.TreeOptions.Choices, c => (c.Name, (Func<bool>)(() => Forest.Style == c.Style), (Action)(() =>
-            {
-                if (game.Mountain.Forest != null) game.Mountain.Forest.Restyle(c.Style);
-                else Forest.Style = c.Style;
-                SkiPrefs.SaveTrees(c.Style);
-            }))));
             Choices(sheet, "VIBRATION", Taps("Off", 0), Taps("Light", .5f), Taps("Full", 1));
             Strip(sheet, ("HOW TO SKI", "slow", Topic.HowTo, () => Flow.Push(MenuScreen.HowTo)), ("TUNE FEEL", "turn", Topic.Ride, () => Flow.Push(MenuScreen.Feel)));
             // The App Store wants the privacy policy reachable inside the app (guideline 5.1.1).

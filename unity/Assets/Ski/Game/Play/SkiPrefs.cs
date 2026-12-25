@@ -91,17 +91,6 @@ namespace Ski.Game
 
         public static void SaveSigns(int style) { if (Keep) Write("ski-signs", new Dictionary<string, object> { ["style"] = (double)style }); }
 
-        /// <summary>The forest picked in Settings (<see cref="Ski.Sim.Trees.TreeOptions.Choices"/>). A capture's is <c>-ski-trees N</c>.</summary>
-        public static Ski.Sim.Trees.TreeStyle LoadTrees()
-        {
-            var first = Ski.Sim.Trees.TreeOptions.Choices[0].Style;
-            var kept = ShotCapture.Requested ? null : Read("ski-trees");
-            var style = kept == null ? first : (Ski.Sim.Trees.TreeStyle)(int)Json.Num(kept, "style", (int)first);
-            return System.Array.Exists(Ski.Sim.Trees.TreeOptions.Choices, c => c.Style == style) ? style : first;
-        }
-
-        public static void SaveTrees(Ski.Sim.Trees.TreeStyle style) { if (Keep) Write("ski-trees", new Dictionary<string, object> { ["style"] = (double)(int)style }); }
-
         /// <summary>How strong the phone's taps are, 0 (off) to 1.</summary>
         public static float LoadHaptics()
         {

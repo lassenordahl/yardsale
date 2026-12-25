@@ -23,11 +23,8 @@ namespace Ski.Sim.Trees
         public static string NameOf(TreeStyle style) => style == TreeStyle.Laden ? "Laden" : $"{Names[((int)style - First) / Breeds]} / {BreedNames[((int)style - First) / Breeds][((int)style - First) % Breeds]}";
         public static TreeStyle Style(int option, int breed) => (TreeStyle)(First + Breeds * option + breed);
 
-        /// <summary>The forests offered in Settings. The owner liked option 7 best, so its three paints come first.</summary>
-        public static readonly (string Name, TreeStyle Style)[] Choices =
-        {
-            ("Brush", Style(6, 2)), ("Wash", Style(6, 0)), ("Ink", Style(6, 1)), ("Heaped", TreeStyle.Laden),
-        };
+        /// <summary>The forest the game plants: option 7's dry brush, laden with a little more snow (the owner's pick).</summary>
+        public static readonly TreeStyle Picked = Style(6, 2);
 
         sealed class Inks
         {
@@ -417,8 +414,11 @@ namespace Ski.Sim.Trees
                 else
                 {
                     var at = On(a, r * .52, y + .075 - .07 * u * u);
-                    var white = t.R() < .2;
-                    t.K.Card(at, Tilt(a + t.J(.15), 1.45), Round(a), .07 + .46 * r, .016 + .13 * r, .05, Stuff.Dry, white ? 0xc3d2e4u : i % 3 == 0 ? t.Mid : t.Deep, white ? t.Snow : i % 2 == 0 ? t.Lit : t.Mid, white ? 1 : .12, TreeKit.Cushion(at, .5), i % 2 == 0);
+                    // Snow gathers on every other ledge of boughs, and lies a little proud of the green.
+                    var ledge = .5 + .5 * Math.Sin(u * 36);
+                    var white = t.R() < .14 + .40 * ledge;
+                    if (white) at = at.AddScaled(Out(a), .006).AddScaled(new V(0, 1, 0), .010);
+                    t.K.Card(at, Tilt(a + t.J(.15), white ? 1.25 : 1.45), Round(a), .07 + (white ? .40 : .46) * r, .016 + (white ? .155 : .13) * r, .05, Stuff.Dry, white ? 0xc3d2e4u : i % 3 == 0 ? t.Mid : t.Deep, white ? t.Snow : i % 2 == 0 ? t.Lit : t.Mid, white ? 1 : .46, TreeKit.Cushion(at, .5), i % 2 == 0);
                 }
             }
             // The leader: a point under the last few strokes.

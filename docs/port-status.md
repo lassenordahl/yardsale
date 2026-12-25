@@ -1359,9 +1359,9 @@ and more fluffy and painted", as options to pick from and combine.
 ![options 5 to 8](captures/tree-options-2.jpg)
 ![all 24 from skiing distance](captures/tree-options-far.jpg)
 
-**Picked** (2026-12-25): the owner first asked for 3B's shape with 5A's snow (`Laden`), then liked option 7 best. The forest is
-now 7C (Brush), and Settings has **Trees**: Brush, Wash, Ink (7C, 7A, 7B) and Heaped (`Laden`), swapped where they stand and
-kept (`ski-trees.json`). Option 7 was reworked after the boards above: pointed tops, watercolour in uneven, bleeding pools,
-ink blue-black that thins to grey. Boughs is still there as `-ski-trees 0`.
+**Picked** (2026-12-25): the owner first asked for 3B's shape with 5A's snow (`Laden`, 40), then liked option 7 best, with a
+little more snow. The forest is now 7C, the dry brush, laden on every other ledge of boughs (`TreeOptions.Picked`), and there
+is no setting for it. Option 7 was reworked after the boards above: pointed tops, watercolour in uneven, bleeding pools, ink
+blue-black that thins to grey. The others are still there by `-ski-trees N` (Boughs is 0).
 
-![Wash, Ink, Brush and Heaped](captures/tree-choices.jpg)
+![the forest, before and after the extra snow](captures/tree-picked.jpg)

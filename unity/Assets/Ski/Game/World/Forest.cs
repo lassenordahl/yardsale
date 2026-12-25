@@ -64,7 +64,7 @@ namespace Ski.Game
         }
 
         /// <summary>How the forest is painted. Set it before the mountain is built, or <see cref="Restyle"/> after.</summary>
-        public static TreeStyle Style = TreeStyle.Boughs;
+        public static TreeStyle Style = TreeOptions.Picked;
         int build, built;
         /// <summary>No repainting under way.</summary>
         public bool Settled => built == build;

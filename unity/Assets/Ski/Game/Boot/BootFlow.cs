@@ -14,7 +14,7 @@ namespace Ski.Game
         {
             if (SceneManager.GetActiveScene().name != "Boot") return;
             MobileTier.Apply(); // the phone's quality tier, frame rate and orientation (or a desktop's -ski-phone / -ski-mobile)
-            Forest.Style = (Ski.Sim.Trees.TreeStyle)LaunchArgs.Int("-ski-trees", (int)SkiPrefs.LoadTrees()); // TreeStyle's numbers
+            Forest.Style = (Ski.Sim.Trees.TreeStyle)LaunchArgs.Int("-ski-trees", (int)Forest.Style); // TreeStyle's numbers
             if (ShotCapture.Requested)
             {
                 Debug.Log($"{Marker} capture {ShotCapture.ShotName}.");
