@@ -42,7 +42,7 @@ namespace Ski.Game
         public RaceClock Race { get; private set; }
         HudRace hudRace;
         readonly JumpFeel jump = new();
-        readonly RideTaps taps = new() { Send = Haptics.Give, Hum = Haptics.Hum };
+        readonly RideTaps taps = new() { Send = Haptics.Give };
 
         public static SkiGame Create(double seed)
         {
@@ -130,7 +130,7 @@ namespace Ski.Game
             using var _ = StepMarker.Auto();
             Commands();
             // The phone's menu (and its settings) stop the game: the skier, the ragdoll and the race clock wait.
-            if (hud.Paused) { taps.Quiet(); return; }
+            if (hud.Paused) return;
             if (Input is DeviceSkiInput device && TouchSkiInput.Present)
             {
                 device.Touch.Touch.Airborne = !Session.S.Grounded && !Session.WipedOut;

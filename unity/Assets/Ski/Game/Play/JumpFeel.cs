@@ -59,20 +59,11 @@ namespace Ski.Game
 #endif
         }
 
-        /// <summary>The ride's hum (<see cref="RideTaps.Hum"/>): how strong, and how fine its grain; 0 stops it.</summary>
-        public static void Hum(double strength, double grain)
-        {
-#if UNITY_IOS && !UNITY_EDITOR
-            _SkiHum((float)strength * Strength, (float)grain);
-#endif
-        }
-
         /// <summary>A button's click.</summary>
         public static void Click() => Give(Tap.Tick, 1);
 
 #if UNITY_IOS && !UNITY_EDITOR
         [DllImport("__Internal")] static extern void _SkiHaptic(int kind, float strength);
-        [DllImport("__Internal")] static extern void _SkiHum(float strength, float grain);
 #endif
     }
 }

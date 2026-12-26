@@ -1425,8 +1425,9 @@ an edge; the body does not look like racing; skis hidden in a carve; a spot on t
 - **Thumbs** (`ShellTouch.Sticks`, phone only): pulled out to its side a held turn tightens (81 to 141 degrees in 1.2 s). In the air a
   thumb is a stick: only pulling turns, a thumb held still does nothing, and a turn let go of squares up to land, finishing it if there is time.
 - **Jumps**: a full charge clears 5.8 m (was 4), off the snow faster; a flick up to 0.18 s before the landing jumps off it.
-- **Haptics** (`RideTaps.Hum`, Core Haptics in `Haptics.mm`): a hum that swells while an edge holds an arc and lets go as a push; in the
-  air a thin flutter, a click each quarter turn and a knock for a whole one. Checked in tests only: how it feels in the hand is for the owner to say.
+- **Haptics** (`RideTaps`): clicks and pushes. A turn's pressure is three firm clicks, each harder, as the edge loads, and a push when it
+  lets go; in the air a click each quarter turn and a knock for a whole one. A continuous hum (Core Haptics) was on the phone first:
+  the owner found it a buzz, not smooth, and it is gone.
 - **The body** (`Animator.RaceStance`): on snow at speed, low and forward, hips inside, the outside leg long, hands ahead, poles swept
   back; tapered limbs and gloves in `SkierView`.
 - **Marks**: a clean carve leaves two blue lines and most of the plume stays down over them; other marks are lighter. No pole marks are

@@ -52,11 +52,11 @@ namespace Ski.Tests.Sim
         }
 
         [Test]
-        public void ASkidRaspsWhileItLastsAndRockRattlesHarder()
+        public void ASkidPushesWhileItLastsAndRockKnocksHarder()
         {
             For(1, _ => session.S.Slide = 1);
             var skid = felt.ToList();
-            Assert.That(skid.Count, Is.InRange(8, 13));
+            Assert.That(skid.Count, Is.InRange(4, 7));
             felt.Clear();
             session.S.Slide = 0;
             For(1);
@@ -72,33 +72,52 @@ namespace Ski.Tests.Sim
         }
 
         [Test]
-        public void PressureBuildsWithTheTurnAndLetsGoAsAPush()
+        public void PressureBuildsInClicksAndLetsGoAsAPush()
         {
-            var hum = new List<(double k, double grain)>();
-            taps.Hum = (k, grain) => hum.Add((k, grain));
             For(1, t => session.S.Press = t);
-            Assert.That(hum.Count, Is.GreaterThan(20));
-            Assert.That(hum.Zip(hum.Skip(1), (a, b) => b.k >= a.k).All(up => up), "it only builds");
-            Assert.That(hum[^1].k, Is.GreaterThan(.7));
+            CollectionAssert.AreEqual(new[] { Tap.Rigid, Tap.Rigid, Tap.Rigid }, felt.Select(f => f.tap));
+            Assert.That(felt[1].strength, Is.GreaterThan(felt[0].strength));
+            Assert.That(felt[2].strength, Is.GreaterThan(felt[1].strength));
+            felt.Clear();
+            For(2, _ => session.S.Press = .95);
+            Assert.IsEmpty(felt, "held steady there is nothing new to feel: no buzz");
             session.S.Press = 0;
             For(1);
-            Assert.AreEqual(0, hum[^1].k);
-            Assert.That(felt.All(f => f.tap == Tap.Soft));
-            Assert.AreEqual(1, felt.Count, "the edge lets go once");
+            CollectionAssert.AreEqual(new[] { Tap.Soft }, felt.Select(f => f.tap), "the edge lets go once");
         }
 
         [Test]
-        public void TheAirFeelsLikeWindAndCountsTheTurns()
+        public void TheAirOnlyCountsTheTurns()
         {
-            var hum = new List<(double k, double grain)>();
-            taps.Hum = (k, grain) => hum.Add((k, grain));
             session.S.Grounded = false;
-            For(1, t => { session.S.AirTime = t; session.S.V = new V3(0, 9 * (1 - 2 * t), 0); session.S.SpinTotal = t * 2 * Math.PI; });
-            Assert.That(hum.Max(h => h.k), Is.LessThan(.25), "thin");
-            Assert.That(hum.Where(h => h.k > 0).All(h => h.grain == 1), "and crisp");
+            For(1, t => { session.S.AirTime = t; session.S.V = new V3(0, 9 * (1 - 2 * t), 0); });
+            Assert.IsEmpty(felt, "nothing but air");
+            For(1, t => session.S.SpinTotal = t * 2 * Math.PI);
             CollectionAssert.AreEqual(new[] { Tap.Tick, Tap.Tick, Tap.Tick, Tap.Rigid }, felt.Select(f => f.tap), "a click each quarter, a knock for the whole");
-            taps.Quiet();
-            Assert.AreEqual(0, hum[^1].k);
+        }
+
+        /// <summary>On the game's own mountain with real turns: something to feel in each, and room between the taps.</summary>
+        [Test]
+        public void ARealRunIsClicksWithRoomBetweenThem()
+        {
+            var real = new SkiSession(RangeWorld.Ground(true)) { SizePct = 100 };
+            var at = new List<(double t, Tap tap)>();
+            var now = 0.0;
+            var hand = new RideTaps { Send = (tap, _) => at.Add((now, tap)) };
+            foreach (var start in new[] { "Course", "Moguls", "Lifts", "Village", "Summit", "JumpLine" })
+            {
+                real.Drop(start);
+                for (var f = 0; f < 60 * 10 && !real.WipedOut; f++, now += Dt)
+                {
+                    var right = f / 75 % 2 == 0;
+                    real.Frame(Dt, new HeldKeys { Left = !right, Right = right }, 0, 0);
+                    hand.Step(Dt, real);
+                }
+            }
+            var close = at.Zip(at.Skip(1), (a, b) => b.t - a.t).Count(g => g < .1);
+            Console.WriteLine($"REAL {now:0} s, {at.Count / (now / 1.25):0.0} taps a turn, {100.0 * close / at.Count:0}% closer than 0.1 s; {string.Join(", ", at.GroupBy(a => a.tap).Select(g => $"{g.Key} {g.Count()}"))}");
+            Assert.That(at.Count / (now / 1.25), Is.InRange(1, 5));
+            Assert.That(close, Is.LessThan(.2 * at.Count), "one by one, not a buzz");
         }
 
         [Test]
