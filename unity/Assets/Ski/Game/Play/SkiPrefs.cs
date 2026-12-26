@@ -35,14 +35,14 @@ namespace Ski.Game
 
         /// <summary>Where the camera sliders are kept. Version 2 (playtest 2) came with new defaults (a wider lens, the
         /// camera closer): what an install saved under the old key held the old defaults, so it is left behind.</summary>
-        static string CameraStore => MobileTier.Phone ? "ski-camera-phone-v3" : "ski-camera-v2"; // v3: playtest 3 came closer
+        static string CameraStore => MobileTier.Phone ? "ski-camera-phone-v4" : "ski-camera-v2"; // v4: the old far view is the medium one, and the default
 
         /// <summary>The camera nobody has touched. SKI_DISTANCE holds a phone twice as close as a desktop (5.5, not
-        /// 11); playtest 3 brought it closer still (<see cref="CameraSettings.PhoneMid"/>).</summary>
+        /// 11); the game's own is closer still (<see cref="CameraSettings.PhoneMid"/>).</summary>
         public static CameraSettings DefaultCamera()
         {
             var cam = new CameraSettings();
-            if (MobileTier.Phone) cam.Distance = CameraSettings.PhoneDistance(CameraSettings.PhoneClose);
+            if (MobileTier.Phone) cam.Distance = CameraSettings.PhoneDistance(CameraSettings.PhoneMid);
             return cam;
         }
 

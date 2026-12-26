@@ -20,9 +20,9 @@ namespace Ski.Sim.Play
         /// <summary>The skier sits a little above the middle of the picture, so more of the hill ahead is in it.</summary>
         public const double OwnerHigh = 0.3;
 
-        /// <summary>How big the skier is drawn on a phone against the baseline's phone camera (playtest 3: "too zoomed out").
-        /// The three framings the settings offer, near to far.</summary>
-        public const double PhoneClose = 3.4, PhoneMid = 2.5, PhoneFar = 1.7;
+        /// <summary>How big the skier is drawn on a phone against the baseline's phone camera . The three framings the settings
+        /// offer, near to far: the medium one is the default, the others a small step (about 1.18 times) either side of it.</summary>
+        public const double PhoneClose = 2, PhoneMid = 1.7, PhoneFar = 1.44;
         /// <summary>The baseline holds a phone twice as close as a desktop.</summary>
         public const double PhoneBaselineDistance = 5.5;
 

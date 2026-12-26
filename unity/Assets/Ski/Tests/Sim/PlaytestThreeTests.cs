@@ -73,5 +73,13 @@ namespace Ski.Tests.Sim
             Assert.That(ratio, Is.GreaterThan(1.7));
             Assert.That(CameraSettings.PhoneDistance(CameraSettings.PhoneClose), Is.GreaterThan(0.8), "inside the slider's range");
         }
+
+        [Test]
+        public void ThePhonesFramingsAreASmallStepApart()
+        {
+            double close = CameraSettings.PhoneMid / CameraSettings.PhoneClose, far = CameraSettings.PhoneFar / CameraSettings.PhoneMid;
+            Assert.That(close, Is.InRange(.8, .9), "close is a little closer than the default");
+            Assert.That(far, Is.InRange(.8, .9), "far is a little farther than the default");
+        }
     }
 }
