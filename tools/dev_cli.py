@@ -35,6 +35,8 @@ COMMANDS = [
                   "Mono too. tools/dev test rerun --from <manifest.json>"),
     Command("warm", "Run EditMode tests in a warm batch Editor kept open between runs (2-6 s a rerun)", "tools/verify-unity.py", ("warm",),
             notes="tools/dev warm [filter], as for test; tools/dev warm --stop closes it."),
+    Command("gate", "Everything a slice must pass, side by side: lint, check fast, test, build and verify startup", "tools/gate.py",
+            notes="--no-player leaves out the build and its startup check."),
     Command("build", "Build the host's player (macOS or Windows) in a cache clone (skipped when Assets/Packages/ProjectSettings are unchanged)", "tools/build.py"),
     Command("build ios", "Export the iPhone's Xcode project (IL2CPP, Metal) from its own cache clone; needs the iOS module (docs/ios.md)",
             "tools/build.py", ("--target", "ios")),
@@ -49,7 +51,7 @@ COMMANDS = [
     Command("lint", "Repo rules: tests on game time, seeded randomness, an engine-free Sim, .meta files", "tools/lint.py"),
 ]
 
-LONG = frozenset({"test", "warm", "build", "build ios", "release ios", "verify startup", "capture", "check fast", "relief"})
+LONG = frozenset({"gate", "test", "warm", "build", "build ios", "release ios", "verify startup", "capture", "check fast", "relief"})
 NOTABLE = re.compile(r"error|fail|exception|traceback|refus|timed out|evidence:|passed", re.IGNORECASE)
 TAIL_LINES = 15
 PASS_LINES = 6
