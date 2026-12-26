@@ -293,6 +293,8 @@ namespace Ski.Game
             Choices(sheet, "LIGHT", Hour("Dawn", TimeOfDay_.Dawn), Hour("Midday", TimeOfDay_.Midday), Hour("Dusk", TimeOfDay_.Dusk), Hour("Night", TimeOfDay_.Night));
             Choices(sheet, "SIGNS", Signs(0), Signs(1), Signs(2));
             Choices(sheet, "VIBRATION", Taps("Off", 0), Taps("Light", .5f), Taps("Full", 1));
+            if (game.Shared != null && game.Shared.CanShare)
+                Choices(sheet, "SHARE MY TRACKS", ("On", () => game.Shared.Share, () => game.Shared.Share = true), ("Off", () => !game.Shared.Share, () => game.Shared.Share = false));
             Strip(sheet, ("HOW TO SKI", "slow", Topic.HowTo, () => Flow.Push(MenuScreen.HowTo)), ("TUNE FEEL", "turn", Topic.Ride, () => Flow.Push(MenuScreen.Feel)));
             // The App Store wants the privacy policy reachable inside the app (guideline 5.1.1).
             Say(Tap(sheet, () => Application.OpenURL(SkiHud.PrivacyPolicyUrl), "link"), "Privacy policy", p => p.Ink, "small");

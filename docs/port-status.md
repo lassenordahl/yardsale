@@ -1458,7 +1458,21 @@ an edge; the body does not look like racing; skis hidden in a carve; a spot on t
 
 ![the summit with 100,000 runs on it](captures/shared-tracks-100k.jpg)
 
-**Next.** The game sending its own runs and fetching the day's file, with a queue for when there is no signal. Then a phone: memory and
-frame rate there are not measured.
+**Then, the game's side** (`RunQueue`, `TracksMail`, `TracksLink`). Finished runs wait on disk and are sent in batches, an hour apart at the
+least; the mountain is looked for once a day and put down at the start of the next run. Off: the addresses are empty, so the game still
+never goes on the network.
 
-**Needs you.** To put it on Cloudflare: `wrangler login` or an API token where the service runs, and a machine and tunnel for it.
+- Tried with the real player against the service on the same Mac, 100,290 runs in it: with the service down the run waits on disk; with it up the
+  run is sent and the mountain comes (1.8 s, drawn at once); the next day's comes with that run in it and is swapped in at the next drop.
+- SHARE MY TRACKS in the phone's SETTINGS, on at first; it shows only when there is a service. The desktop has none yet.
+- After a drop the tracks came up in patches for 3 to 4 s (worked out from the time a tile takes). Three threads (two on a phone) and more tiles a frame: 1.2 s for all of it, the
+  nearest first.
+- `tools/dev release ios --check` refuses addresses while the published privacy policy says that nothing is sent.
+- Tests: `TracksMailTests` (outages, restarts, bad runs, a clock set wrong, damaged mountains).
+
+![the setting](captures/share-my-tracks.jpg)
+
+**Next.** An iPhone: memory, frame rate and the network there are not tried.
+
+**Needs you.** To put it on Cloudflare: `wrangler login` or an API token where the service runs, and a machine and tunnel for it. Then the
+privacy policy, and the two addresses (shared-tracks.md, "Before it goes live").

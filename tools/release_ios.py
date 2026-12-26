@@ -111,13 +111,27 @@ def privacy_page_problem(url: str) -> str:
     return "" if "privacy policy" in text.lower() else "answers, but not with the privacy policy"
 
 
+def tracks_problem(url: str) -> str:
+    """The game sends runs once it has addresses, and the published policy must not still say that it sends nothing."""
+    source = (ASSETS / "Ski/Game/World/TracksLink.cs").read_text()
+    if re.search(r'Mountain = "", Service = ""', source):
+        return ""
+    request = urllib.request.Request(url, headers={"User-Agent": "Mozilla/5.0"})
+    try:
+        with urllib.request.urlopen(request, timeout=15) as answer:
+            text = answer.read(200_000).decode(errors="replace")
+    except (urllib.error.URLError, TimeoutError, OSError) as error:
+        return str(error)
+    return "the published privacy policy says that nothing is sent" if "does not collect, send or share" in text else ""
+
+
 def checks() -> list[tuple[str, bool, str]]:
     """(what, ready, how to fix it)."""
     version = re.search(r"Xcode (\S+)", output("xcodebuild", "-version"))
     sdk = output("xcrun", "--sdk", "iphoneos", "--show-sdk-version")
     team = team_id()
     names, icon, url = branded(), icon_problem(), privacy_url()
-    page = privacy_page_problem(url)
+    page, tracks = privacy_page_problem(url), tracks_problem(url)
     free = shutil.disk_usage(Path.home()).free / 1e9
     binary = build.host.HOST.editor_binary(build.editor_version(build.SHARED))
     dirty = output("git", "-C", str(ROOT), "status", "--porcelain")
@@ -134,6 +148,7 @@ def checks() -> list[tuple[str, bool, str]]:
         ("App icon", not icon, f"{ICON.relative_to(ROOT)}: {icon} (tools/assets/app_icon.py draws it)"),
         ("No real brands in the build", not names, ", ".join(names)),
         (f"Privacy policy at {url}", not page, f"publish docs/store/privacy.html there ({page})"),
+        ("Shared tracks and the privacy policy agree", not tracks, f"docs/shared-tracks.md, Before it goes live ({tracks})"),
         ("Everything committed", not dirty, "commit first, so the build can be made again"),
     ]
 

@@ -110,5 +110,33 @@ namespace Ski.Tests.Sim
             var made = Pass();
             Assert.That(made, Is.EqualTo(0));
         }
+
+        /// <summary>Three threads leave what one would, tile for tile.</summary>
+        [Test]
+        public void ManyHandsPaintTheSame()
+        {
+            var one = new MountainPainter(Made);
+            var tiles = new List<(int x, int z)>();
+            foreach (var c in Cells(Made)) for (var i = 0; i < c.Count; i += 3) tiles.Add((c.Strokes[i].X * U >> 7, c.Strokes[i].Z * U >> 7));
+            var want = new Dictionary<(int, int), int>();
+            int Sum(ITrackPainter p, (int x, int z) t, byte[] tile)
+            {
+                if (!p.Paint(t.x, t.z, tile)) return 0;
+                var h = 17;
+                foreach (var b in tile) h = unchecked(h * 31 + b);
+                return h;
+            }
+            var room = new byte[65536];
+            foreach (var t in tiles) want[t] = Sum(one, t, room);
+            var wrong = 0;
+            System.Threading.Tasks.Parallel.For(0, 3, n =>
+            {
+                var p = one.Another();
+                var tile = new byte[65536];
+                for (var i = 0; i < tiles.Count; i++) { var t = tiles[(i * (n + 1) + n * 37) % tiles.Count]; if (Sum(p, t, tile) != want[t]) System.Threading.Interlocked.Increment(ref wrong); }
+            });
+            Assert.That(tiles.Count, Is.GreaterThan(200));
+            Assert.That(wrong, Is.EqualTo(0));
+        }
     }
 }

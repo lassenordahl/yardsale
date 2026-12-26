@@ -14,6 +14,10 @@ namespace Ski.Sim.Snow
         /// <summary>Whether there may be anything on a tile. Any thread may ask.</summary>
         bool Near(int tx, int tz);
         bool Paint(int tx, int tz, byte[] data);
+        /// <summary>One more over the same tracks, for another thread.</summary>
+        ITrackPainter Another();
+        /// <summary>Memory another one takes.</summary>
+        long BytesEach { get; }
     }
 
     /// <summary>
@@ -38,12 +42,21 @@ namespace Ski.Sim.Snow
         readonly Block[] blocks;
         readonly Dictionary<long, (int first, int count)> cells = new();
         readonly int[] inCells;
-        readonly int[] picked = new int[MostBlocks];
+        int[] picked = new int[MostBlocks];
 
         public int Runs { get; }
         public int Keys => dx.Length;
         public double LengthM { get; }
         public long Bytes => dx.LongLength * 6 + blocks.LongLength * 36 + inCells.LongLength * 4;
+
+        public long BytesEach => MostBlocks * 4;
+
+        public ITrackPainter Another()
+        {
+            var p = (TrackPainter)MemberwiseClone();
+            p.picked = new int[MostBlocks];
+            return p;
+        }
 
         static long CellKey(int x, int z) => ((long)x << 32) | (uint)z;
 

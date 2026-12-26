@@ -28,10 +28,10 @@ namespace Ski.Game
         public Mountain Mountain { get; private set; }
         public SkiSession Session { get; private set; }
         public ChaseCam Chase { get; private set; }
-        /// <summary>Everyone's tracks, when there is a file of them (a local test), or null.</summary>
+        /// <summary>Everyone's tracks, or null when there are none and none will come.</summary>
         public SharedTracksView Shared { get; private set; }
         /// <summary>Everyone's tracks round the skier are all on the snow, or there are none to wait for.</summary>
-        public bool SharedSettled => Shared == null || Shared.Tracks != null && Shared.Tracks.Open == 0 && Session.Snowfield.Shared != null;
+        public bool SharedSettled => Shared == null || Shared.Settled;
         /// <summary>A capture shot's fixed camera instead of the chase (eye and target, mountain units), or null.</summary>
         public (Ski.Sim.Ride.V3 eye, Ski.Sim.Ride.V3 target)? ShotCamera;
         public bool Ready { get; private set; }
