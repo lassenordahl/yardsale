@@ -115,10 +115,19 @@ namespace Ski.Sim.World
         public List<Run> RaceRuns = new();
         public List<Ski.Sim.Paint.RaceCourse> Courses = new();
         /// <summary>Sets the courses' gates on the finished snow.</summary>
-        public void SetCourses(Func<double, double, double> snow)
+        public void SetCourses(Func<double, double, double> snow, Func<Func<double, double, double>> another = null)
         {
             RaceRuns = Races.Plan(this);
-            Courses = RaceRuns.ConvertAll(run => Ski.Sim.Paint.RaceCourse.Build(snow, run));
+            if (another == null)
+            {
+                Courses = RaceRuns.ConvertAll(run => Ski.Sim.Paint.RaceCourse.Build(snow, run));
+                return;
+            }
+            // Each course hangs on its own run and the snow alone. A ground keeps memos, so every worker has one to itself.
+            var set = new Ski.Sim.Paint.RaceCourse[RaceRuns.Count];
+            System.Threading.Tasks.Parallel.For(0, set.Length, new System.Threading.Tasks.ParallelOptions { MaxDegreeOfParallelism = 4 }, another,
+                (k, _, mine) => { set[k] = Ski.Sim.Paint.RaceCourse.Build(mine, RaceRuns[k]); return mine; }, _ => { });
+            Courses = new List<Ski.Sim.Paint.RaceCourse>(set);
         }
         /// <summary>Every place's lake, asked as the core's are.</summary>
         public readonly Ponds Ponds = new(new List<PondSite>());
@@ -170,7 +179,8 @@ namespace Ski.Sim.World
 
         /// <summary>The country of a seed over the ungroomed snow <paramref name="h"/> (units) on the ridges of <paramref name="land"/>.</summary>
         public static Action<string> Trace;
-        public static Country Plan(Func<double, double, double> h, double seed, Massif land)
+        /// <summary><paramref name="express"/>: <see cref="SummitLines"/> of the same snow, where the caller has them already (they are dear).</summary>
+        public static Country Plan(Func<double, double, double> h, double seed, Massif land, List<List<LiftPoint>> express = null)
         {
             var c = new Country(seed, land);
             var s = (uint)(Maths.ToInt32(seed) ^ 0x5c1f);
@@ -179,7 +189,7 @@ namespace Ski.Sim.World
             var watch = System.Diagnostics.Stopwatch.StartNew();
             void Mark(string what) { Trace?.Invoke($"{watch.ElapsedMilliseconds} ms {what}"); }
             c.PlanBases(h, Rand); Mark("villages");
-            c.PlanLifts(h, Rand); Mark("lifts");
+            c.PlanLifts(h, Rand, express); Mark("lifts");
             c.PlanTrails(h, Rand); Mark("trails");
             const double coarse = 8, edge = 168;
             const int squares = (int)(2 * edge / coarse);
@@ -621,10 +631,24 @@ namespace Ski.Sim.World
 
         // --- the lifts ---
 
-        void PlanLifts(Func<double, double, double> h, Func<double> rand)
+        /// <summary>Tries that hang on nothing but their own numbers, over the cores: the caller draws the numbers first and reads the answers in order.</summary>
+        static T[] Each<T>(int count, Func<int, T> attempt)
+        {
+            const int batch = 25;
+            var answers = new T[count];
+            System.Threading.Tasks.Parallel.For(0, (count + batch - 1) / batch, b =>
+            {
+                for (var k = b * batch; k < Math.Min(count, (b + 1) * batch); k++) answers[k] = attempt(k);
+            });
+            return answers;
+        }
+
+        void PlanLifts(Func<double, double, double> h, Func<double> rand, List<List<LiftPoint>> express)
         {
             // The ones to the summit first: all the others lead to these.
-            foreach (var line in SummitLines(h, Land, Seed)) { Lifts.Add(line); Climbs.Add(-1); }
+            // Points of its own: the resort keeps the ones it was given.
+            var summit = express?.ConvertAll(line => line.ConvertAll(p => new LiftPoint(p.X, p.Y, p.Z) { Extension = p.Extension })) ?? SummitLines(h, Land, Seed);
+            foreach (var line in summit) { Lifts.Add(line); Climbs.Add(-1); }
             var router = new Trails.Router(Land.At, (x, z) => Math.Max(Math.Abs(x), Math.Abs(z)) < Core + 1.2);
             var feet = new List<(double x, double z)>();
             for (var k = 0; k < Lifts.Count; k++) feet.Add((Lifts[k][0].X, Lifts[k][0].Z));
@@ -642,11 +666,17 @@ namespace Ski.Sim.World
                     if (b.Rank < 2 && q == 0 && linked) continue; // a third only where neither of its two goes on up
                     var (x, z) = b.At(-78, q);
                     var drawn = new List<(double score, double bearing, int spans)>();
-                    for (var trial = 0; trial < 500; trial++)
+                    var tries = new (double bearing, int spans)[500];
+                    for (var trial = 0; trial < tries.Length; trial++)
                     {
-                        var bearing = toward + (rand() - .5) * 1.9;
-                        var spans = 13 + (int)(rand() * 17);
-                        if (Route(Smoothed, x, z, bearing, spans, 2.25, b.Y) is not { } r) continue;
+                        var way = toward + (rand() - .5) * 1.9;
+                        tries[trial] = (way, 13 + (int)(rand() * 17));
+                    }
+                    var stood = Each(tries.Length, k => Route(Smoothed, x, z, tries[k].bearing, tries[k].spans, 2.25, b.Y));
+                    for (var trial = 0; trial < tries.Length; trial++)
+                    {
+                        if (stood[trial] is not { } r) continue;
+                        var (bearing, spans) = tries[trial];
                         var on = !double.IsInfinity(router.Cost(r[^1].X, r[^1].Z));
                         drawn.Add((r[^1].Y - r[0].Y + .15 * spans + (on ? linked ? 6 : 60 : 0), bearing, spans));
                     }
@@ -716,13 +746,19 @@ namespace Ski.Sim.World
             if (more == 0) return false;
             var below = router.Below(top.X, top.Z, 55);
             var drawn = new List<(double score, double x, double z, double bearing, int spans)>();
+            var tries = new List<(double x, double z, double bearing, int spans)>();
             for (var trial = 0; trial < 3000 && below.Count > 0; trial++)
             {
                 var (x, z) = below[(int)(rand() * below.Count)];
                 if (Land.At(x, z) < Massif.Floor + 5) continue;
                 var bearing = Math.Atan2(-x, -z) + (rand() - .5) * 2.4;
-                var spans = 9 + (int)(rand() * 18);
-                if (Route(Land.At, x, z, bearing, spans, 2.1, double.NaN) is not { } r) continue;
+                tries.Add((x, z, bearing, 9 + (int)(rand() * 18)));
+            }
+            var stood = Each(tries.Count, k => Route(Land.At, tries[k].x, tries[k].z, tries[k].bearing, tries[k].spans, 2.1, double.NaN));
+            for (var trial = 0; trial < stood.Length; trial++)
+            {
+                if (stood[trial] is not { } r) continue;
+                var (x, z, bearing, spans) = tries[trial];
                 var on = router.Cost(r[^1].X, r[^1].Z);
                 drawn.Add(((double.IsInfinity(on) ? -200 : -.3 * on) + 1.2 * (r[^1].Y - top.Y) - .25 * Maths.Hypot(x - top.X, z - top.Z), x, z, bearing, spans));
             }
@@ -752,14 +788,21 @@ namespace Ski.Sim.World
             {
                 if (plan.Lifts.Count == 3) break;
                 var drawn = new List<(double score, double x, double z, double bearing, int spans, double step)>();
-                for (var trial = 0; trial < 1500; trial++)
+                var tries = new (double x, double z, double bearing, int spans, double step, double top, double far)[1500];
+                for (var trial = 0; trial < tries.Length; trial++)
                 {
                     double a = (side + (Rand() - .5) * 56) * Math.PI / 180, r1 = SummitTop + 2.2 * Rand(), r0 = Core * 1.42 + 3 + 9 * Rand(), b = a + (Rand() - .5) * .5;
                     double x1 = r1 * Math.Cos(b), z1 = r1 * Math.Sin(b), x0 = r0 * Math.Cos(a), z0 = r0 * Math.Sin(a), far = Maths.Hypot(x1 - x0, z1 - z0);
                     var spans = (int)Math.Round(far / 2.1);
                     var bearing = Math.Atan2(x1 - x0, z1 - z0);
-                    if (plan.Route(land.At, x0, z0, bearing, spans, far / spans, double.NaN, true) is not { } r) continue;
-                    drawn.Add((r[^1].Y - .3 * r1 - .1 * far, x0, z0, bearing, spans, far / spans));
+                    tries[trial] = (x0, z0, bearing, spans, far / spans, r1, far);
+                }
+                var stood = Each(tries.Length, k => plan.Route(land.At, tries[k].x, tries[k].z, tries[k].bearing, tries[k].spans, tries[k].step, double.NaN, true));
+                for (var trial = 0; trial < tries.Length; trial++)
+                {
+                    if (stood[trial] is not { } r) continue;
+                    var t = tries[trial];
+                    drawn.Add((r[^1].Y - .3 * t.top - .1 * t.far, t.x, t.z, t.bearing, t.spans, t.step));
                 }
                 drawn.Sort((l, r) => r.score.CompareTo(l.score));
                 for (var k = 0; k < drawn.Count && k < 120; k++)

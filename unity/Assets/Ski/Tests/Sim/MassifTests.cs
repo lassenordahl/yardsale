@@ -28,6 +28,34 @@ namespace Ski.Tests.Sim
             Assert.That(off, Is.LessThanOrEqualTo(4));
         }
 
+        /// <summary>The planner reads the land off arrays, the Burst port off spans: the same bits, on the squares' edges and off the map too.</summary>
+        [Test]
+        public void TheLandIsTheSameOffArraysAndSpans()
+        {
+            var land = RangeWorld.Snow.Land;
+            var random = new Random(178);
+            for (var n = 0; n < 40000; n++)
+            {
+                double x = 360 * (random.NextDouble() - .5), z = 360 * (random.NextDouble() - .5);
+                if (n % 4 == 0) (x, z) = (Math.Round(x / Massif.Square) * Massif.Square, Math.Round(z / Massif.Square) * Massif.Square);
+                Assert.AreEqual(BitConverter.DoubleToInt64Bits(Massif.At(land.Table, land.Index, x, z)), BitConverter.DoubleToInt64Bits(land.At(x, z)), $"at {x}, {z}");
+            }
+        }
+
+        /// <summary>Passing over the teeth that cannot show leaves the crest as every tooth makes it.</summary>
+        [Test]
+        public void TheCrestIsEveryTooths()
+        {
+            var land = RangeWorld.Snow.Land;
+            var random = new Random(178);
+            for (var n = 0; n < 6000; n++)
+            {
+                double x = 70 * (random.NextDouble() - .5), z = 70 * (random.NextDouble() - .5), y = land.At(x, z);
+                for (var o = 0; o < land.Teeth.Length; o += Massif.Stride) y = Math.Max(y, Massif.Flank(land.Teeth, o, x, z));
+                Assert.AreEqual(BitConverter.DoubleToInt64Bits(y), BitConverter.DoubleToInt64Bits(land.Crag(x, z)), $"at {x}, {z}");
+            }
+        }
+
         [Test]
         public void TheResortIsLaidOutOnTheRidges()
         {

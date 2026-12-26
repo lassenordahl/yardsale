@@ -68,30 +68,51 @@ namespace Ski.Sim.World
             var round = 0.0;
             foreach (var h in Massif.Horns) round = Math.Max(round, Math.Sqrt(h.t * h.t + h.off * h.off));
             round = (round + Far) * (round + Far);
+            // What each vertex comes to hangs on nothing but where it is, so the cores share them out; then they are put down in order.
+            var near = new List<int>();
             for (var i = 0; i < g.Count; i++)
+                if ((double)p[3 * i] * p[3 * i] + (double)p[3 * i + 2] * p[3 * i + 2] <= round) near.Add(i);
+            var lay = new double[near.Count];
+            var rock = new double[near.Count];
+            var height = new double[near.Count];
+            const int Batch = 256;
+            System.Threading.Tasks.Parallel.For(0, (near.Count + Batch - 1) / Batch, batch =>
             {
+                for (var n = batch * Batch; n < Math.Min(near.Count, (batch + 1) * Batch); n++) Weigh(n);
+            });
+            void Weigh(int n)
+            {
+                var i = near[n];
                 double x = p[3 * i], z = p[3 * i + 2];
-                if (x * x + z * z > round) continue;
-                var laid = Laid * WayOff(x, z);
+                lay[n] = Laid * WayOff(x, z);
+                if (lay[n] > g.Snow[i]) return; // no rock where the way off is
+                var w = At(x, z);
+                if (w <= 0) return;
+                foreach (var s in stands)
+                {
+                    double dx = x - s.x, dz = z - s.z, d2 = dx * dx + dz * dz;
+                    if (d2 < s.far * s.far) w *= Smooth((Math.Sqrt(d2) - s.near) / (s.far - s.near));
+                }
+                if (w <= 0) return;
+                // Broken as rock breaks: blocks, and edges on the blocks.
+                double Edge(double cell, uint salt) => 1 - 2 * Math.Abs(Noise(x / M, z / M, cell, salt));
+                rock[n] = w;
+                height[n] = land.Crag(x, z) + M * (4.5 * Edge(19, 3) + 2.6 * Edge(8.5, 4) + 1.4 * Edge(4.6, 5));
+            }
+            for (var n = 0; n < near.Count; n++)
+            {
+                var i = near[n];
+                var laid = lay[n];
                 if (laid > g.Snow[i])
                 {
                     undo?.Record(i, p[3 * i + 1], g.Snow[i]);
                     g.Snow[i] = (float)laid;
                     continue; // no rock where the way off is
                 }
-                var w = At(x, z);
-                if (w <= 0) continue;
-                foreach (var s in stands)
-                {
-                    double dx = x - s.x, dz = z - s.z, d2 = dx * dx + dz * dz;
-                    if (d2 < s.far * s.far) w *= Smooth((Math.Sqrt(d2) - s.near) / (s.far - s.near));
-                }
+                var w = rock[n];
                 if (w <= 0) continue;
                 undo?.Record(i, p[3 * i + 1], g.Snow[i]);
-                // Broken as rock breaks: blocks, and edges on the blocks.
-                double Edge(double cell, uint salt) => 1 - 2 * Math.Abs(Noise(x / M, z / M, cell, salt));
-                var y = land.Crag(x, z) + M * (4.5 * Edge(19, 3) + 2.6 * Edge(8.5, 4) + 1.4 * Edge(4.6, 5));
-                p[3 * i + 1] = (float)(p[3 * i + 1] + w * (y - p[3 * i + 1]));
+                p[3 * i + 1] = (float)(p[3 * i + 1] + w * (height[n] - p[3 * i + 1]));
                 touched[i] = w;
             }
             BuriedCabins.MendNormals(g, new HashSet<int>(touched.Keys));
