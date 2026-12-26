@@ -269,14 +269,22 @@ namespace Ski.Sim.World
             var grid = new Grid(g, true);
             var seed = Maths.ToInt32((uint)(178L * 2654435761L % 4294967296L));
             double Next() => (uint)(seed = Maths.Imul(seed, 1664525) + 1013904223) / 4294967296.0;
-            var found = new List<RampSite>();
-            for (var k = 0; k < 9000; k++)
+            // Drawn in order, then tried on every core: a try draws nothing and moves nothing.
+            var tries = new (double x, double z)[9000];
+            for (var k = 0; k < tries.Length; k++)
             {
-                double x = grid.X0 + 1.2 * K + Next() * (grid.X1 - grid.X0 - 2.4 * K), z = grid.Z0 + 1.2 * K + Next() * (grid.Z1 - grid.Z0 - 2.4 * K);
-                if (Maths.Hypot(x, z) < 2.2) continue;
-                var site = FitCore(grid, x, z, trees, Closed, piste);
-                if (site != null) found.Add(site);
+                var x = grid.X0 + 1.2 * K + Next() * (grid.X1 - grid.X0 - 2.4 * K);
+                tries[k] = (x, grid.Z0 + 1.2 * K + Next() * (grid.Z1 - grid.Z0 - 2.4 * K));
             }
+            var fits = new RampSite[tries.Length];
+            const int Batch = 100;
+            System.Threading.Tasks.Parallel.For(0, tries.Length / Batch, batch =>
+            {
+                for (var k = batch * Batch; k < (batch + 1) * Batch; k++)
+                    if (!(Maths.Hypot(tries[k].x, tries[k].z) < 2.2)) fits[k] = FitCore(grid, tries[k].x, tries[k].z, trees, Closed, piste);
+            });
+            var found = new List<RampSite>();
+            foreach (var fit in fits) if (fit != null) found.Add(fit);
             var sites = new List<RampSite>();
             // A kicker has to kick: on ground too steep for it the deck's last metre still runs downhill.
             bool Crest(RampSite site)

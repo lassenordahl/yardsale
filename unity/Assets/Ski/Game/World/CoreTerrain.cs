@@ -105,14 +105,23 @@ namespace Ski.Game
             var planning = Task.Run(() =>
             {
                 using var outer = new BurstSampler(seed);
-                return Country.Plan(outer.Surface, seed, land);
+                return Country.Plan(outer.Surface, seed, land, express);
             });
             var winter = new Winter(seed, ridges: true);
             using var sampler = new BurstSampler(seed);
             var grid = regenerated ?? CoreGrid.FromBytes(bytes);
             var generated = DateTime.UtcNow;
-            var world = Ski.Sim.World.World.Prepare(GroundMesh.FromGrid(grid), seed, file => File.ReadAllText(Path.Combine(dir, file)), ridges: true, express: express);
-            Ski.Sim.World.World.Furnish(world);
+            // Every capture waits for this, so the log says which stages took it.
+            var stages = new List<(double ms, string name)>();
+            var lap = generated;
+            void Mark(string name)
+            {
+                var now = DateTime.UtcNow;
+                stages.Add(((now - lap).TotalMilliseconds, name));
+                lap = now;
+            }
+            var world = Ski.Sim.World.World.Prepare(GroundMesh.FromGrid(grid), seed, file => File.ReadAllText(Path.Combine(dir, file)), ridges: true, express: express, mark: Mark);
+            Ski.Sim.World.World.Furnish(world, Mark);
             var prepared = DateTime.UtcNow;
             // Rim normals from the height function, then two smoothing passes (the moguls kept sharp).
             var mesh = world.Mesh;
@@ -131,9 +140,11 @@ namespace Ski.Game
                 parts.Add(GroundMeshes.Convert("Outcrops", stone, GroundNormals.Compute(stone, order), stoneSnow, null, order.Length, order, order.Length));
             }
             var chunked = DateTime.UtcNow;
+            lap = chunked;
             var coreAxis = grid.AxisCopy();
             // Rock outcrops where the ground shows rock (before the litter, which keeps off them).
             Ski.Sim.World.World.PlaceCrags(world, (x, z) => SkierGround.CoverAt(coreAxis, mesh.Snow, winter, x, z));
+            Mark("crags");
             var (tips, litter) = Ski.Sim.World.World.Litter(world, (x, z) => SkierGround.CoverAt(coreAxis, mesh.Snow, winter, x, z), coreAxis);
             Tips = tips.ToArray();
             // The skier's powder map, baked here once: the fine litter is buried in deep powder, and the skier's ground reuses it.
@@ -143,16 +154,22 @@ namespace Ski.Game
             // The superpipe is cut and kept clear by hand: none of it lies there (it would hang where the snow was dug).
             if (world.Pipe != null) litter.RemoveAll(it => world.Pipe.Covers(it.X, it.Z));
             Litter = litter;
+            Mark("litter");
             world.Country = planning.Result;
+            Mark("country");
             world.Country.Starts(world);
             Survey = new SkierGround(world, coreAxis, new Ski.Sim.World.Groves(), Powder);
-            world.Country.SetCourses(Survey.Bare);
+            world.Country.SetCourses(Survey.Bare, () => new SkierGround(world, coreAxis, new Ski.Sim.World.Groves(), Powder).Bare);
             Debug.Log($"[Ski] Country: {world.Country.Places.Count} places, {world.Country.Trails.List.Count - 1} trails, {world.Country.Courses.Count} race courses and {world.Country.Lifts.Count} lifts.");
+            Mark("courses below");
             var resort = ResortBuild.Build(world);
+            Mark("resort");
             PrepareMs = (DateTime.UtcNow - started).TotalMilliseconds;
             Debug.Log($"[Ski] Core seed {seed}: terrain {RegenerateMs + (generated - started).TotalMilliseconds:0} ms, world {(prepared - generated).TotalMilliseconds:0} ms, " +
                       $"normals {(normalsDone - prepared).TotalMilliseconds:0} ms, chunks {(chunked - normalsDone).TotalMilliseconds:0} ms, " +
                       $"resort {(DateTime.UtcNow - chunked).TotalMilliseconds:0} ms; {parts.Count} chunks, {world.Trees.Count} trees, {litter.Count} pieces of litter.");
+            stages.Sort((a, b) => b.ms.CompareTo(a.ms));
+            Debug.Log("[Ski] World stages: " + string.Join(", ", stages.GetRange(0, Math.Min(8, stages.Count)).ConvertAll(s => $"{s.name} {s.ms:0} ms")) + ".");
             return (grid, world, parts, resort);
         }
 

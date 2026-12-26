@@ -345,6 +345,27 @@ namespace Ski.Tests.Sim
 
         // --- race courses down the mountain ---
 
+        /// <summary>The game lays the courses out on several cores, a ground each: gate for gate as one after another.</summary>
+        [Test]
+        public void TheCoursesAreTheSameLaidOutAllAtOnce()
+        {
+            var country = RangeWorld.Country();
+            var ground = RangeWorld.Ground(true);
+            country.SetCourses(ground.Bare);
+            var one = country.Courses;
+            var world = ground.World;
+            var had = world.Country;
+            world.Country = country; // only lent, as RangeWorld.Ground does
+            try { country.SetCourses(ground.Bare, () => new SkierGround(world, RangeWorld.Grid().AxisCopy(), new Groves(), ground.Powder).Bare); }
+            finally { world.Country = had; }
+            Assert.AreEqual(one.Count, country.Courses.Count);
+            for (var k = 0; k < one.Count; k++)
+            {
+                Assert.AreEqual(one[k].RunId, country.Courses[k].RunId);
+                CollectionAssert.AreEqual(one[k].Mesh.Pos, country.Courses[k].Mesh.Pos, $"course {k}");
+            }
+        }
+
         [Test]
         public void TheGroomedTrailsHaveCoursesOnThem()
         {

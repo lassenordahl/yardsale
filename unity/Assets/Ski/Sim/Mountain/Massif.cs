@@ -276,6 +276,14 @@ namespace Ski.Sim.Mountain
                     edges.AddRange(new[] { x0, z0, dx, dz, 1 / (dx * dx + dz * dz), y0, y1 - y0, 0, .12 });
                 }
             Teeth = edges.ToArray();
+            boxes = new double[Teeth.Length / Stride * Box];
+            for (int o = 0, b = 0; o < Teeth.Length; o += Stride, b += Box)
+            {
+                double x0 = Teeth[o], z0 = Teeth[o + 1], x1 = x0 + Teeth[o + 2], z1 = z0 + Teeth[o + 3];
+                boxes[b] = Math.Min(x0, x1); boxes[b + 1] = Math.Max(x0, x1);
+                boxes[b + 2] = Math.Min(z0, z1); boxes[b + 3] = Math.Max(z0, z1);
+                boxes[b + 4] = Math.Max(Teeth[o + 5], Teeth[o + 5] + Teeth[o + 6]);
+            }
             Count = Table.Length / Stride;
             // No crest's flank is steeper than this, so what is this far under at a square's middle is under it all over.
             const double steepest = 1.75, under = 2 * steepest * Square * .7072 + Soft;
@@ -321,15 +329,67 @@ namespace Ski.Sim.Mountain
             return gap < k ? high + .25 * k * (1 - gap / k) * (1 - gap / k) : high;
         }
 
-        public double At(double x, double z) => At(Table, Index, x, z);
+        /// <summary>
+        /// <see cref="At(ReadOnlySpan{double}, ReadOnlySpan{int}, double, double)"/> to the bit, off the arrays themselves: planning the
+        /// country asks for this many millions of times, and the player's Mono reads a span several times slower than an array.
+        /// </summary>
+        public double At(double x, double z)
+        {
+            int i = (int)Math.Floor((x + Edge) / Square), j = (int)Math.Floor((z + Edge) / Square);
+            if (i < 0 || j < 0 || i >= Squares || j >= Squares) return Floor;
+            var c = j * Squares + i;
+            const int first = Squares * Squares + 1;
+            const double none = Floor - 3 * Apron;
+            double[] table = Table;
+            int[] index = Index;
+            double all = none, line = none, on = -1;
+            for (int k = first + index[c], end = first + index[c + 1]; k < end; k++)
+            {
+                var o = index[k] * Stride;
+                var crest = table[o + 7];
+                if (crest != on)
+                {
+                    all = Blend(all, line, Soft);
+                    line = none;
+                    on = crest;
+                }
+                var y = Flank(table, o, x, z);
+                if (y > line) line = y;
+            }
+            return Blend(Blend(all, line, Soft), Floor, Apron);
+        }
+
+        /// <summary>The height of the segment at <paramref name="o"/> and its flanks at (x, z), off an array.</summary>
+        public static double Flank(double[] table, int o, double x, double z)
+        {
+            double rx = x - table[o], rz = z - table[o + 1], dx = table[o + 2], dz = table[o + 3], t = (rx * dx + rz * dz) * table[o + 4];
+            t = t < 0 ? 0 : t > 1 ? 1 : t;
+            double ex = rx - t * dx, ez = rz - t * dz, round = table[o + 8], d = Math.Sqrt(ex * ex + ez * ez + round * round) - round;
+            return table[o + 5] + table[o + 6] * t - Fall(d);
+        }
 
         /// <summary>The same with the summit crest's teeth on it: slow, for the few points near them.</summary>
         public double Crag(double x, double z)
         {
             var y = At(x, z);
-            for (var o = 0; o < Teeth.Length; o += Stride) y = Math.Max(y, One(Teeth, o, x, z));
+            for (int o = 0, b = 0; o < Teeth.Length; o += Stride, b += Box)
+            {
+                // A tooth whose top, fallen the least way it can fall to here, is under the ground already changes nothing.
+                // (One's d is at least the distance less its rounding; the hair is for the arithmetic's own.)
+                var top = boxes[b + 4];
+                if (top < y - Hair) continue;
+                double ex = x < boxes[b] ? boxes[b] - x : x > boxes[b + 1] ? x - boxes[b + 1] : 0, ez = z < boxes[b + 2] ? boxes[b + 2] - z : z > boxes[b + 3] ? z - boxes[b + 3] : 0;
+                var d = Math.Sqrt(ex * ex + ez * ez) - Teeth[o + 8];
+                if (d > 0 && top - Fall(d) < y - Hair) continue;
+                y = Math.Max(y, Flank(Teeth, o, x, z));
+            }
             return y;
         }
+
+        /// <summary>Each tooth's bounds, for <see cref="Crag"/> to pass over the ones that cannot show: x from and to, z from and to, top.</summary>
+        readonly double[] boxes;
+        const int Box = 5;
+        const double Hair = 1e-9;
 
         /// <summary>The land's height at (x, z), units.</summary>
         public static double At(ReadOnlySpan<double> table, ReadOnlySpan<int> index, double x, double z)
