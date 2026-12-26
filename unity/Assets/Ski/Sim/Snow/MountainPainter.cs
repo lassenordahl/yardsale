@@ -22,12 +22,12 @@ namespace Ski.Sim.Snow
         static readonly float[] Sinks = { .01f, .04f, .08f, .14f, .2f, .265f, .34f, .42f }, Slips = { -.9f, -.27f, 0, .27f, .9f };
 
         readonly MountainFile file;
-        readonly TrackPainter mine;
-        readonly MountainFile.CellData[] cells = new MountainFile.CellData[Kept];
+        TrackPainter mine;
+        MountainFile.CellData[] cells;
         readonly float[] wayX = new float[256], wayZ = new float[256];
-        readonly MountainFile.CellData[] near = new MountainFile.CellData[9];
-        readonly int[] next = new int[9];
-        readonly (MountainFile.CellData cell, int stroke)[] picked = new (MountainFile.CellData, int)[MostStrokes];
+        MountainFile.CellData[] near;
+        int[] next;
+        (MountainFile.CellData cell, int stroke)[] picked;
         long clock;
 
         public int Runs => file.Runs + (mine?.Runs ?? 0);
@@ -39,7 +39,7 @@ namespace Ski.Sim.Snow
         {
             this.file = file;
             this.mine = mine;
-            for (var i = 0; i < Kept; i++) cells[i] = new MountainFile.CellData(file.MostStrokes);
+            Room();
             // A step is 4 m, rounded as the service rounds it.
             for (var h = 0; h < 256; h++)
             {
@@ -47,7 +47,25 @@ namespace Ski.Sim.Snow
                 wayX[h] = (float)(Math.Round(Math.Sin(a) * 12800) / 256 * MountainFile.Unit);
                 wayZ[h] = (float)(Math.Round(Math.Cos(a) * 12800) / 256 * MountainFile.Unit);
             }
-            Bytes = file.Bytes + Kept * (long)file.MostStrokes * (20 + 2 * MountainFile.Longest) + (mine?.Bytes ?? 0);
+            Bytes = file.Bytes + BytesEach + (mine?.Bytes ?? 0);
+        }
+
+        public long BytesEach => Kept * (long)file.MostStrokes * (20 + 2 * MountainFile.Longest);
+
+        void Room()
+        {
+            cells = new MountainFile.CellData[Kept];
+            for (var i = 0; i < Kept; i++) cells[i] = new MountainFile.CellData(file.MostStrokes);
+            near = new MountainFile.CellData[9]; next = new int[9];
+            picked = new (MountainFile.CellData, int)[MostStrokes];
+        }
+
+        public ITrackPainter Another()
+        {
+            var p = (MountainPainter)MemberwiseClone();
+            p.Room();
+            p.mine = (TrackPainter)mine?.Another();
+            return p;
         }
 
         static int CellOf(int texel) => (texel + HalfTexels) / CellTexels - (texel < -HalfTexels ? 1 : 0);

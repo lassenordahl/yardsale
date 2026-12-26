@@ -3,7 +3,7 @@ using System.Collections.Generic;
 
 namespace Ski.Sim.Play
 {
-    public enum MenuScreen { None, Title, Pause, Mountain, Skis, Settings, HowTo, Feel }
+    public enum MenuScreen { None, Title, Pause, Mountain, Skis, Settings, HowTo, Feel, Share }
 
     /// <summary>
     /// Which of the phone's screens is up, engine-free. The game waits while any is. Title and Pause are the two roots;

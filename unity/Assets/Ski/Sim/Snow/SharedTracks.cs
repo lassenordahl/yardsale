@@ -5,7 +5,7 @@ namespace Ski.Sim.Snow
 {
     /// <summary>
     /// Everyone's tracks under the skier's own, round the skier: the snowfield's window of tiles painted by
-    /// an <see cref="ITrackPainter"/> on a thread of its own, nearest first. To be looked at only: the rider reads the
+    /// an <see cref="ITrackPainter"/> on threads of its own, nearest first. To be looked at only: the rider reads the
     /// snowfield's own tiles and never these. All its room is made at the start.
     /// </summary>
     public sealed class SharedTracks : IDisposable
@@ -20,25 +20,35 @@ namespace Ski.Sim.Snow
         readonly byte[][] data;
         /// <summary>A tile put by: a byte of height, and half a byte each of how packed and how rough. Half what is drawn from.</summary>
         const int TileBytes = Snowfield.Tile * Snowfield.Tile * 2;
-        readonly byte[] painted = new byte[Snowfield.Blank.Length];
-        byte[] spare = new byte[TileBytes];
-        public long Bytes => Painter.Bytes + (data.LongLength + 1) * TileBytes + painted.LongLength;
+        /// <summary>A painter, and the tile it is at.</summary>
+        sealed class Hand
+        {
+            public ITrackPainter Painter;
+            public readonly byte[] Painted = new byte[Snowfield.Blank.Length];
+            public byte[] Spare = new byte[TileBytes];
+        }
+
+        readonly Hand[] hands;
+        public long Bytes => Painter.Bytes + (hands.Length - 1) * Painter.BytesEach + data.LongLength * TileBytes + hands.Length * (TileBytes + (long)Snowfield.Blank.Length);
         readonly object gate = new();
         int cx, cz, open;
         bool closed;
-        Thread thread;
+        Thread[] threads;
 
-        /// <summary>The most tiles put on the GPU in one frame (64 KB each).</summary>
-        public int PerFrame = 4;
+        /// <summary>The most tiles put on the GPU in one frame (64 KB each): a few as the window moves, more when all of it is new.</summary>
+        public int PerFrame = 4, PerFrameNew = 16;
+        internal int Now => Open > w * w / 4 ? Math.Max(PerFrame, PerFrameNew) : PerFrame;
         /// <summary>Tiles painted so far, and the time it took (ms), for the traces.</summary>
         public int Painted { get; private set; }
         public double PaintMs { get; private set; }
         public double WorstMs { get; private set; }
         public Exception Failure { get; private set; }
 
-        public SharedTracks(ITrackPainter painter, int windowTiles)
+        public SharedTracks(ITrackPainter painter, int windowTiles, int threads = 1)
         {
             Painter = painter;
+            hands = new Hand[threads];
+            for (var i = 0; i < threads; i++) hands[i] = new Hand { Painter = i == 0 ? painter : painter.Another() };
             w = windowTiles;
             state = new State[w * w]; slotX = new int[w * w]; slotZ = new int[w * w]; known = new bool[w * w];
             data = new byte[w * w][];
@@ -48,9 +58,14 @@ namespace Ski.Sim.Snow
         /// <summary>Paint on a thread. Without it, <see cref="PaintAll"/> does it where it is called (tests).</summary>
         public void Run()
         {
-            if (thread != null) return;
-            thread = new Thread(Work) { IsBackground = true, Name = "Shared tracks", Priority = ThreadPriority.BelowNormal };
-            thread.Start();
+            if (threads != null) return;
+            threads = new Thread[hands.Length];
+            for (var i = 0; i < threads.Length; i++)
+            {
+                var hand = hands[i];
+                threads[i] = new Thread(() => Work(hand)) { IsBackground = true, Name = "Shared tracks", Priority = ThreadPriority.BelowNormal };
+                threads[i].Start();
+            }
         }
 
         /// <summary>Tiles asked for and not yet on the GPU.</summary>
@@ -101,11 +116,11 @@ namespace Ski.Sim.Snow
             return best;
         }
 
-        bool PaintOne(int slot, int tx, int tz)
+        bool PaintOne(Hand hand, int slot, int tx, int tz)
         {
             var t0 = System.Diagnostics.Stopwatch.GetTimestamp();
-            var any = Painter.Paint(tx, tz, painted);
-            if (any) Pack(painted, spare);
+            var any = hand.Painter.Paint(tx, tz, hand.Painted);
+            if (any) Pack(hand.Painted, hand.Spare);
             var ms = (System.Diagnostics.Stopwatch.GetTimestamp() - t0) * 1000.0 / System.Diagnostics.Stopwatch.Frequency;
             lock (gate)
             {
@@ -113,13 +128,13 @@ namespace Ski.Sim.Snow
                 // Asked for something else meanwhile.
                 if (state[slot] != State.Painting || slotX[slot] != tx || slotZ[slot] != tz) return any;
                 if (!any) { state[slot] = State.Empty; open--; return false; }
-                (data[slot], spare) = (spare, data[slot]);
+                (data[slot], hand.Spare) = (hand.Spare, data[slot]);
                 state[slot] = State.Ready;
             }
             return true;
         }
 
-        void Work()
+        void Work(Hand hand)
         {
             try
             {
@@ -134,7 +149,7 @@ namespace Ski.Sim.Snow
                         state[slot] = State.Painting;
                         tx = slotX[slot]; tz = slotZ[slot];
                     }
-                    PaintOne(slot, tx, tz);
+                    PaintOne(hand, slot, tx, tz);
                 }
             }
             catch (Exception e) { Failure = e; }
@@ -143,18 +158,18 @@ namespace Ski.Sim.Snow
         /// <summary>Paint every tile asked for, here and now.</summary>
         public void PaintAll()
         {
-            if (thread != null) throw new InvalidOperationException("The thread paints.");
+            if (threads != null) throw new InvalidOperationException("The threads paint.");
             for (int slot; (slot = Nearest(State.Wanted)) >= 0;)
             {
                 state[slot] = State.Painting;
-                PaintOne(slot, slotX[slot], slotZ[slot]);
+                PaintOne(hands[0], slot, slotX[slot], slotZ[slot]);
             }
         }
 
         public void Dispose()
         {
             lock (gate) { closed = true; Monitor.PulseAll(gate); }
-            thread?.Join();
+            if (threads != null) foreach (var t in threads) t.Join();
         }
 
         static void Pack(byte[] tile, byte[] into)

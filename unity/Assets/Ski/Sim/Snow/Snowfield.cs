@@ -267,6 +267,8 @@ namespace Ski.Sim.Snow
 
         public void Attach(SharedTracks shared)
         {
+            // Another's: every slot anew, whoever's it was.
+            if (Shared != null) Array.Fill(slotOwner, Replaced);
             Shared = shared;
             mixed ??= new byte[BlankData.Length];
             WindowMoved = true;
@@ -284,11 +286,13 @@ namespace Ski.Sim.Snow
 
         /// <summary>A slot's owner when it shows everyone's tracks and none of the skier's.</summary>
         const long OnlyShared = -2;
+        /// <summary>A slot that still shows tracks no longer attached.</summary>
+        const long Replaced = -3;
 
         /// <summary>A few of the tiles of everyone's tracks painted since the last frame, nearest first.</summary>
         void FlushShared(Upload upload)
         {
-            for (var n = 0; n < Shared.PerFrame && Shared.Take(out var slot, out var tx, out var tz); n++)
+            for (int n = 0, most = Shared.Now; n < most && Shared.Take(out var slot, out var tx, out var tz); n++)
             {
                 // The window has moved off it: the pass below puts what belongs there.
                 if (!InWindow(tx, tz)) continue;

@@ -1458,10 +1458,35 @@ an edge; the body does not look like racing; skis hidden in a carve; a spot on t
 
 ![the summit with 100,000 runs on it](captures/shared-tracks-100k.jpg)
 
-**Next.** The game sending its own runs and fetching the day's file, with a queue for when there is no signal. Then a phone: memory and
-frame rate there are not measured.
+**Then, the game's side** (`RunQueue`, `TracksMail`, `TracksLink`). Finished runs wait on disk and are sent in batches, an hour apart at the
+least; the mountain is looked for once a day and put down at the start of the next run. Off: the addresses are empty, so the game still
+never goes on the network.
 
-**Needs you.** To put it on Cloudflare: `wrangler login` or an API token where the service runs, and a machine and tunnel for it.
+- Tried with the real player against the service on the same Mac, 100,290 runs in it: with the service down the run waits on disk; with it up the
+  run is sent and the mountain comes (1.8 s, drawn at once); the next day's comes with that run in it and is swapped in at the next drop.
+- SHARE MY TRACKS in the phone's SETTINGS; it shows only when there is a service. The desktop has none yet.
+- After a drop the tracks came up in patches for 3 to 4 s (worked out from the time a tile takes). Three threads (two on a phone) and more tiles a frame: 1.2 s for all of it, the
+  nearest first.
+- `tools/dev release ios --check` refuses addresses while the published privacy policy says that nothing is sent.
+- Tests: `TracksMailTests` (outages, restarts, bad runs, a clock set wrong, damaged mountains).
+
+![the setting](captures/share-my-tracks.jpg)
+
+**Then, going live for the TestFlight testers.** The mountain is on Cloudflare, still without a run in it: static files only, at
+`yardsale-tracks.lassenordahl.com`. The game's own addresses are still empty.
+
+- The first DROP IN asks before anything is sent, and sharing is off until the answer is yes (App Store guideline 5.1.1).
+- The service lets runs of 60 days ago go, and forgets the day's addresses, by the clock (`cargo test`: 19 pass). Runs will come in through
+  Tailscale Funnel, which uses nothing of Cloudflare's.
+
+![the question](captures/share-question.jpg)
+
+**Needs you.** SSH on the desktop, so that the service can be put there; an App Store Connect sign-in. (The new privacy policy went live 2026-12-25.)
+
+**Next.** An iPhone: memory, frame rate and the network there are not tried.
+
+**Needs you.** To put it on Cloudflare: `wrangler login` or an API token where the service runs, and a machine and tunnel for it. Then the
+privacy policy, and the two addresses (shared-tracks.md, "Before it goes live").
 
 ## Uneven trees that get out of the way, and Brown Bear (2026-12-25, Windows)
 
@@ -1477,7 +1502,7 @@ frame rate there are not measured.
 - Tests: `WildTreeTests`. Captures: `treefade` (run with `-ski-phone`) and `sponsor`.
 - Speed on an RTX 2080 at 720p, even forest and uneven, two runs each: frame p50 2.08-2.09 and 2.09 ms, GPU p50 1.75-1.79 and 1.71-1.74 ms.
   Not measured on the iPhone: up to three times as many tree draw calls, and the fade.
-- Checked: `check fast` 306, `build`, `verify startup`, EditMode 56 of 57. `ShellEditTests.EverySignStylePrints` fails on Windows on main
+- Checked, merged with main: `check fast` 322, `build`, `verify startup`, EditMode 369 of 370. `ShellEditTests.EverySignStylePrints` fails on Windows on main
   too: the sign styles ask for Futura and Avenir Next, which only a Mac has.
 
 ![the forest before and after](captures/wild-trees.jpg)

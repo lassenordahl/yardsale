@@ -28,8 +28,8 @@ pub struct Service {
     ways: [(i32, i32); 256],
     pub mountain: i32,
     pub public: PathBuf,
-    /// Behind a Cloudflare tunnel the address is in a header; otherwise anyone could write one.
-    pub behind_cloudflare: bool,
+    /// Behind a tunnel, the header it writes the sender's address in. Without one, anyone could write that header.
+    pub sender_header: Option<String>,
 }
 
 pub struct Answer(pub u16, pub serde_json::Value);
@@ -40,8 +40,18 @@ pub fn lock<T>(m: &Mutex<T>) -> MutexGuard<'_, T> {
 }
 
 impl Service {
-    pub fn new(store: Store, mountain: i32, public: PathBuf, behind_cloudflare: bool) -> Service {
-        Service { store: Mutex::new(store), today: Default::default(), ways: ways(), mountain, public, behind_cloudflare }
+    pub fn new(store: Store, mountain: i32, public: PathBuf, sender_header: Option<String>) -> Service {
+        Service { store: Mutex::new(store), today: Default::default(), ways: ways(), mountain, public, sender_header }
+    }
+
+    /// What the clock does, new runs or not: old runs go, and yesterday's addresses are forgotten.
+    pub fn tidy(&self, day: u32) -> std::io::Result<()> {
+        let mut t = lock(&self.today);
+        if t.day != day {
+            *t = Today { day, ..Default::default() };
+        }
+        drop(t);
+        lock(&self.store).drop_old(day)
     }
 
     /// Runs from a phone. A 200 says each is kept, known already or refused for good: the phone may forget them all.
@@ -95,8 +105,9 @@ impl Service {
         let from = request
             .headers()
             .iter()
-            .find(|h| self.behind_cloudflare && h.field.equiv("cf-connecting-ip"))
-            .map(|h| h.value.to_string())
+            .find(|h| self.sender_header.as_deref().is_some_and(|name| h.field.as_str().as_str().eq_ignore_ascii_case(name)))
+            // Of a list, the last is the one the tunnel itself wrote.
+            .map(|h| h.value.as_str().rsplit(',').next().unwrap_or("").trim().to_string())
             .or_else(|| request.remote_addr().map(|a| a.ip().to_string()))
             .unwrap_or_default();
         let Answer(code, json) = match (request.method().clone(), request.url().to_string().as_str()) {
@@ -152,7 +163,7 @@ mod tests {
     fn service(name: &str) -> (PathBuf, Service) {
         let dir = scratch(name);
         let store = Store::open(&dir.join("runs"), 1 << 30, 60).unwrap();
-        let s = Service::new(store, 178, dir.join("public"), false);
+        let s = Service::new(store, 178, dir.join("public"), Some("x-forwarded-for".into()));
         (dir, s)
     }
 
@@ -187,6 +198,20 @@ mod tests {
     }
 
     #[test]
+    fn addresses_are_forgotten_by_the_clock() {
+        let (dir, s) = service("forget");
+        s.take(&write(&[turns(0, 0, 60, 0.6)], 178), "a", 50);
+        s.tidy(50).unwrap();
+        assert_eq!(lock(&s.today).from.len(), 1);
+        s.tidy(51).unwrap();
+        assert!(lock(&s.today).from.is_empty());
+        assert_eq!(lock(&s.store).runs(), 1);
+        s.tidy(110).unwrap();
+        assert_eq!(lock(&s.store).runs(), 0);
+        std::fs::remove_dir_all(dir).unwrap();
+    }
+
+    #[test]
     fn over_http() {
         let (dir, s) = service("http");
         std::fs::create_dir_all(dir.join("public/v1/178")).unwrap();
@@ -196,7 +221,7 @@ mod tests {
         let at = server.server_addr().to_ip().unwrap();
         let ask = |head: &str, body: &[u8]| {
             let mut c = TcpStream::connect(at).unwrap();
-            write!(c, "{head} HTTP/1.1\r\nHost: x\r\nConnection: close\r\nContent-Length: {}\r\n\r\n", body.len()).unwrap();
+            write!(c, "{head} HTTP/1.1\r\nHost: x\r\nConnection: close\r\nX-Forwarded-For: 9.9.9.9, 1.2.3.4\r\nContent-Length: {}\r\n\r\n", body.len()).unwrap();
             let _ = c.write_all(body);
             let mut out = String::new();
             let _ = c.read_to_string(&mut out);
@@ -215,6 +240,7 @@ mod tests {
             }
         });
         assert_eq!(lock(&s.store).runs(), 1);
+        assert_eq!(lock(&s.today).from.keys().collect::<Vec<_>>(), ["1.2.3.4"], "not the one the sender made up");
         std::fs::remove_dir_all(dir).unwrap();
     }
 }

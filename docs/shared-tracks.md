@@ -4,9 +4,38 @@ Everybody skis the same mountain, so they can ski on each other's tracks. Phones
 (`services/tracks`, Rust). Once a day it makes one file of the whole mountain, 10 MB at the most, and puts it on Cloudflare, where
 the phones get it. Shared tracks are only drawn: the rider never feels them.
 
-**Not built yet:** the game's own sending and fetching. Today the game draws a file it is given
-(`-ski-tracks <file>`, or `shared-tracks.bin` in its data folder). When it does send, "the game has no networking" in `app-store.md` and
-`store/listing.md`, and the privacy policy, must change.
+**Off until it has addresses.** `TracksAddress` (`Game/World/TracksLink.cs`) is empty, so the game never goes on the network. See
+"Before it goes live" below.
+
+## What the game does
+
+- **Queues its runs** (`RunQueue`): each finished run is a small file in `to-send/`, kept through restarts and days without signal. At
+  most 200 wait; past that the oldest go unsent.
+- **Sends them now and then** (`TracksMail`): 20 at a time, an hour apart at the least. A run leaves the queue only when the service
+  itself says it has it. After a failure it waits 5 minutes, then longer each time, up to a day.
+- **Fetches the mountain once a day**: the small list first, then the file only if it is a new one. It is checked against the hash in its
+  name before it replaces the old one. It is put down at the start of the next run, never under a skier.
+- **SHARE MY TRACKS** in the phone's SETTINGS (shown when there is a service): off sends nothing more and empties the queue; everyone's
+  tracks still come. It is off until the player has said yes: the first DROP IN asks once (`MenuScreen.Share`), and nothing is queued before
+  that. The desktop does not ask and has no setting, so it only fetches.
+
+To try it with a service on the same machine, with nothing of the player's own touched:
+
+```bash
+tools/dev capture midrun --args="-ski-tracks-from http://127.0.0.1:8178 -ski-tracks-to http://127.0.0.1:8178 -ski-tracks-dir /tmp/ski-tracks"
+```
+
+`-ski-tracks <file>` only draws a file.
+
+## Before it goes live
+
+1. Put the service up and publish a first mountain ("Running it" below).
+2. Publish a new privacy policy. Today's says the game sends nothing. It should say: the lines you ski are sent, without a name, account or
+   device id, so that others can ski on them; they are gone after 60 days; the network address is used to limit how many are sent and is not
+   kept; the setting that turns it off. Change `store/privacy.html` with it.
+3. Change what says there is no networking or no data in `app-store.md` and `store/listing.md`, and the App Privacy answers in App Store
+   Connect: gameplay content, not linked to identity, not used for tracking. Check that answer against Apple's own definitions.
+4. Fill in `TracksAddress`. `tools/dev release ios --check` refuses addresses while the published policy says that nothing is sent.
 
 ## How 100,000 runs go into 10 MB
 
@@ -29,7 +58,7 @@ spread out more, so their file will be nearer the 10 MB):
 | File | 6.08 MB; 15,874 km drawn of 179,400 km skied; all 100,000 runs have a line in it |
 | Making it | 1.5 s, 71 MB of memory |
 | The runs on the service's disk | 97 MB |
-| The phone's memory | 9 MB, and 19 MB for the window of tiles round the skier |
+| The game's memory | 9 MB, 19 MB for the window of tiles round the skier, and 3 MB for each painting thread after the first |
 
 ## What it uses of Cloudflare's free plan
 
@@ -69,8 +98,11 @@ To put it on Cloudflare:
 `WORKER` (`yardsale-mountain`) is its name on Cloudflare. A Worker of that name already there is replaced, so do not give it the name
 of another project.
 
-The service listens on 127.0.0.1 only. For phones to reach it, run a Cloudflare tunnel to it and set `BEHIND_CLOUDFLARE=1`, so that it
-tells senders apart by the address Cloudflare gives. Do not set that without the tunnel: anyone could then write their own.
+`DOMAIN` gives it a name on a domain of the same account (`yardsale-tracks.lassenordahl.com`) instead of its workers.dev address.
+
+The service listens on 127.0.0.1 only. Phones reach it through Tailscale Funnel (`tailscale funnel --bg 8178`), which is free and has
+nothing to do with Cloudflare, so sending runs uses none of Cloudflare's plan. Set `SENDER_HEADER=x-forwarded-for`, so that it tells
+senders apart by the address Funnel writes there. Do not set that without a tunnel in front: anyone could then write their own.
 Stop `serve` before `import` or `crowd`, which write to the same folder.
 
 ## What it takes in
@@ -80,6 +112,7 @@ Stop `serve` before `import` or `crowd`, which write to the same folder.
 - `GET /healthz`: how many runs, how many bytes.
 - `GET /v1/178/latest.json` and the file it names: the same as on Cloudflare, to try things with.
 - 300 runs a day from one address, 200,000 from everyone, 2 GB of disk (`MOST_DISK_MB`); past that the oldest days go.
+- Each hour, new runs or not, runs of 60 days ago are deleted and the day's count of addresses is emptied when the day is over.
 - Lines no skier could have made are refused. A patient person could still send made-up ones: they would be seen, not felt.
 - No names, accounts or device ids. Addresses are held in memory for the day, to count by, and never written down.
 

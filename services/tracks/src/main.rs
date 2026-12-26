@@ -28,9 +28,11 @@ const HELP: &str = "yardsale-tracks <command>
 
   From the environment:
   DATA=./data  LISTEN=127.0.0.1:8178  MOUNTAIN=178  BAKE_HOURS=24  MOST_DISK_MB=2000
-  BEHIND_CLOUDFLARE=1   phones come through a Cloudflare tunnel: tell them apart by its header
+  SENDER_HEADER=x-forwarded-for  phones come through a tunnel (Tailscale Funnel; Cloudflare's is cf-connecting-ip):
+                        tell them apart by the address it writes there
   PUBLISH=1             serve sends each new mountain; without it, it only makes them
   WORKER=yardsale-mountain  the name it has on Cloudflare
+  DOMAIN=               a name on a domain of that account to give it, instead of its workers.dev address
   WRANGLER=wrangler     and CLOUDFLARE_API_TOKEN, CLOUDFLARE_ACCOUNT_ID, which only wrangler reads";
 
 fn setting<T: FromStr>(name: &str, otherwise: T) -> Result<T> {
@@ -81,20 +83,29 @@ fn go() -> Result<()> {
     let data = PathBuf::from(setting("DATA", "data".to_string())?);
     let mountain: i32 = setting("MOUNTAIN", 178)?;
     let open = || Store::open(&data.join("runs"), setting::<u64>("MOST_DISK_MB", 2000)? << 20, 60);
-    let publisher = Publisher { dir: data.clone(), worker: setting("WORKER", "yardsale-mountain".into())?, wrangler: setting("WRANGLER", "wrangler".into())? };
+    let publisher = Publisher { dir: data.clone(), worker: setting("WORKER", "yardsale-mountain".into())?, domain: std::env::var("DOMAIN").ok(), wrangler: setting("WRANGLER", "wrangler".into())? };
     match args[..] {
         ["serve"] => {
             let hours: u64 = setting::<u64>("BAKE_HOURS", 24)?.max(6);
             let send = setting("PUBLISH", 0)? == 1;
             let at: String = setting("LISTEN", "127.0.0.1:8178".into())?;
-            let service = Service::new(open()?, mountain, publisher.public(), setting("BEHIND_CLOUDFLARE", 0)? == 1);
+            let service = Service::new(open()?, mountain, publisher.public(), std::env::var("SENDER_HEADER").ok());
             let http = tiny_http::Server::http(&at).map_err(|e| Error::other(format!("{at}: {e}")))?;
             println!("on {at}, {} runs kept, a mountain every {hours} h{}", lock(&service.store).runs(), if send { ", sent to Cloudflare" } else { ", not sent" });
             std::thread::scope(|s| {
                 s.spawn(|| {
                     // A mountain made and not sent is sent the next time round, new runs or not.
                     let mut unsent = false;
+                    let mut hour = 0;
                     loop {
+                        if let Err(e) = service.tidy(today()) {
+                            eprintln!("could not let old runs go: {e}");
+                        }
+                        hour += 1;
+                        if (hour - 1) % hours != 0 {
+                            std::thread::sleep(Duration::from_secs(3600));
+                            continue;
+                        }
                         let from = lock(&service.store).snapshot();
                         if from.runs() > 0 {
                             let done = make(&from, mountain, &publisher).and_then(|new| {
@@ -110,7 +121,7 @@ fn go() -> Result<()> {
                                 eprintln!("no new mountain out: {e}");
                             }
                         }
-                        std::thread::sleep(Duration::from_secs(hours * 3600));
+                        std::thread::sleep(Duration::from_secs(3600));
                     }
                 });
                 service.listen(&http, today);

@@ -40,7 +40,7 @@ namespace Ski.Game
             front = Box(Root, "fill");
             paint.Map(front, "map");
             block = Box(Root, "fill"); // takes every finger that misses a button
-            Title(); Pause(); Mountain(); SkiRack(); Settings(); HowTo(); Feel();
+            Title(); Pause(); Mountain(); SkiRack(); Settings(); HowTo(); Feel(); Share();
             Flow.Changed += Show;
             Show(MenuScreen.None);
         }
@@ -174,7 +174,11 @@ namespace Ski.Game
             var s = Screen_(MenuScreen.Title);
             s.Add(titleLogo = paint.Logo());
             Box(s, "grow").pickingMode = PickingMode.Ignore;
-            Main(s, "DROP IN", Flow.Close);
+            Main(s, "DROP IN", () =>
+            {
+                if (game.Shared != null && game.Shared.MustAsk) Flow.Push(MenuScreen.Share);
+                else Flow.Close();
+            });
             Strip(s, Ways());
         }
 
@@ -293,6 +297,8 @@ namespace Ski.Game
             Choices(sheet, "LIGHT", Hour("Dawn", TimeOfDay_.Dawn), Hour("Midday", TimeOfDay_.Midday), Hour("Dusk", TimeOfDay_.Dusk), Hour("Night", TimeOfDay_.Night));
             Choices(sheet, "SIGNS", Signs(0), Signs(1), Signs(2));
             Choices(sheet, "VIBRATION", Taps("Off", 0), Taps("Light", .5f), Taps("Full", 1));
+            if (game.Shared != null && game.Shared.CanShare)
+                Choices(sheet, "SHARE MY TRACKS", ("On", () => game.Shared.Share, () => game.Shared.Share = true), ("Off", () => !game.Shared.Share, () => game.Shared.Share = false));
             Strip(sheet, ("HOW TO SKI", "slow", Topic.HowTo, () => Flow.Push(MenuScreen.HowTo)), ("TUNE FEEL", "turn", Topic.Ride, () => Flow.Push(MenuScreen.Feel)));
             // The App Store wants the privacy policy reachable inside the app (guideline 5.1.1).
             Say(Tap(sheet, () => Application.OpenURL(SkiHud.PrivacyPolicyUrl), "link"), "Privacy policy", p => p.Ink, "small");
@@ -317,6 +323,22 @@ namespace Ski.Game
                 Head(words, what, p => p.Ink);
                 Say(words, how, p => p.Ink, "small");
             }
+        }
+
+        /// <summary>Asked once, before anything is sent. Both answers are as easy and lead to the snow.</summary>
+        void Share()
+        {
+            var s = Screen_(MenuScreen.Share);
+            var sheet = Sheet(s, Topic.Settings);
+            Head(sheet, "SHARE YOUR TRACKS?", p => p.Ink, "big");
+            Say(sheet, ShellText.ShareAsk, p => p.Ink, "small").style.whiteSpace = WhiteSpace.Normal;
+            void Answer(bool yes) { if (game.Shared != null) game.Shared.Share = yes; Flow.Close(); }
+            foreach (var (word, yes) in new[] { ("YES, SHARE", true), ("NOT NOW", false) })
+            {
+                Main(sheet, word, () => Answer(yes));
+                sheet[sheet.childCount - 1].style.marginTop = 14;
+            }
+            Say(Tap(sheet, () => Application.OpenURL(SkiHud.PrivacyPolicyUrl), "link"), "Privacy policy", p => p.Ink, "small");
         }
 
         void Feel() => Header(Screen_(MenuScreen.Feel), "FEEL", "turn", Topic.Ride);
