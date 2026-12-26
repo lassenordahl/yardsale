@@ -25,6 +25,14 @@ To try it with a service on the same machine, with nothing of the player's own t
 tools/dev capture midrun --args="-ski-tracks-from http://127.0.0.1:8178 -ski-tracks-to http://127.0.0.1:8178 -ski-tracks-dir /tmp/ski-tracks"
 ```
 
+In the iOS Simulator, which shares the Mac's localhost (test builds only; the first DROP IN asks about sharing):
+
+```bash
+xcrun simctl launch --terminate-running-process booted com.lassenordahl.yardsale -ski-tracks-from http://127.0.0.1:8178 -ski-tracks-to http://127.0.0.1:8178 -ski-tracks-dir /tmp/ski-tracks
+```
+
+A run is sent when it ends (back to the menu, or the game put away), then at most once an hour. `/healthz` counts them.
+
 `-ski-tracks <file>` only draws a file.
 
 ## Going live

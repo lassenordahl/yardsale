@@ -11,7 +11,12 @@ namespace Ski.Game
         {
             var args = Environment.GetCommandLineArgs();
             var index = Array.IndexOf(args, flag);
-            return index >= 0 && index + 1 < args.Length && !args[index + 1].StartsWith("-") ? args[index + 1] : fallback;
+            if (index >= 0 && index + 1 < args.Length && !args[index + 1].StartsWith("-")) return args[index + 1];
+#if UNITY_IOS && !UNITY_EDITOR
+            // Unity hands on no arguments here, but iOS itself puts "-name value" among the preferences for that one start.
+            if (UnityEngine.Debug.isDebugBuild) return UnityEngine.PlayerPrefs.GetString(flag.Substring(1), fallback);
+#endif
+            return fallback;
         }
 
         public static int Int(string flag, int fallback) => int.TryParse(Value(flag), out var value) ? value : fallback;
