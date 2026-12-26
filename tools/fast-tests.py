@@ -163,6 +163,21 @@ def unpack(text):
     return base64.b64decode(text).decode("utf-8", "replace")
 
 
+def prune(cache, keep=20, days=1):
+    """Drop builds nobody will ask for again: every edit to a file leaves one. The newest stay, and any used in the last
+    day, so a checkout running its own at this moment never loses it."""
+    builds = []
+    for path in cache.glob("*"):
+        if re.fullmatch(r"[0-9a-f]{20}", path.name) and path.is_dir():
+            try:
+                builds.append((path.stat().st_mtime, path))
+            except FileNotFoundError:  # another checkout is pruning too
+                pass
+    for used, path in sorted(builds, reverse=True)[keep:]:
+        if used < time.time() - days * 86400:
+            shutil.rmtree(path, ignore_errors=True)
+
+
 class Schedule:
     """Which case a free worker takes next: the longest left, but first one of a fixture it already has set up
     (the fixtures share static worlds that take seconds to build). Times come from the runs before."""
@@ -302,9 +317,11 @@ def main():
     target = CACHE / digest.hexdigest()[:20]
     executable = target / "fast-tests.dll"
     if executable.is_file():
+        os.utime(target)
         dropped = {Path(line.split("\t", 1)[0]): line.split("\t", 1)[1] for line in (target / "dropped.tsv").read_text().splitlines() if line}
         print(f"Reused the build of {len(files) - len(dropped)} engine-free files.")
     else:
+        prune(CACHE)
         staging = target.with_name(target.name + ".tmp")
         shutil.rmtree(staging, ignore_errors=True)
         staging.mkdir(parents=True)
