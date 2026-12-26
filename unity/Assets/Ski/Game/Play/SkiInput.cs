@@ -4,7 +4,7 @@ using UnityEngine.InputSystem;
 namespace Ski.Game
 {
     /// <summary>The one-shot commands of view.js's key handler (and, beyond it, RaceRestart: back to the course's start).</summary>
-    public enum SkiCommand { Restart, Beacon, ClearBeacon, Summit, Feel, Night, Ski1, Ski2, Ski3, StandUp, CameraPanel, RaceRestart }
+    public enum SkiCommand { Restart, Beacon, ClearBeacon, Summit, Feel, Night, Ski1, Ski2, Ski3, StandUp, CameraPanel, RaceRestart, Sound }
 
     /// <summary>Input behind an adapter: the game asks for held keys and commands (keyboard, touch: DeviceSkiInput; scripted).</summary>
     public interface ISkiInput
@@ -50,6 +50,7 @@ namespace Ski.Game
                 SkiCommand.StandUp => k.spaceKey.wasPressedThisFrame,
                 SkiCommand.CameraPanel => k.cKey.wasPressedThisFrame,
                 SkiCommand.RaceRestart => k.gKey.wasPressedThisFrame,
+                SkiCommand.Sound => k.mKey.wasPressedThisFrame,
                 _ => false,
             };
         }

@@ -75,6 +75,7 @@ namespace Ski.Game
             Shader.SetGlobalTexture("_RockStrokes", Resources.Load<Texture2D>("Textures/RockStrokes")); // the brush of RockPaint.hlsl
             Shader.SetGlobalFloat("_RockPlain", LaunchArgs.Has("-ski-rock-plain") ? 1 : 0);
             var camera = new GameObject("Main Camera") { tag = "MainCamera" }.AddComponent<Camera>();
+            camera.gameObject.AddComponent<AudioListener>();
             camera.clearFlags = CameraClearFlags.SolidColor;
             camera.backgroundColor = new Color32(0xce, 0xdd, 0xef, 0xff);
             camera.nearClipPlane = 0.1f;

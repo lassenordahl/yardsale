@@ -46,6 +46,8 @@ namespace Ski.Game
         /// <summary>Beyond the web game: the time trial on the race courses, and its clock on the HUD.</summary>
         public RaceClock Race { get; private set; }
         HudRace hudRace;
+        /// <summary>What is heard, or null in a silent capture.</summary>
+        public SoundView Sound { get; private set; }
         readonly JumpFeel jump = new();
         readonly RideTaps taps = new() { Send = Haptics.Give };
 
@@ -103,6 +105,7 @@ namespace Ski.Game
             Race = new RaceClock(world.AllCourses, world.AllRuns);
             hudRace = new HudRace(hud.TopLeft, Race, "G", MobileTier.Phone);
             Session.Drop("Summit");
+            Sound = SoundView.Create(transform, Session);
             EffectsView.Attach(this, rig.transform); // M8-lights hook: spray, the skier's shadow, chevrons, N for night
             Ready = true;
         }
@@ -145,7 +148,7 @@ namespace Ski.Game
             using var _ = StepMarker.Auto();
             Commands();
             // The phone's menu (and its settings) stop the game: the skier, the ragdoll and the race clock wait.
-            if (hud.Paused) return;
+            if (hud.Paused) { if (Sound != null) Sound.Frame(dt, Session, Race, true); return; }
             if (Input is DeviceSkiInput device && TouchSkiInput.Present)
                 device.Touch.Touch.Airborne = !Session.S.Grounded && !Session.WipedOut;
             var held = Input.Held();
@@ -154,6 +157,7 @@ namespace Ski.Game
             taps.Step(dt, Session);
             Ragdoll.Frame(dt);
             Race.Step(dt, Session.S.P.X * Units.Metre, Session.S.P.Z * Units.Metre);
+            if (Sound != null) Sound.Frame(dt, Session, Race, false);
             hudRace.Update();
             rig.Lead = Session.ViewLead();
             rig.Plant = Session.WipedOut || Session.S.PlantT <= 0 ? 0 : System.Math.Sin(System.Math.PI * (1 - Session.S.PlantT / Rider.PlantFor));
@@ -184,6 +188,7 @@ namespace Ski.Game
             if (Input.Pressed(SkiCommand.Ski3)) hud.PickSki(2);
             if (Input.Pressed(SkiCommand.Feel)) hud.ToggleFeel();
             if (Input.Pressed(SkiCommand.CameraPanel)) hud.CameraPanel = !hud.CameraPanel;
+            if (Input.Pressed(SkiCommand.Sound)) { SoundView.Volume = SoundView.Volume > 0 ? 0 : 1; hud.Note(SoundView.Volume > 0 ? "Sound on" : "Sound off"); }
         }
 
         void LateUpdate()

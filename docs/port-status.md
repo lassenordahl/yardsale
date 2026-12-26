@@ -1542,3 +1542,25 @@ beacon than a flag; and the mountain's rock like the spires.
 - Tests: `PlaytestFifteenTests`. The older tests of linked turns now steer by the real camera, as a player does. Capture: `looks`.
 
 ![the beacon, a kicker, a course and the rock](captures/playtest15.jpg)
+
+## The game has sound (2026-12-25, Mac)
+
+**Latest.** 46 recordings (`Game/Resources/Sounds`), generated with OpenAI's sound model through Codex, then trimmed, levelled and, for the
+eight loops, joined end to start. Beyond the web game, which is silent; it never touches the ride.
+
+- **What is heard** (`RideSounds`, engine-free, beside `RideTaps`): the snow by its kind (groomed, powder, ice) and the speed, the air, each
+  turn once, scuffs and stops, rock, branches, gates hit and passed, pole plants, the charge and the launch, spins, landings light to hard
+  with snow thrown up where it is deep, crashes and the yardsale, a race's start and finish. Lifts, the parked snowcat and the woods are heard near them.
+- **Not twice the same**: another take than the last, and a little up or down in pitch.
+- **Settings has SOUND: Off, Low, Full** (`ski-sound`); M on a keyboard. In the menu only the wind and the woods are left. The buttons click.
+- `SoundView` plays it: 16 voices and a source for each loop, stopped when it cannot be heard. The phone's silent switch and the player's own
+  music are respected (`muteOtherAudioSources` is off).
+- `tools/dev capture sound` skis half a minute and writes what was heard to `sound.wav`, the speakers silent. Other captures have no sound
+  unless `-ski-sound`.
+- SETTINGS has six rows when tracks can be shared: they stand closer then, so that they fit an iPhone SE.
+- Tests: `RideSoundsTests`.
+
+**Tested.** `check fast` 346, all EditMode tests, `build`, `verify startup`. On the iPhone 18 Pro Max simulator: 29 s recorded in the app (peak
+-2.4 dB, as on the Mac), the settings looked at, a run skied with a clean log. Not yet heard on a phone.
+
+**Needs you.** Your ears: the mix on the phone's speaker and with headphones. The low thump of a middling landing may be lost on a phone.

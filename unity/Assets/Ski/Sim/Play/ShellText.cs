@@ -10,7 +10,7 @@ namespace Ski.Sim.Play
     {
         /// <summary>view.js updateModeUI, the ski help line.</summary>
         public const string Help =
-            "←/→ turn toward that side of the screen · Shift or ↓ with them to slide and check speed · ↓ alone when slow: pole push · ↑ tuck; from a standstill hold ↑ to hike up the hill (←/→ aim) · hold Space, let go to pop · in the air ←/→ spin, ↑/↓ flip · 1 2 3 skis · B plant a beacon, R restart there (Shift+B removes it) · T summit · F feel · N night and back.";
+            "←/→ turn toward that side of the screen · Shift or ↓ with them to slide and check speed · ↓ alone when slow: pole push · ↑ tuck; from a standstill hold ↑ to hike up the hill (←/→ aim) · hold Space, let go to pop · in the air ←/→ spin, ↑/↓ flip · 1 2 3 skis · B plant a beacon, R restart there (Shift+B removes it) · T summit · F feel · N night and back · M sound.";
 
         /// <summary>view.js updateHud's hike line, keyboard and phone.</summary>
         public static string Hike(bool hiking, bool phone) => hiking

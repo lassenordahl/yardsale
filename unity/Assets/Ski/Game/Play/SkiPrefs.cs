@@ -100,6 +100,15 @@ namespace Ski.Game
 
         public static void SaveHaptics(float strength) { if (Keep) Write("ski-haptics", new Dictionary<string, object> { ["strength"] = (double)strength }); }
 
+        /// <summary>How loud the game is, 0 (off) to 1.</summary>
+        public static float LoadSound()
+        {
+            var kept = Read("ski-sound");
+            return kept == null ? 1 : Mathf.Clamp01((float)Json.Num(kept, "volume", 1));
+        }
+
+        public static void SaveSound(float volume) { if (Keep) Write("ski-sound", new Dictionary<string, object> { ["volume"] = (double)volume }); }
+
         /// <summary>Whether the skier's lines are sent for everyone to ski on; null until they have been asked.</summary>
         public static bool? LoadShareTracks()
         {

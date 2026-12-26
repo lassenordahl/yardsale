@@ -77,7 +77,8 @@ namespace Ski.Game
 
         static Button Tap(VisualElement parent, Action click, params string[] classes)
         {
-            var b = new Button(() => { Haptics.Click(); click(); }) { focusable = false };
+            var sound = Array.IndexOf(classes, "back") >= 0 ? Sound.Back : Array.IndexOf(classes, "main-sign") >= 0 ? Sound.Confirm : Sound.Click;
+            var b = new Button(() => { Haptics.Click(); SoundView.Tap(sound); click(); }) { focusable = false };
             b.AddToClassList("tap");
             foreach (var c in classes) b.AddToClassList(c);
             parent.Add(b);
@@ -293,12 +294,17 @@ namespace Ski.Game
             (string, Func<bool>, Action) Signs(int k) => (MenuTheme.Palettes[k].Name, () => paint.Style == k, () => { paint.Set(k); SkiPrefs.SaveSigns(k); });
             // The one just picked, felt.
             (string, Func<bool>, Action) Taps(string name, float strength) => (name, () => Mathf.Abs(Haptics.Strength - strength) < .1f, () => { Haptics.Strength = strength; Haptics.Give(Ski.Sim.Play.Tap.Heavy, 1); });
+            (string, Func<bool>, Action) Loud(string name, float volume) => (name, () => Mathf.Abs(SoundView.Volume - volume) < .1f, () => SoundView.Volume = volume);
             Choices(sheet, "CAMERA", View("Close", CameraSettings.PhoneClose), View("Medium", CameraSettings.PhoneMid), View("Far", CameraSettings.PhoneFar));
             Choices(sheet, "LIGHT", Hour("Dawn", TimeOfDay_.Dawn), Hour("Midday", TimeOfDay_.Midday), Hour("Dusk", TimeOfDay_.Dusk), Hour("Night", TimeOfDay_.Night));
             Choices(sheet, "SIGNS", Signs(0), Signs(1), Signs(2));
+            Choices(sheet, "SOUND", Loud("Off", 0), Loud("Low", .4f), Loud("Full", 1));
             Choices(sheet, "VIBRATION", Taps("Off", 0), Taps("Light", .5f), Taps("Full", 1));
             if (game.Shared != null && game.Shared.CanShare)
+            {
+                sheet.AddToClassList("many"); // a row more than a small phone has room for
                 Choices(sheet, "SHARE MY TRACKS", ("On", () => game.Shared.Share, () => game.Shared.Share = true), ("Off", () => !game.Shared.Share, () => game.Shared.Share = false));
+            }
             Strip(sheet, ("HOW TO SKI", "slow", Topic.HowTo, () => Flow.Push(MenuScreen.HowTo)), ("TUNE FEEL", "turn", Topic.Ride, () => Flow.Push(MenuScreen.Feel)));
             // The App Store wants the privacy policy reachable inside the app (guideline 5.1.1).
             Say(Tap(sheet, () => Application.OpenURL(SkiHud.PrivacyPolicyUrl), "link"), "Privacy policy", p => p.Ink, "small");
