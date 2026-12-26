@@ -1481,7 +1481,7 @@ never goes on the network.
 
 ![the question](captures/share-question.jpg)
 
-**Needs you.** SSH on the desktop, so that the service can be put there; the new privacy policy published; an App Store Connect sign-in.
+**Needs you.** SSH on the desktop, so that the service can be put there; an App Store Connect sign-in. (The new privacy policy went live 2026-12-25.)
 
 **Next.** An iPhone: memory, frame rate and the network there are not tried.
 
