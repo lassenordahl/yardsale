@@ -14,6 +14,10 @@ How the tests are laid out, and where a new one goes.
 sim tier on the Editor's Mono too. That is the runtime the desktop player has, so it is worth its eight minutes before a
 release and after a change to `Maths`.
 
+The mountain's height function takes a third of a millisecond a point and is pure, so `check fast` keeps its answers in a file
+the test processes share (`tools/fast-tests/LayerBook.cs`), named after the terrain's source: change the terrain and the first run works
+them out again. The terrain's own goldens never read it (`Winter.Fresh`).
+
 Most tests are sim tests and stay that way. A test above sim is slower and can fail for reasons other than the
 behaviour it names; ask what it needs from the tier before writing it.
 

@@ -45,7 +45,7 @@ namespace Ski.Tests.Sim
             foreach (var pair in Json.Obj(golden["tiles"]))
             {
                 var key = pair.Key.Split(':');
-                var H = new Winter(178);
+                var H = new Winter(178) { Fresh = true };
                 var tile = Tiles.Generate(H, new Wild(H), Tiles.AxisStrip(axis, int.Parse(key[0])), Tiles.AxisStrip(axis, int.Parse(key[1])));
                 var o = Json.Obj(pair.Value);
                 var positions = Json.Arr(o["positions"]);
@@ -73,7 +73,7 @@ namespace Ski.Tests.Sim
         public void WildLiftAndFeaturesMatch()
         {
             var golden = Json.Obj(Goldens.Json("tiles-178.json"));
-            var H = new Winter(178);
+            var H = new Winter(178) { Fresh = true };
             var wild = new Wild(H);
             foreach (var item in Json.Arr(golden["lift"]))
             {

@@ -96,7 +96,7 @@ namespace Ski.Tests
             var specs = new double[points.Length * names.Length];
             System.Threading.Tasks.Parallel.ForEach(System.Collections.Concurrent.Partitioner.Create(0, points.Length, 500), new System.Threading.Tasks.ParallelOptions { MaxDegreeOfParallelism = 4 }, () =>
             {
-                var winter = new Winter(seed, ridges);
+                var winter = new Winter(seed, ridges) { Fresh = true };
                 return (winter, wild: new Wild(winter));
             }, (range, loop, own) =>
             {

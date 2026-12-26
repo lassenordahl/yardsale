@@ -26,6 +26,7 @@ ROOT = Path(__file__).resolve().parents[1]
 ASSETS = ROOT / "unity/Assets/Ski"
 PACKAGES = ROOT / "unity/Packages"
 RUNNER = ROOT / "tools/fast-tests/Runner.cs"
+BOOK = ROOT / "tools/fast-tests/LayerBook.cs"
 CACHE = host.HOST.build_root() / "ski-fast-tests"
 ENGINE = re.compile(r"\bUnityEngine\b|\bUnityEditor\b|^\s*using\s+Unity\.|\bMonoBehaviour\b|\bScriptableObject\b|\[UnityTest\]", re.M)
 COMMENT = re.compile(r"//[^\n]*|/\*.*?\*/", re.S)
@@ -135,7 +136,7 @@ def build(dotnet, csc, framework, library, files, out, extra=()):
         # A response file keeps the hundreds of source paths off the command line (Windows caps it at 32K chars).
         arguments = ["-nologo", "-optimize+", "-unsafe", "-langversion:9", "-nostdlib", "-noconfig",
                      "-nowarn:CS0162,CS0168,CS0219,CS0414,CS0649,CS1701,CS1702", *references,
-                     f"-reference:{library}", f"-out:{out}", str(RUNNER), *map(str, files)]
+                     f"-reference:{library}", f"-out:{out}", str(RUNNER), str(BOOK), *map(str, files)]
         response = out.parent / "csc.rsp"
         response.write_text("".join(f'"{argument}"\n' for argument in arguments), encoding="utf-8")
         result = subprocess.run([str(dotnet), str(csc), f"@{response}"],
@@ -176,6 +177,21 @@ def prune(cache, keep=20, days=1):
     for used, path in sorted(builds, reverse=True)[keep:]:
         if used < time.time() - days * 86400:
             shutil.rmtree(path, ignore_errors=True)
+
+
+def layer_book(framework):
+    """The file of heights already worked out (LayerBook.cs), named after everything they depend on: the terrain's sources, how
+    they are compiled, and the runtime's maths. The last three are kept, for going back and forth between branches."""
+    digest = hashlib.sha256(BOOK.read_bytes() + Path(__file__).read_bytes() + framework.name.encode())
+    for path in sorted([*(ASSETS / "Sim/Mountain").glob("*.cs"), *(ASSETS / "Sim").rglob("Maths.cs")]):
+        digest.update(path.name.encode() + path.read_bytes())
+    folder = CACHE / "heights"
+    folder.mkdir(parents=True, exist_ok=True)
+    book = folder / f"{digest.hexdigest()[:20]}.bin"
+    book.touch()
+    for old in sorted(folder.glob("*.bin"), key=lambda p: p.stat().st_mtime, reverse=True)[3:]:
+        old.unlink(missing_ok=True)
+    return book
 
 
 class Schedule:
@@ -310,7 +326,7 @@ def main():
     files = sources + tests
     extra = plugins()
     # The runner and this script (its compiler flags) are part of every build, and so are the plugins.
-    digest = hashlib.sha256(RUNNER.read_bytes() + Path(__file__).read_bytes())
+    digest = hashlib.sha256(RUNNER.read_bytes() + BOOK.read_bytes() + Path(__file__).read_bytes())
     for dll in extra:
         digest.update(dll.read_bytes())
     for path in files:
@@ -341,6 +357,7 @@ def main():
     if args.verbose:
         for path, reason in dropped.items():
             print(f"  dropped {path.relative_to(ROOT)}: {reason}")
+    os.environ["SKI_LAYER_BOOK"] = str(layer_book(framework))
     run = [str(dotnet), str(executable)] + ([args.filter] if args.filter else [])
     if args.jobs > 1:
         return run_parallel(run, args.jobs, args.verbose, args.chatty or args.verbose or args.filter is not None)

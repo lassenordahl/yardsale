@@ -29,6 +29,13 @@ namespace Ski.Sim.Mountain
         public Layers(double bed, double depth, double tone) { Bed = bed; Depth = depth; Tone = tone; }
     }
 
+    /// <summary>Remembers what <see cref="Winter.LayersAt"/> answered for a land at a point.</summary>
+    public interface ILayerBook
+    {
+        bool Read(double land, double x, double z, out Layers layers);
+        void Write(double land, double x, double z, in Layers layers);
+    }
+
     /// <summary>
     /// The winter terrain function: <c>winter(seed)</c> = snowSurface(extendSurface(g, original,
     /// fbm), noise, fbm, 'winter'). Mountain units, doubles. <see cref="Grade"/> is

@@ -14,7 +14,7 @@ namespace Ski.Tests.Sim
         public void TheBakedCoreIsTheGeneratorsOwn()
         {
             var grid = RangeWorld.Grid();
-            var snow = new Winter(178, ridges: true);
+            var snow = new Winter(178, ridges: true) { Fresh = true };
             grid.Unpack(out var p, out _);
             var off = 0;
             var worst = 0.0;

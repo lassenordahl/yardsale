@@ -303,9 +303,20 @@ namespace Ski.Sim.Mountain
         /// <summary>H.layers(x, z): the raw layers with the powder face smoothed in.</summary>
         public Layers LayersAt(double x, double z)
         {
-            try { return LayersAt(x, z, RentNearby(x, z)); }
+            var book = Fresh ? null : Book;
+            var land = Land != null ? WorldSeed + .5 : WorldSeed;
+            if (book != null && book.Read(land, x, z, out var known)) return known;
+            Layers layers;
+            try { layers = LayersAt(x, z, RentNearby(x, z)); }
             finally { ReturnNearby(); }
+            book?.Write(land, x, z, layers);
+            return layers;
         }
+
+        /// <summary>Answers kept from one test process to the next (tools/fast-tests/LayerBook.cs); null in the game.</summary>
+        public static ILayerBook Book;
+        /// <summary>Works everything out itself, whatever is in the book: for the tests of this function.</summary>
+        public bool Fresh;
 
         Layers LayersAt(double x, double z, List<Local> locals)
         {

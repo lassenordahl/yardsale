@@ -37,12 +37,15 @@ namespace Ski.Tests.Sim
         const int RidgedPoints = 4000;
 #endif
 
-        [TestCase(178, false)]
-        [TestCase(42, false)]
-        [TestCase(178, true)]
-        public void SamplesMatchTheManagedWinter(int seed, bool ridges)
+        [TestCase(178, false, -1)]
+        [TestCase(42, false, -1)]
+        [TestCase(178, true, 0)]
+        [TestCase(178, true, 1)]
+        [TestCase(178, true, 2)]
+        [TestCase(178, true, 3)]
+        public void SamplesMatchTheManagedWinter(int seed, bool ridges, int part = -1)
         {
-            var H = new Winter(seed, ridges);
+            var H = new Winter(seed, ridges) { Fresh = true };
             var wild = new Wild(H);
             using var B = new WinterSampler(seed, ridges: ridges);
             Assert.AreEqual(H.PowderSite.Seed, B.Winter.Powder.Seed, "powder site");
@@ -50,8 +53,11 @@ namespace Ski.Tests.Sim
             int exact = 0, over = 0;
             double worst = 0;
             string at = null;
+            var k = 0;
             foreach (var (x, z) in Points(seed, ridges ? RidgedPoints : 4000, ridges ? 165 : 70))
             {
+                // The slow ones in four parts, side by side.
+                if (part >= 0 && k++ % 4 != part) continue;
                 var a = H.LayersAt(x, z);
                 var b = B.LayersAt(x, z);
                 var ra = H.RawLayers(x, z);
@@ -77,7 +83,7 @@ namespace Ski.Tests.Sim
         public void TilesMatchTheManagedWorker()
         {
             var axis = Axis();
-            var H = new Winter(178);
+            var H = new Winter(178) { Fresh = true };
             var wild = new Wild(H);
             Func<double, double, double> lifted = (x, z) => { var l = H.LayersAt(x, z); return l.Bed + wild.Lift(x, z) + l.Depth; };
             using var B = new WinterSampler(178);

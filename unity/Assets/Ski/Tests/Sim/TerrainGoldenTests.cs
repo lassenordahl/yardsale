@@ -19,7 +19,7 @@ namespace Ski.Tests.Sim
             var golden = Json.Obj(Goldens.Json("terrain-sites.json"));
             foreach (var seed in Seeds)
             {
-                var H = new Winter(seed);
+                var H = new Winter(seed) { Fresh = true };
                 var sites = Json.Arr(golden[seed.ToString()]);
                 Assert.AreEqual(sites.Count, H.Sites.Length, $"seed {seed}");
                 for (var i = 0; i < sites.Count; i++)
@@ -44,7 +44,7 @@ namespace Ski.Tests.Sim
             var count = BitConverter.ToInt32(bytes, 0);
             var values = new double[(bytes.Length - 8) / 8];
             Buffer.BlockCopy(bytes, 8, values, 0, values.Length * 8);
-            var H = new Winter(seed);
+            var H = new Winter(seed) { Fresh = true };
             string[] names = { "grade", "rawBed", "rawDepth", "bed", "depth", "surface" };
             var worst = new double[names.Length];
             var where = new string[names.Length];

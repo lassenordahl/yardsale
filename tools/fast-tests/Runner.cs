@@ -18,6 +18,7 @@ static class FastRunner
         var filter = args.FirstOrDefault(a => !a.StartsWith("--"));
         var verbose = args.Contains("--verbose");
         if (args.Contains("--list")) return List(filter);
+        LayerBook.Open();
         if (args.Contains("--worker")) return Worker(filter);
         int passed = 0, failed = 0, skipped = 0;
         var slow = new List<(double ms, string name)>();

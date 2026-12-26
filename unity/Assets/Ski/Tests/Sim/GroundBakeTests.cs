@@ -75,7 +75,7 @@ namespace Ski.Tests.Sim
         {
             var w = World178;
             var axis = Axis(w);
-            var winter = new Winter(178);
+            var winter = new Winter(178) { Fresh = true };
             // The baseline's snow: without the drifts over buried cabins.
             var snow = (float[])w.Mesh.Snow.Clone();
             w.Drifts?.Undo(null, snow);
