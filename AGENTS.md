@@ -21,6 +21,7 @@ with two thumbs. What it is and how it plays: `README.md`.
 | `check fast [filter]` | Compile Ski.Sim + engine-free tests with Unity's bundled .NET, run NUnit on most cores (a filter: seconds; all: 1–2 min) |
 | `warm <filter>` / `warm --stop` | EditMode tests in a kept-open batch Editor (2–6 s a rerun) |
 | `test [filter]` / `test rerun --from M` | Cold EditMode run with evidence in `artifacts/tests/`; no filter: the tests that need the engine |
+| `gate` | All a slice must pass, side by side: `lint`, `check fast`, `test`, `build`, `verify startup` (`--no-player`: no build) |
 | `build` | The host's player (macOS, or Windows 64-bit) in a cache clone; skipped when nothing changed |
 | `build ios` | Export the iPhone's Xcode project (needs the iOS module; on the Mac, see docs/ios.md) |
 | `release ios` | App Store preflight (`--check`), archive, sign, `--upload` (docs/app-store.md) |
@@ -38,9 +39,12 @@ with two thumbs. What it is and how it plays: `README.md`.
 - **Test progressively** (docs/testing.md): `check fast`, then one `warm <filter>`; once per slice, `test` with no filter
   (`check fast` has run the rest). `test Ski` runs Tests/Sim on Mono as well, over eight minutes more: before a release, or after
   changing `Maths` or anything where Mono and .NET may differ.
-  Run long commands with `--brief` in the background and act on the `RESULT:` line.
-- **A slice is done** when the fast lane and EditMode tests pass, `build` + `verify startup` pass for anything
-  playable, and a capture was looked at for anything visible. Then commit (what now works) and push to `main`.
+  Run long commands with `--brief` in the background and act on the `RESULT:` line. The harness says when one is done:
+  no sleep loops, no reading its log while it runs.
+- **Read narrowly.** `rg -n` for the place, then those lines: a big file (`SkiHud.cs`, `SkiSession.cs`) printed whole is
+  paid for again on every later turn.
+- **A slice is done** when `tools/dev gate` passes (`--no-player` if nothing playable changed), and a capture was
+  looked at for anything visible. Then commit (what now works) and push to `main`.
 - **One Editor per project.** Close every Editor and player you launch; never kill a process you did not start.
 - **Tests own time** (GameClock / SimClock), randomness is seeded, a flake is deleted, not quarantined.
 - **Three failed attempts at one problem:** tell the owner what was tried, and move on.
