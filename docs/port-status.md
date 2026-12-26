@@ -1482,7 +1482,7 @@ never goes on the network.
 ![the question](captures/share-question.jpg)
 
 **Then, on for real, from home** (Windows). The service runs on the owner's desktop PC from boot, and the game has its address:
-`https://yardsale-runs.lassenordahl.com`, a Cloudflare Tunnel, for sending and fetching both. Nothing is sent to Cloudflare's static files any more. The
+`https://api.lassenordahl.com/yardsale`, a Cloudflare Tunnel, for sending and fetching both. Nothing is sent to Cloudflare's static files any more. The
 privacy policy names Cloudflare alone. With the PC off, runs wait on the phones and the last mountain stays.
 
 **Next.** An iPhone: memory, frame rate and the network there are not tried.

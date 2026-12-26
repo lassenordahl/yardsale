@@ -30,6 +30,7 @@ const HELP: &str = "yardsale-tracks <command>
   DATA=./data  LISTEN=127.0.0.1:8178  MOUNTAIN=178  BAKE_HOURS=24  MOST_DISK_MB=2000
   SENDER_HEADER=x-forwarded-for  phones come through a tunnel (Tailscale Funnel; Cloudflare's is cf-connecting-ip):
                         tell them apart by the address it writes there
+  PREFIX=               what the tunnel leaves before the paths (/yardsale), when it has other services too
   PUBLISH=1             serve sends each new mountain; without it, it only makes them
   WORKER=yardsale-mountain  the name it has on Cloudflare
   DOMAIN=               a name on a domain of that account to give it, instead of its workers.dev address
@@ -89,7 +90,9 @@ fn go() -> Result<()> {
             let hours: u64 = setting::<u64>("BAKE_HOURS", 24)?.max(6);
             let send = setting("PUBLISH", 0)? == 1;
             let at: String = setting("LISTEN", "127.0.0.1:8178".into())?;
-            let service = Service::new(open()?, mountain, publisher.public(), std::env::var("SENDER_HEADER").ok());
+            let mut service = Service::new(open()?, mountain, publisher.public(), std::env::var("SENDER_HEADER").ok());
+            service.prefix = setting("PREFIX", String::new())?;
+            let service = service;
             let http = tiny_http::Server::http(&at).map_err(|e| Error::other(format!("{at}: {e}")))?;
             println!("on {at}, {} runs kept, a mountain every {hours} h{}", lock(&service.store).runs(), if send { ", sent to Cloudflare" } else { ", not sent" });
             std::thread::scope(|s| {

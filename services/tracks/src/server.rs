@@ -30,6 +30,8 @@ pub struct Service {
     pub public: PathBuf,
     /// Behind a tunnel, the header it writes the sender's address in. Without one, anyone could write that header.
     pub sender_header: Option<String>,
+    /// What a tunnel shared with other services puts before our paths: "/yardsale". Paths without it are answered too.
+    pub prefix: String,
 }
 
 pub struct Answer(pub u16, pub serde_json::Value);
@@ -41,7 +43,7 @@ pub fn lock<T>(m: &Mutex<T>) -> MutexGuard<'_, T> {
 
 impl Service {
     pub fn new(store: Store, mountain: i32, public: PathBuf, sender_header: Option<String>) -> Service {
-        Service { store: Mutex::new(store), today: Default::default(), ways: ways(), mountain, public, sender_header }
+        Service { store: Mutex::new(store), today: Default::default(), ways: ways(), mountain, public, sender_header, prefix: String::new() }
     }
 
     /// What the clock does, new runs or not: old runs go, and yesterday's addresses are forgotten.
@@ -101,6 +103,10 @@ impl Service {
         std::fs::read(Path::new(&self.public).join("v1").join(m).join(name)).ok()
     }
 
+    fn path<'a>(&self, url: &'a str) -> &'a str {
+        url.strip_prefix(self.prefix.as_str()).filter(|rest| rest.starts_with('/')).unwrap_or(url)
+    }
+
     pub fn answer(&self, mut request: Request, day: u32) {
         let from = request
             .headers()
@@ -110,7 +116,7 @@ impl Service {
             .map(|h| h.value.as_str().rsplit(',').next().unwrap_or("").trim().to_string())
             .or_else(|| request.remote_addr().map(|a| a.ip().to_string()))
             .unwrap_or_default();
-        let Answer(code, json) = match (request.method().clone(), request.url().to_string().as_str()) {
+        let Answer(code, json) = match (request.method().clone(), self.path(&request.url().to_string())) {
             (Method::Post, "/v1/runs") => {
                 let mut body = Vec::new();
                 let read = request.as_reader().take(MOST_BODY as u64 + 1).read_to_end(&mut body);
@@ -213,7 +219,8 @@ mod tests {
 
     #[test]
     fn over_http() {
-        let (dir, s) = service("http");
+        let (dir, mut s) = service("http");
+        s.prefix = "/yardsale".into();
         std::fs::create_dir_all(dir.join("public/v1/178")).unwrap();
         std::fs::write(dir.join("public/v1/178/latest.json"), "{}").unwrap();
         std::fs::write(dir.join("secret"), "x").unwrap();
@@ -234,6 +241,12 @@ mod tests {
             assert_eq!(ask("GET /v1/178/latest.json", b""), "200");
             assert_eq!(ask("GET /v1/178/../../../secret", b""), "404");
             assert_eq!(ask("GET /healthz", b""), "200");
+            assert_eq!(ask("GET /yardsale/healthz", b""), "200");
+            assert_eq!(ask("GET /yardsale/v1/178/latest.json", b""), "200");
+            assert_eq!(ask("POST /yardsale/v1/runs", b"junk"), "400");
+            assert_eq!(ask("GET /yardsale/v1/178/../../../secret", b""), "404");
+            assert_eq!(ask("GET /yardsalehealthz", b""), "404");
+            assert_eq!(ask("GET /other/healthz", b""), "404");
             assert_eq!(ask("DELETE /v1/runs", b""), "405");
             for _ in 0..4 {
                 server.unblock();

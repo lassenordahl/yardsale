@@ -3,7 +3,7 @@
 Everybody skis the same mountain, so they can ski on each other's tracks. Phones send their runs to a small service at home
 (`services/tracks`, Rust). Once a day it makes one file of the whole mountain, 10 MB at the most, and the phones get it from there. Shared tracks are only drawn: the rider never feels them.
 
-**Where it is.** `https://yardsale-runs.lassenordahl.com` (`TracksAddress`, `Game/World/TracksLink.cs`): a free Cloudflare Tunnel to the
+**Where it is.** `https://api.lassenordahl.com/yardsale` (`TracksAddress`, `Game/World/TracksLink.cs`): a free Cloudflare Tunnel to the
 owner's desktop PC, for sending and fetching both. The name stays when the machine behind it changes, so the game needs no new build. While the
 PC is off, runs wait on the phones and the last mountain fetched stays. With both addresses empty the game never goes on the network.
 
@@ -108,6 +108,7 @@ of another project.
 
 The service listens on 127.0.0.1 only. Phones reach it through a Cloudflare Tunnel (`cloudflared`, a service on the same machine), which is free,
 runs no Worker and opens no port. Set `SENDER_HEADER=cf-connecting-ip`, so that it tells senders apart by the address Cloudflare writes there.
+The tunnel is for everything the owner hosts at home, a path each. It passes the path on whole, so the service is told its own: `PREFIX=/yardsale`.
 (Tailscale Funnel works too, with `x-forwarded-for`, but only under the machine's own ts.net name.) Do not set that without a tunnel in front: anyone could then write their own.
 Stop `serve` before `import` or `crowd`, which write to the same folder.
 
