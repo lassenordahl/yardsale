@@ -1481,12 +1481,13 @@ never goes on the network.
 
 ![the question](captures/share-question.jpg)
 
-**Needs you.** SSH on the desktop, so that the service can be put there; an App Store Connect sign-in. (The new privacy policy went live 2026-12-25.)
+**Then, on for real, from home** (Windows). The service runs on the owner's desktop PC from boot, and the game has its address:
+`https://yardsale-runs.lassenordahl.com`, a Cloudflare Tunnel, for sending and fetching both. Nothing is sent to Cloudflare's static files any more. The
+privacy policy names Cloudflare alone. With the PC off, runs wait on the phones and the last mountain stays.
 
 **Next.** An iPhone: memory, frame rate and the network there are not tried.
 
-**Needs you.** To put it on Cloudflare: `wrangler login` or an API token where the service runs, and a machine and tunnel for it. Then the
-privacy policy, and the two addresses (shared-tracks.md, "Before it goes live").
+**Needs you.** An App Store Connect sign-in, a new TestFlight build, and new App Privacy answers there (`docs/store/listing.md`).
 
 ## Uneven trees that get out of the way, and Brown Bear (2026-12-25, Windows)
 

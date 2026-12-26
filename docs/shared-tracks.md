@@ -1,11 +1,11 @@
 # Everyone's tracks
 
 Everybody skis the same mountain, so they can ski on each other's tracks. Phones send their runs to a small service at home
-(`services/tracks`, Rust). Once a day it makes one file of the whole mountain, 10 MB at the most, and puts it on Cloudflare, where
-the phones get it. Shared tracks are only drawn: the rider never feels them.
+(`services/tracks`, Rust). Once a day it makes one file of the whole mountain, 10 MB at the most, and the phones get it from there. Shared tracks are only drawn: the rider never feels them.
 
-**Off until it has addresses.** `TracksAddress` (`Game/World/TracksLink.cs`) is empty, so the game never goes on the network. See
-"Before it goes live" below.
+**Where it is.** `https://yardsale-runs.lassenordahl.com` (`TracksAddress`, `Game/World/TracksLink.cs`): a free Cloudflare Tunnel to the
+owner's desktop PC, for sending and fetching both. The name stays when the machine behind it changes, so the game needs no new build. While the
+PC is off, runs wait on the phones and the last mountain fetched stays. With both addresses empty the game never goes on the network.
 
 ## What the game does
 
@@ -27,9 +27,9 @@ tools/dev capture midrun --args="-ski-tracks-from http://127.0.0.1:8178 -ski-tra
 
 `-ski-tracks <file>` only draws a file.
 
-## Before it goes live
+## Going live
 
-1. Put the service up and publish a first mountain ("Running it" below).
+1. Put the service up and make a first mountain ("Running it" below).
 2. Publish a new privacy policy. Today's says the game sends nothing. It should say: the lines you ski are sent, without a name, account or
    device id, so that others can ski on them; they are gone after 60 days; the network address is used to limit how many are sent and is not
    kept; the setting that turns it off. Change `store/privacy.html` with it.
@@ -60,7 +60,13 @@ spread out more, so their file will be nearer the 10 MB):
 | The runs on the service's disk | 97 MB |
 | The game's memory | 9 MB, 19 MB for the window of tiles round the skier, and 3 MB for each painting thread after the first |
 
-## What it uses of Cloudflare's free plan
+## From home, or on Cloudflare
+
+At home (`PUBLISH=0`, what runs now) every fetch uses the home's upload: at most one file of up to 10 MB a player a day. The service answers four
+requests at a time. Good for testers. For many players, `PUBLISH=1` sends each new mountain to Cloudflare as static files instead, and
+`TracksAddress.Mountain` becomes that Worker's address (`https://yardsale-tracks.lassenordahl.com`, up with an empty mountain).
+
+## What sending it to Cloudflare uses of the free plan
 
 Only static files on a Worker that has no script. Requests for those are free and unlimited
 ([billing](https://developers.cloudflare.com/workers/static-assets/billing-and-limitations/), read 2026-12-25), so the number of players
@@ -88,7 +94,7 @@ cd services/tracks && cargo build --release
 ./target/release/yardsale-tracks help
 ```
 
-To put it on Cloudflare:
+To send the mountain to Cloudflare (off now):
 
 1. Sign in with `wrangler login`, or make an API token that may edit Workers scripts and set `CLOUDFLARE_API_TOKEN` and
    `CLOUDFLARE_ACCOUNT_ID` where the service runs. Only `wrangler` reads them. Never put them in this repository, which is public.
@@ -100,9 +106,9 @@ of another project.
 
 `DOMAIN` gives it a name on a domain of the same account (`yardsale-tracks.lassenordahl.com`) instead of its workers.dev address.
 
-The service listens on 127.0.0.1 only. Phones reach it through Tailscale Funnel (`tailscale funnel --bg 8178`), which is free and has
-nothing to do with Cloudflare, so sending runs uses none of Cloudflare's plan. Set `SENDER_HEADER=x-forwarded-for`, so that it tells
-senders apart by the address Funnel writes there. Do not set that without a tunnel in front: anyone could then write their own.
+The service listens on 127.0.0.1 only. Phones reach it through a Cloudflare Tunnel (`cloudflared`, a service on the same machine), which is free,
+runs no Worker and opens no port. Set `SENDER_HEADER=cf-connecting-ip`, so that it tells senders apart by the address Cloudflare writes there.
+(Tailscale Funnel works too, with `x-forwarded-for`, but only under the machine's own ts.net name.) Do not set that without a tunnel in front: anyone could then write their own.
 Stop `serve` before `import` or `crowd`, which write to the same folder.
 
 ## What it takes in

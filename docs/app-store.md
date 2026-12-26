@@ -74,7 +74,7 @@ Then `tools/dev release ios --upload` archives, signs and uploads. The Mac must 
 - App icon (`tools/assets/app_icon.py`), the name "Yardsale" under it, and a loading screen.
 - Real brands removed: the skis were painted as Atomic, HEAD and Nordica models, and Red Bull's logo and the pose sources
   shipped as unused files. App Review guideline 5.2 forbids others' trademarks. The skis are now Yardsale's own.
-- Unity's privacy manifest is in the export. Hardware statistics are off, and the game has no networking.
+- Unity's privacy manifest is in the export. Hardware statistics are off, and the only networking is shared tracks ([shared-tracks.md](shared-tracks.md)).
 - The encryption question is answered in Info.plist.
 - Privacy policy, listing text, review notes, questionnaire answers, screenshots.
 - `tools/dev release ios`: preflight, export, archive, sign, upload.

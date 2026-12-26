@@ -8,11 +8,11 @@ namespace Ski.Game
     public static class TracksAddress
     {
         /// <summary>
-        /// The mountain on Cloudflare, and the service's tunnel: "https://..." with nothing after the name. Both empty: the
-        /// game never goes on the network. Before either is filled in, the published privacy policy must say so
-        /// (docs/shared-tracks.md, "Before it goes live"; tools/dev release ios checks).
+        /// Where the mountain is fetched, and where runs are sent: "https://..." with nothing after the name. Both are the service
+        /// at home, by a name that stays when the machine behind it changes. Both empty: the game never goes on the network. The
+        /// published privacy policy must say what is sent (docs/shared-tracks.md, "Going live"; tools/dev release ios checks).
         /// </summary>
-        public const string Mountain = "", Service = "";
+        public const string Mountain = "https://yardsale-runs.lassenordahl.com", Service = Mountain;
     }
 
     /// <summary>The network by Unity's own requests, from the main thread.</summary>

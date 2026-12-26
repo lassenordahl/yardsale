@@ -61,6 +61,7 @@ Games; subcategories Sports and Racing.
 ## App Review notes
 
 Yardsale is a single-player skiing game. It needs no account, no internet connection and no special setup.
+The first DROP IN asks whether to share your tracks with other players; either answer plays the same.
 
 The game is played upright. Building the mountain takes several seconds at launch ("Loading the mountain").
 Skiing is by touches anywhere on the picture. Hold the left or right side to turn; drag that thumb down to
@@ -68,11 +69,12 @@ slow down; push it up to go faster; hold both sides and let go to jump, one side
 The buttons at the top right leave a beacon and change skis; a tap on a sign at the bottom goes to that place.
 The button at the top left pauses the game: the trail map (tap a run to start there), skis, and SETTINGS with the privacy policy.
 
-The game collects no data. All brands and ski names in the game are made up.
+If the player says yes, the lines they ski are sent without a name, account or device ID, so that others see the tracks. All brands and ski names in the game are made up.
 
 ## App Privacy
 
-Answer "No, we do not collect data from this app". The label reads Data Not Collected.
+Since shared tracks, "Data Not Collected" is no longer true. Answer Yes: User Content, Gameplay Content; used for App Functionality; not linked
+to the user; not used for tracking. Check it against Apple's own definitions when filling it in.
 
 ## Age rating
 
@@ -81,4 +83,4 @@ shown, nobody attacked. No chat, web browsing, user content, ads, gambling, cont
 
 ## Export compliance
 
-Already answered in the build (`ITSAppUsesNonExemptEncryption` is false: the game has no encryption and no networking).
+Already answered in the build (`ITSAppUsesNonExemptEncryption` is false: the game has no encryption of its own; shared tracks use the system's HTTPS).
