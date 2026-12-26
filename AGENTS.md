@@ -18,7 +18,7 @@ with two thumbs. What it is and how it plays: `README.md`.
 | Command | What |
 | --- | --- |
 | `doctor` | Editor, CLI, licence, no Editor holding the project |
-| `check fast [filter]` | Compile Ski.Sim + engine-free tests with Unity's bundled .NET, run NUnit (seconds) |
+| `check fast [filter]` | Compile Ski.Sim + engine-free tests with Unity's bundled .NET, run NUnit on most cores (a filter: seconds; all: 1–2 min) |
 | `warm <filter>` / `warm --stop` | EditMode tests in a kept-open batch Editor (2–6 s a rerun) |
 | `test <filter>` / `test rerun --from M` | Cold EditMode run with evidence in `artifacts/tests/` |
 | `build` | The host's player (macOS, or Windows 64-bit) in a cache clone; skipped when nothing changed |

@@ -7,11 +7,16 @@ retried, so the lane keeps whatever pure closure remains. This is an inner loop 
 the Unity gate: run `tools/dev test` once at the end of a slice.
 """
 import argparse
+import base64
 import hashlib
+import json
+import os
+import queue
 import re
 import shutil
 import subprocess
 import sys
+import threading
 import time
 from pathlib import Path
 
@@ -154,10 +159,133 @@ def build(dotnet, csc, framework, library, files, out, extra=()):
         files = [f for f in files if f.resolve() not in rejected]
 
 
+def unpack(text):
+    return base64.b64decode(text).decode("utf-8", "replace")
+
+
+class Schedule:
+    """Which case a free worker takes next: the longest left, but first one of a fixture it already has set up
+    (the fixtures share static worlds that take seconds to build). Times come from the runs before."""
+
+    def __init__(self, cases, times):
+        self.lock = threading.Lock()
+        self.left = {}
+        for number, fixture, name in cases:
+            self.left.setdefault(fixture, []).append((times.get(name, 1.0), number))
+        for waiting in self.left.values():
+            waiting.sort()
+
+    def take(self, had):
+        with self.lock:
+            if not self.left:
+                return None
+            fixture = next((f for f in reversed(had) if f in self.left), None)
+            if fixture is None:
+                fixture = max(self.left, key=lambda f: sum(seconds for seconds, _ in self.left[f]))
+            waiting = self.left[fixture]
+            _, number = waiting.pop()
+            if not waiting:
+                del self.left[fixture]
+            return fixture, number
+
+
+def spread(command, cases, jobs, times):
+    """Run the cases in worker processes. Yields (number, status, seconds, printed, why) as they finish."""
+    schedule, answers = Schedule(cases, times), queue.Queue()
+
+    def work():
+        process = subprocess.Popen([*command, "--worker"], cwd=ROOT, stdin=subprocess.PIPE, stdout=subprocess.PIPE,
+                                   text=True, encoding="utf-8")
+        had = []
+        try:
+            while (taken := schedule.take(had)) is not None:
+                fixture, number = taken
+                if fixture not in had:
+                    had.append(fixture)
+                process.stdin.write(f"{number}\n")
+                process.stdin.flush()
+                line = process.stdout.readline()
+                if not line:
+                    answers.put((number, "failed", 0.0, "", f"the test process died (exit {process.wait()})"))
+                    process = subprocess.Popen([*command, "--worker"], cwd=ROOT, stdin=subprocess.PIPE,
+                                               stdout=subprocess.PIPE, text=True, encoding="utf-8")
+                    had = []
+                    continue
+                back, status, ms, printed, why = line.rstrip("\n").split("\t")
+                answers.put((int(back), status, float(ms) / 1000, unpack(printed), unpack(why)))
+            process.stdin.close()
+            if process.wait() != 0:
+                answers.put((-1, "failed", 0.0, "", "a fixture failed its teardown"))
+        except BaseException as error:  # a thread's error would otherwise be lost, and its case with it
+            answers.put((-1, "failed", 0.0, "", f"the test runner failed: {error!r}"))
+        finally:
+            if process.poll() is None:
+                process.kill()
+                process.wait()
+            answers.put(None)
+
+    for _ in range(jobs):
+        threading.Thread(target=work, daemon=True).start()
+    done = 0
+    while done < jobs:
+        answer = answers.get()
+        if answer is None:
+            done += 1
+        else:
+            yield answer
+
+
+def run_parallel(command, jobs, verbose, chatty):
+    started = time.monotonic()
+    listed = subprocess.run([*command, "--list"], cwd=ROOT, capture_output=True, text=True, encoding="utf-8")
+    if listed.returncode != 0:
+        sys.stdout.write(listed.stdout + listed.stderr)
+        return listed.returncode
+    cases = [(int(n), unpack(fixture), unpack(name)) for n, fixture, name in
+             (line.split("\t") for line in listed.stdout.splitlines() if line)]
+    names = {number: name for number, _, name in cases}
+    book = CACHE / "times.json"
+    try:
+        times = json.loads(book.read_text())
+    except (OSError, ValueError):
+        times = {}
+    count, slow, seen = {"passed": 0, "failed": 0, "skipped": 0}, [], set()
+    for number, status, seconds, printed, why in spread(command, cases, max(1, min(jobs, len(cases))), times):
+        name = names.get(number, "(runner)")
+        seen.add(number)
+        count[status] += 1
+        if status != "skipped":
+            slow.append((seconds, name))
+            times[name] = round(seconds, 3)
+        if printed and (chatty or status == "failed"):
+            sys.stdout.write(printed)
+        if status == "failed":
+            print(f"FAIL {name}\n  " + why.replace("\n", "\n  "))
+        elif verbose:
+            print(f"{status.upper()} {name}")
+        sys.stdout.flush()
+    for number in names.keys() - seen:
+        count["failed"] += 1
+        print(f"FAIL {names[number]}\n  no worker ran it")
+    temporary = book.with_name(f"times.{os.getpid()}.tmp")
+    temporary.write_text(json.dumps(times))
+    os.replace(temporary, book)
+    for seconds, name in sorted(slow, reverse=True)[:3]:
+        if seconds > .5:
+            print(f"slowest {seconds:.1f}s {name}")
+    print(f"fast tests: {count['passed']} passed, {count['failed']} failed, {count['skipped']} skipped "
+          f"in {time.monotonic() - started:.1f}s")
+    return 1 if count["failed"] else 0
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("filter", nargs="?", help="Run only tests whose full name contains this text")
     parser.add_argument("--verbose", action="store_true", help="Print every passing test and every dropped file")
+    parser.add_argument("--jobs", type=int, default=max(1, (os.cpu_count() or 4) - 2),
+                        help="Test processes at once (default: the cores but two; 1 runs them in one process, in order)")
+    parser.add_argument("--print", dest="chatty", action="store_true",
+                        help="Show what passing tests print too (a filtered run always does)")
     args = parser.parse_args()
     dotnet, csc, framework = runtime()
     library = project_nunit()
@@ -194,7 +322,10 @@ def main():
     if args.verbose:
         for path, reason in dropped.items():
             print(f"  dropped {path.relative_to(ROOT)}: {reason}")
-    run = [str(dotnet), str(executable)] + ([args.filter] if args.filter else []) + (["--verbose"] if args.verbose else [])
+    run = [str(dotnet), str(executable)] + ([args.filter] if args.filter else [])
+    if args.jobs > 1:
+        return run_parallel(run, args.jobs, args.verbose, args.chatty or args.verbose or args.filter is not None)
+    run += ["--verbose"] if args.verbose else []
     return subprocess.run(run, cwd=ROOT).returncode
 
 
