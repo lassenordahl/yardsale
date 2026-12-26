@@ -22,6 +22,7 @@ namespace Ski.Game
         {
             ShotCapture.Shots["trees"] = _ => TreesShot();
             ShotCapture.Shots["treeoptions"] = c => TreeOptionsShot(c.Output);
+            ShotCapture.Shots["treefade"] = c => TreeFadeShot(c.Output);
             ShotCapture.Shots["trailmap"] = c => TrailMap(c.Output);
         }
 
@@ -57,6 +58,7 @@ namespace Ski.Game
             var styles = new List<int> { 0 };
             for (var i = 0; i < Ski.Sim.Trees.TreeOptions.Options * Ski.Sim.Trees.TreeOptions.Breeds; i++) styles.Add(Ski.Sim.Trees.TreeOptions.First + i);
             styles.Add((int)Ski.Sim.Trees.TreeStyle.Laden);
+            styles.Add((int)Ski.Sim.Trees.TreeStyle.Wild);
             foreach (var style in styles)
             {
                 if (only != "" && Array.IndexOf(only.Split(','), style.ToString()) < 0) continue;
@@ -70,6 +72,58 @@ namespace Ski.Game
                     yield return HudShots.Picture(output, $"{style:00}-{view}");
                 }
             }
+        }
+
+        /// <summary><c>treefade</c>: the skier stood up the hill from a tall tree, so the game's camera looks through it, then
+        /// under it, then clear of it: <c>behind</c>, <c>under</c>, <c>clear</c>, and <c>fade-N</c> on the way out.</summary>
+        static IEnumerator TreeFadeShot(string output)
+        {
+            SkiPrefs.Keep = false;
+            var game = SkiGame.Create(LaunchArgs.Float("-ski-seed", 178));
+            game.FixedDt = 1.0 / 60;
+            game.Input = new ScriptedSkiInput();
+            var start = Time.realtimeSinceStartup;
+            while (!game.Ready && Time.realtimeSinceStartup - start < 60) yield return null;
+            if (!game.Ready) yield break;
+            var w = game.Session.Ground.World;
+            Ski.Sim.World.Tree best = default;
+            var most = -1;
+            foreach (var t in w.Trees)
+            {
+                if (t.Debris || t.H < .3 || t.Light < .6 || t.Z < 1 || t.Form != (TreeForm)LaunchArgs.Int("-ski-form", 0)) continue;
+                var near = 0;
+                foreach (var o in w.Trees) if (!o.Debris && Math.Abs(o.X - t.X) < .4 && Math.Abs(o.Z - t.Z) < .4) near++;
+                if (near > most && near < 9) { most = near; best = t; }
+            }
+            if (most < 0) { Debug.LogError("[Ski] Tree fade shot: no tree."); yield break; }
+            double far = JsMath.Hypot(best.X, best.Z), ux = -best.X / far, uz = -best.Z / far;
+            void Stand(double up)
+            {
+                double x = best.X + ux * up, z = best.Z + uz * up;
+                game.FixedDt = 1.0 / 60;
+                game.Session.Spawn(x, z, Math.Atan2(-ux, -uz), 0);
+                game.Session.Controls.Reset();
+                game.FixedDt = 1e-9;
+                game.Chase.Snap(game.Session.WorldPosition());
+            }
+            Stand(.6);
+            start = Time.realtimeSinceStartup;
+            while (!game.Mountain.TilesReady && Time.realtimeSinceStartup - start < 60) yield return null;
+            for (var i = 0; i < 60; i++) yield return null;
+            yield return HudShots.Picture(output, "clear");
+            Stand(.13);
+            for (var i = 0; i < 4; i++)
+            {
+                yield return new WaitForEndOfFrame();
+                ScreenCapture.CaptureScreenshot(Path.Combine(output, $"fade-{i}.png"));
+                yield return null;
+                yield return null;
+            }
+            for (var i = 0; i < 90; i++) yield return null;
+            yield return HudShots.Picture(output, "behind");
+            Stand(.05);
+            for (var i = 0; i < 90; i++) yield return null;
+            yield return HudShots.Picture(output, "under");
         }
 
         static Vector3 stand;

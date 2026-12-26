@@ -18,6 +18,8 @@ namespace Ski.Sim.Trees
         // 10 to 33: TreeOptions, eight ways to make a tree in three breeds each.
         /// <summary>The owner's pick of those: 3B's fringed skirts laden with 5A's heaped snow.</summary>
         Laden = 40,
+        /// <summary>The forest the game plants: 7C's dry brush grown unevenly (<see cref="WildTrees"/>).</summary>
+        Wild = 41,
     }
 
     /// <summary>
@@ -95,11 +97,11 @@ namespace Ski.Sim.Trees
             }
         }
 
-        public static TreeShape Form(TreeStyle style, TreeForm form)
+        public static TreeShape Form(TreeStyle style, TreeForm form, int variant = 0)
         {
             if (style == TreeStyle.Web) return TreeShapes.Form(form);
             if (form == TreeForm.Aspen) return TreeOptions.Aspen();
-            if (TreeOptions.Has(style)) return TreeOptions.Form(style, form);
+            if (TreeOptions.Has(style)) return TreeOptions.Form(style, form, variant);
             var t = new Tree(178 + 97 * (int)form + 1009 * (int)style);
             if (form == TreeForm.Wind)
                 // Flagged by the prevailing wind: leaning, its boughs streaming off one side.

@@ -19,12 +19,12 @@ namespace Ski.Sim.Trees
             new[] { "Watercolour", "Ink", "Dry brush" }, new[] { "Flame", "Corkscrew", "Combed" },
         };
 
-        public static bool Has(TreeStyle style) => style == TreeStyle.Laden || (int)style >= First && (int)style < First + Options * Breeds;
-        public static string NameOf(TreeStyle style) => style == TreeStyle.Laden ? "Laden" : $"{Names[((int)style - First) / Breeds]} / {BreedNames[((int)style - First) / Breeds][((int)style - First) % Breeds]}";
+        public static bool Has(TreeStyle style) => style is TreeStyle.Laden or TreeStyle.Wild || (int)style >= First && (int)style < First + Options * Breeds;
+        public static string NameOf(TreeStyle style) => style == TreeStyle.Laden ? "Laden" : style == TreeStyle.Wild ? "Wild" : $"{Names[((int)style - First) / Breeds]} / {BreedNames[((int)style - First) / Breeds][((int)style - First) % Breeds]}";
         public static TreeStyle Style(int option, int breed) => (TreeStyle)(First + Breeds * option + breed);
 
-        /// <summary>The forest the game plants: option 7's dry brush, laden with a little more snow (the owner's pick).</summary>
-        public static readonly TreeStyle Picked = Style(6, 2);
+        /// <summary>The forest the game plants: option 7's dry brush, laden with a little more snow (the owner's pick), grown unevenly.</summary>
+        public static readonly TreeStyle Picked = TreeStyle.Wild;
 
         sealed class Inks
         {
@@ -79,17 +79,18 @@ namespace Ski.Sim.Trees
         static V Tilt(double a, double fall) => new V(Math.Cos(a), -fall, Math.Sin(a)).Normalize();
         const double Golden = 2.39996;
 
-        public static TreeShape Form(TreeStyle style, TreeForm form)
+        /// <summary>How many different trees a style has of a form.</summary>
+        public static int VariantsOf(TreeStyle style, TreeForm form) => style == TreeStyle.Wild && form != TreeForm.Aspen ? WildTrees.Variants : 1;
+
+        public static TreeShape Form(TreeStyle style, TreeForm form, int variant = 0)
         {
+            if (style == TreeStyle.Wild) return Wild(form, variant);
             var laden = style == TreeStyle.Laden;
             int n = (int)style - First, option = laden ? 2 : n / Breeds, breed = laden ? 1 : n % Breeds;
             var k = new TreeKit(4211 + 131 * n + 17 * (int)form);
             var t = new Tree { K = k, P = Palette(option, breed) };
-            if (form == TreeForm.Young) { t.Low = .07; t.Reach = .175; }
-            if (form == TreeForm.Larch) { t.P = Gold; t.Low = .16; t.Reach = .175; }
-            if (form == TreeForm.Pine) { t.Low = .34; t.Reach = .20; t.Dome = true; }
-            if (form == TreeForm.Wind)
-                k.Bend = p => { var y = Math.Max(0, p.Y); return new V(p.X * (p.X < 0 ? .66 : 1.2) + .17 * y * y, p.Y - .05 * y * y, p.Z * .92); };
+            Stand(t, form);
+            if (form == TreeForm.Wind) k.Bend = Blown;
             if (laden) Laden(t);
             else switch (option)
             {
@@ -102,6 +103,85 @@ namespace Ski.Sim.Trees
                 case 6: Washes(t, breed); break;
                 default: Swirls(t, breed); break;
             }
+            return k.Shape();
+        }
+
+        static void Stand(Tree t, TreeForm form)
+        {
+            if (form == TreeForm.Young) { t.Low = .07; t.Reach = .175; }
+            if (form == TreeForm.Larch) { t.P = Gold; t.Low = .16; t.Reach = .175; }
+            if (form == TreeForm.Pine) { t.Low = .34; t.Reach = .20; t.Dome = true; }
+        }
+
+        static V Blown(V p)
+        {
+            var y = Math.Max(0, p.Y);
+            return new V(p.X * (p.X < 0 ? .66 : 1.2) + .17 * y * y, p.Y - .05 * y * y, p.Z * .92);
+        }
+
+        /// <summary>7C's dry brush on an uneven frame (<see cref="WildTrees"/>), at 7C's price in triangles.</summary>
+        static TreeShape Wild(TreeForm form, int variant)
+        {
+            var k = new TreeKit(9203 + 389 * variant + 17 * (int)form);
+            var t = new Tree { K = k, P = Palette(6, 2) };
+            Stand(t, form);
+            var young = form == TreeForm.Young;
+            var wander = WildTrees.Wander(k, form == TreeForm.Wind ? .04 : young ? .06 : .085);
+            if (form == TreeForm.Wind) k.Bend = p => Blown(wander(p)); else k.Bend = wander;
+            var crown = new WildTrees.Crown(k, young ? 2 : 4);
+            double Reach(double u, double a) => t.Radius(u) * crown.At(u, a);
+            t.Trunk(t.Dome ? .9 : .94, .021);
+
+            // The dark heart, off centre where the crown is.
+            for (var i = 0; i < 4; i++)
+            {
+                double u = .03 + i * .235, r = t.Radius(u + .06) * .60, a = k.R() * 2 * Math.PI;
+                var off = r * .30 * k.R();
+                k.Lump(On(a, off, t.Y(u + .07)), r, Math.Max(.09, r * .8), r * (.85 + .2 * k.R()), t.Mid, t.Deep, 0, .16, 1, .4);
+            }
+            t.Tip(t.Mid, .86, .028);
+
+            void Stroke(double a, double u, double from, double r, double fall, double length, double half, bool white, int i)
+            {
+                var at = On(a, from, t.Y(u) + .075 - .07 * u * u);
+                if (white) at = at.AddScaled(Out(a), .006).AddScaled(new V(0, 1, 0), .010);
+                k.Card(at, Tilt(a + t.J(.18), fall), Round(a), length, half, .05, Stuff.Dry, white ? 0xc3d2e4u : i % 3 == 0 ? t.Mid : t.Deep, white ? t.Snow : i % 2 == 0 ? t.Lit : t.Mid, white ? 1 : .46, TreeKit.Cushion(at, .5), i % 2 == 0);
+            }
+
+            // The brushed coat, close over the heart and as uneven as the crown.
+            const int coat = 112;
+            for (var i = 0; i < coat; i++)
+            {
+                double u = Math.Pow((i + k.R()) / coat, 1.15), a = Golden * i + t.J(.25), r = Reach(u, a);
+                var white = k.R() < .16 + .42 * (.5 + .5 * Math.Sin(u * 36));
+                Stroke(a, u, r * .46, r, white ? 1.25 : 1.5, .06 + .40 * r, .016 + .14 * r, white, i);
+            }
+
+            // Then the boughs, each at its own height and length, its strokes hung along it: the ragged edge.
+            var boughs = young ? 21 : 26;
+            var turn = k.R() * 6;
+            for (var b = 0; b < boughs; b++)
+            {
+                double u = .90 * Math.Pow((b + .9 * k.R()) / boughs, 1.12);
+                turn += Golden + t.J(.5);
+                var a = turn;
+                var r = Math.Min(1.28 * t.Radius(u), Reach(u, a) * (k.R() < .22 ? 1.18 + .14 * k.R() : .82 + .30 * k.R()));
+                double y = t.Y(u) + .075 - .07 * u * u, droop = .55 + .35 * k.R();
+                if (b % 3 == 0) k.Limb(On(a, .004, y + .02), On(a, r * .72, y + .02 - r * .72 * droop * .6), .006, .002, t.Bark);
+                var loaded = k.R() < .80;
+                for (var s = 0; s < 5; s++)
+                {
+                    // Two at the root, two further out, one at the tip, spread like a hand; the snow lies on top of them.
+                    double along = s < 2 ? .42 : s < 4 ? .58 : .70, spread = s == 4 ? 0 : s % 2 == 0 ? -.5 : .5;
+                    var side = a + spread * (.80 - .45 * along) + t.J(.08);
+                    var white = loaded && (s == 4 ? b % 2 == 0 : s % 2 == b % 2);
+                    var at = On(side, r * along, y + (white ? .012 : 0) - r * along * droop * .42);
+                    k.Card(at, Tilt(side + t.J(.2), droop + (white ? .12 : .35)), Round(side), .040 + r * (.36 + .10 * k.R()), .011 + (white ? .125 : .095) * r, .16, Stuff.Dry, white ? 0xc3d2e4u : s % 3 == 0 ? t.Mid : t.Deep, white ? t.Snow : s % 2 == 0 ? t.Lit : t.Mid, white ? 1 : .46, TreeKit.Cushion(at, .6), s % 2 == 0);
+                }
+            }
+
+            for (var j = 0; j < 4; j++)
+                k.Card(On(j * 1.6, .008, .965 - .02 * (j % 2)), Tilt(j * 1.6, 2.6), Round(j * 1.6), .10, .015, 0, Stuff.Dry, t.Deep, j == 1 ? t.Snow : t.Mid, j == 1 ? 1 : .1, TreeKit.Cushion(Out(j * 1.6)));
             return k.Shape();
         }
 

@@ -19,6 +19,8 @@ namespace Ski.Sim.Trees
         Wash,
         /// <summary>A dry brush dragged along the card, broken into streaks.</summary>
         Dry,
+        /// <summary>Trunk and limbs: solid, and still there when the foliage before the skier fades (Canopy.shader).</summary>
+        Bark,
     }
 
     /// <summary>
@@ -215,7 +217,7 @@ namespace Ski.Sim.Trees
                 {
                     var t = 2 * Math.PI * i / sides;
                     var n = new V(0, 0, 0).AddScaled(side, Math.Cos(t)).AddScaled(front, Math.Sin(t));
-                    Add((j == 0 ? a : b).AddScaled(n, j == 0 ? ra : rb), n, Mix(ink, ink, 0, .9 + .2 * R()), 0, j, Stuff.Soft, snow, seed);
+                    Add((j == 0 ? a : b).AddScaled(n, j == 0 ? ra : rb), n, Mix(ink, ink, 0, .9 + .2 * R()), 0, j, Stuff.Bark, snow, seed);
                     shape.Cluster[shape.Count - 1] = first + j * sides + i - i % 2;
                 }
             for (var i = 0; i < sides; i++) Quad(first + i, first + sides + i, first + sides + (i + 1) % sides, first + (i + 1) % sides);

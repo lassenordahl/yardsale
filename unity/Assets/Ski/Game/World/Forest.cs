@@ -19,12 +19,16 @@ namespace Ski.Game
     /// batch is one instanced draw that reads its trees from that buffer. The web tests every tree's crown sphere
     /// against the frustum; here the groves are first sorted into square cells of the mountain (rebuilt only when a
     /// grove comes or goes), and only the trees of cells whose box is in view are tested one by one.
+    /// Beyond the web: a form comes in a few different trees (WildTrees), and the trees that hide the skier turn see-through
+    /// (<see cref="TreeFade"/>): their bark stays in its batch and their foliage goes to a blended one.
     /// </summary>
     public sealed class Forest : MonoBehaviour
     {
         static readonly ProfilerMarker CullMarker = new("Ski.Forest");
         static readonly int TreesId = Shader.PropertyToID("_Trees");
-        const int Capacity = 24000, Forms = 6;
+        const int Capacity = 24000, Forms = 6, Kinds = WildTrees.Variants, Solid = 0, Far = 1, Fading = 2;
+        /// <summary>The spray's queue is 3000: what flies behind a see-through tree is seen through it.</summary>
+        const int FadingQueue = 3050;
 
         struct Instance { public float4 A, B; }
 
@@ -33,6 +37,7 @@ namespace Ski.Game
         const double CellSize = 1.5; // mountain units, about 110 m
 
         Tree[] flat = Array.Empty<Tree>();
+        byte[] kinds = Array.Empty<byte>(); // which of its form's trees each of them is
         long[] keys = Array.Empty<long>();
         Cell[] cells = Array.Empty<Cell>();
         int cellCount, groveVersion = -1;
@@ -49,7 +54,12 @@ namespace Ski.Game
 
         /// <summary>Trees by group (the core, each tile): the skier's own groves, shared.</summary>
         public Groves Groves;
-        readonly Batch[,] batches = new Batch[Forms, 2];
+        /// <summary>Where the skier is (mountain units), if there is one.</summary>
+        public Ski.Sim.Ride.V3? Skier;
+        readonly TreeFade fade = new();
+        /// <summary>By form, which tree of it, and level: near, far, and the near one's foliage see-through.</summary>
+        readonly Batch[,,] batches = new Batch[Forms, Kinds, 3];
+        int variants = 1;
         Batch pocket;
         readonly Plane[] planes = new Plane[6];
         bool ready;
@@ -82,41 +92,53 @@ namespace Ski.Game
             var (style, mine) = (Style, ++build);
             var shapes = await Task.Run(() =>
             {
-                var list = new (TreeShape near, TreeShape far, int[] ids)[Forms];
+                var list = new (TreeShape near, TreeShape far, int[] ids)[Forms, Kinds];
                 for (var f = 0; f < Forms; f++)
-                {
-                    var form = (TreeForm)f;
-                    list[f] = TreeShapes.DetailLevels(PaintedTrees.Form(style, form), form == TreeForm.Pine ? 19 : 29);
-                }
+                    for (var v = 0; v < TreeOptions.VariantsOf(style, (TreeForm)f); v++)
+                        list[f, v] = TreeShapes.DetailLevels(PaintedTrees.Form(style, (TreeForm)f, v), (TreeForm)f == TreeForm.Pine ? 19 : 29);
                 return list;
             });
             if (this == null || mine != build) return; // gone, or another style asked for since
             foreach (var old in batches) Release(old);
+            Array.Clear(batches, 0, batches.Length);
             Release(pocket);
             var canopy = Resources.Load<Shader>("Shaders/Canopy");
             for (var f = 0; f < Forms; f++)
             {
-                var (near, far, ids) = shapes[f];
                 var material = new Material(canopy) { name = "Canopy " + (TreeForm)f };
                 material.SetFloat("_Larch", (TreeForm)f == TreeForm.Larch ? 1 : 0);
                 var painted = style != TreeStyle.Web || (TreeForm)f == TreeForm.Aspen;
                 material.SetFloat("_Painted", painted ? 1 : 0);
                 material.SetFloat("_CullMode", painted ? 0 : 2);
-                batches[f, 0] = NewBatch(MeshOf(near, far, ids, "Tree " + (TreeForm)f + " near"), material, true);
-                batches[f, 1] = NewBatch(MeshOf(far, far, null, "Tree " + (TreeForm)f + " far"), material, true);
+                material.SetFloat("_Sway", style == TreeStyle.Wild ? 1 : 0);
+                material.SetShaderPassEnabled("SRPDefaultUnlit", false);
+                var fading = new Material(material) { name = material.name + " fading", renderQueue = FadingQueue };
+                fading.SetFloat("_Fading", 1);
+                fading.SetFloat("_Src", (float)BlendMode.SrcAlpha);
+                fading.SetFloat("_Dst", (float)BlendMode.OneMinusSrcAlpha);
+                fading.SetShaderPassEnabled("SRPDefaultUnlit", true);
+                for (var v = 0; v < TreeOptions.VariantsOf(style, (TreeForm)f); v++)
+                {
+                    var (near, far, ids) = shapes[f, v];
+                    var name = $"Tree {(TreeForm)f} {v}";
+                    batches[f, v, Solid] = NewBatch(MeshOf(near, far, ids, name + " near"), material, true);
+                    batches[f, v, Far] = NewBatch(MeshOf(far, far, null, name + " far"), material, true);
+                    batches[f, v, Fading] = NewBatch(batches[f, v, Solid].Mesh, fading, false, 64);
+                }
             }
+            variants = TreeOptions.VariantsOf(style, TreeForm.Mature);
             pocket = NewBatch(PocketMesh(), new Material(Resources.Load<Shader>("Shaders/TreePocket")) { name = "Tree pocket" }, false);
             ready = true;
             built = mine;
         }
 
-        static Batch NewBatch(Mesh mesh, Material material, bool shadows)
+        static Batch NewBatch(Mesh mesh, Material material, bool shadows, int room = 2048)
         {
             var b = new Batch
             {
                 Mesh = mesh, Material = material,
-                Buffer = new GraphicsBuffer(GraphicsBuffer.Target.Structured, Capacity, 32),
-                Data = new NativeArray<Instance>(Capacity, Allocator.Persistent),
+                Buffer = new GraphicsBuffer(GraphicsBuffer.Target.Structured, room, 32),
+                Data = new NativeArray<Instance>(room, Allocator.Persistent),
             };
             var block = new MaterialPropertyBlock();
             block.SetBuffer(TreesId, b.Buffer);
@@ -201,8 +223,9 @@ namespace Ski.Game
             var ex = Units.FromSceneX(eye.x);
             var ey = eye.y * Units.Metre;
             var ez = -eye.z * Units.Metre;
-            foreach (var b in batches) b.Count = 0;
+            foreach (var b in batches) if (b != null) b.Count = 0;
             pocket.Count = 0;
+            fade.Begin(Time.deltaTime, new Ski.Sim.Ride.V3(ex, ey, ez), Skier);
             if (groveVersion != Groves.Version) Sort();
             for (var c = 0; c < cellCount; c++)
             {
@@ -222,19 +245,43 @@ namespace Ski.Game
                     var distance = Math.Sqrt((cx - ex) * (cx - ex) + (cy - ey) * (cy - ey) + (cz - ez) * (cz - ez)) / t.H;
                     var s = Math.Min(1, Math.Max(0, (distance - 10) / 8));
                     var blend = s * s * (3 - 2 * s);
-                    var b = batches[(int)t.Form, blend == 1 ? 1 : 0];
-                    pocket.Data[pocket.Count++] = new Instance
+                    int f = (int)t.Form, v = t.Form == TreeForm.Aspen || variants == 1 ? 0 : kinds[k];
+                    Put(pocket, new Instance
                     {
                         A = new float4((float)t.X, (float)t.Y, (float)t.Z, (float)t.H), B = new float4((float)t.Yaw, (float)t.Dx, (float)t.Dz, (float)t.Light),
-                    };
-                    b.Data[b.Count++] = new Instance
+                    });
+                    var tree = new Instance
                     {
                         A = new float4((float)t.X, (float)(t.Y - t.H * t.Sink), (float)t.Z, (float)t.H), B = new float4((float)t.Yaw, (float)t.Width, (float)t.Light, (float)blend),
                     };
+                    var left = fade.Of(t);
+                    if (left < 1)
+                    {
+                        // Canopy.shader: what is left of its foliage rides on the blend. The near tree, morphed, is the far one.
+                        tree.B.w += 2 * (float)Math.Max(1, Math.Round(left * 255));
+                        Put(batches[f, v, Fading], tree);
+                    }
+                    Put(batches[f, v, blend == 1 ? Far : Solid], tree);
                 }
             }
             foreach (var b in batches) Draw(b);
             Draw(pocket);
+        }
+
+        /// <summary>One more in a batch; a batch that is full doubles (a few times in a run, and the memory is not the collector's).</summary>
+        static void Put(Batch b, in Instance tree)
+        {
+            if (b.Count == b.Data.Length)
+            {
+                var more = new NativeArray<Instance>(2 * b.Count, Allocator.Persistent, NativeArrayOptions.UninitializedMemory);
+                NativeArray<Instance>.Copy(b.Data, more, b.Count);
+                b.Data.Dispose();
+                b.Data = more;
+                b.Buffer.Release();
+                b.Buffer = new GraphicsBuffer(GraphicsBuffer.Target.Structured, more.Length, 32);
+                b.Params.matProps.SetBuffer(TreesId, b.Buffer);
+            }
+            b.Data[b.Count++] = tree;
         }
 
         /// <summary>Every grove's trees into one array ordered by cell, and each cell's box round its crown spheres.</summary>
@@ -247,6 +294,7 @@ namespace Ski.Game
             {
                 flat = new Tree[n + n / 4 + 256];
                 keys = new long[flat.Length];
+                kinds = new byte[flat.Length];
             }
             var k = 0;
             foreach (var group in Groves.Map.Values)
@@ -256,6 +304,7 @@ namespace Ski.Game
                     keys[k++] = ((long)Math.Floor(t.X / CellSize) << 32) | (uint)(int)Math.Floor(t.Z / CellSize);
                 }
             Array.Sort(keys, flat, 0, n);
+            for (var i = 0; i < n; i++) kinds[i] = (byte)WildTrees.VariantAt(flat[i].X, flat[i].Z);
             cellCount = 0;
             for (var i = 0; i < n;)
             {
@@ -279,7 +328,7 @@ namespace Ski.Game
 
         static void Draw(Batch b)
         {
-            if (b.Count == 0) return;
+            if (b == null || b.Count == 0) return;
             b.Buffer.SetData(b.Data, 0, 0, b.Count);
             Graphics.RenderMeshPrimitives(b.Params, b.Mesh, 0, b.Count);
         }

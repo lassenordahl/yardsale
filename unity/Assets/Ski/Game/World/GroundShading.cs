@@ -123,6 +123,7 @@ namespace Ski.Game
                 var wp = session.WorldPosition();
                 Shader.SetGlobalVector(GroundMaterial.Rider, session.WipedOut ? Vector4.zero : new Vector4((float)wp.X, (float)wp.Z, (float)dx, (float)dz));
                 Shader.SetGlobalFloat(GroundMaterial.RiderTime, (float)(session.Clock % 1000));
+                if (Mountain.Forest != null) Mountain.Forest.Skier = wp; // the trees in front of them turn see-through
             }
         }
 

@@ -248,9 +248,9 @@ namespace Ski.Game
         /// <summary>The sponsor's emblem on the snow, flags and cans.</summary>
         public static void Sponsor(Transform parent, Ski.Sim.Paint.SponsorPaint s)
         {
-            Picture(parent, "RadGoat", "Sponsor dye", "Shaders/SnowDye", s.Dye.Pos, s.Dye.Uv, s.Dye.Idx);
-            Picture(parent, "RadGoatFlag", "Sponsor flags", "Shaders/Banner", s.Flags.Pos, s.Flags.Uv, s.Flags.Idx);
-            Picture(parent, "RadGoatCan", "Sponsor cans' wraps", "Shaders/Banner", s.Cans.Pos, s.Cans.Uv, s.Cans.Idx);
+            Picture(parent, "BrownBear", "Sponsor dye", "Shaders/SnowDye", s.Dye.Pos, s.Dye.Uv, s.Dye.Idx);
+            Picture(parent, "BrownBearFlag", "Sponsor flags", "Shaders/Banner", s.Flags.Pos, s.Flags.Uv, s.Flags.Idx);
+            Picture(parent, "BrownBearCan", "Sponsor cans' wraps", "Shaders/Banner", s.Cans.Pos, s.Cans.Uv, s.Cans.Idx);
         }
 
         static readonly Dictionary<string, Material> pictures = new();

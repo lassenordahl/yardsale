@@ -1333,7 +1333,7 @@ can only be judged on the phone.
 - **Standing up off rock** puts the skier on the nearest snow with a clear way down. It used to be possible to stand up on a
   rock face and crash again, over and over.
 - **Bigger park features**: kickers 1.3 times the size every way (the same angle at the lip), boxes half as big again, a
-  taller arch. **RAD GOAT** ("gives you whiplash"), a made-up energy drink drawn by `tools/assets/sponsor.py`, has its emblem
+  taller arch. **RAD GOAT** ("gives you whiplash"; now Brown Bear, see below), a made-up energy drink drawn by `tools/assets/sponsor.py`, has its emblem
   on every take-off and box, flags at every lip, cans by the parks, and the arch and superpipe banners (it replaces FIZZBOLT).
 - New capture: `crash` (`-ski-into fence,tree,edge`), a strip of pictures of each crash.
 
@@ -1462,3 +1462,24 @@ an edge; the body does not look like racing; skis hidden in a carve; a spot on t
 frame rate there are not measured.
 
 **Needs you.** To put it on Cloudflare: `wrangler login` or an API token where the service runs, and a machine and tunnel for it.
+
+## Uneven trees that get out of the way, and Brown Bear (2026-12-25, Windows)
+
+- **Trees** (`WildTrees`, `TreeOptions.Wild`, style 41): 7C's brush, inks and snow on an uneven frame. The trunk wanders, boughs come at
+  odd heights and lengths, one side is fuller, and a stretch here and there is bare. Three of each form, and `Canopy.shader` leans
+  and swells every tree its own way (`TreeSway`). TreeGen's irregularity was the aim; none of its code was opened or used. Near 2012
+  triangles (was 2068), far 452 (was 426). The even forest is still `-ski-trees 30`.
+- **See-through** (`TreeFade`): a tree the camera looks through to the skier, or that the skier stands under, fades to 16% of its
+  foliage and eases back; its trunk and limbs stay. Only its nearest strokes are drawn, blended once, so it stays one clear picture.
+  No garbage is made.
+- **Brown Bear** ("gives you claws") replaces Rad Goat on the dye, flags, cans and both banners: two bears going for each other before a
+  low sun, our own drawing (`tools/assets/sponsor.py`, which now runs on Windows too).
+- Tests: `WildTreeTests`. Captures: `treefade` (run with `-ski-phone`) and `sponsor`.
+- Speed on an RTX 2080 at 720p, even forest and uneven, two runs each: frame p50 2.08-2.09 and 2.09 ms, GPU p50 1.75-1.79 and 1.71-1.74 ms.
+  Not measured on the iPhone: up to three times as many tree draw calls, and the fade.
+- Checked: `check fast` 306, `build`, `verify startup`, EditMode 56 of 57. `ShellEditTests.EverySignStylePrints` fails on Windows on main
+  too: the sign styles ask for Futura and Avenir Next, which only a Mac has.
+
+![the forest before and after](captures/wild-trees.jpg)
+![a tree clearing off the skier](captures/tree-fade.jpg)
+![the emblem, and a kicker in the park](captures/brown-bear.jpg)

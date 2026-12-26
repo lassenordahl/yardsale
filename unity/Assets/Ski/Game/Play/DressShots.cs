@@ -9,7 +9,7 @@ namespace Ski.Game
     /// Capture shots of the mountain's dressing beyond the web game: <c>crags</c> (a rock outcrop close by),
     /// <c>crags-far</c> (a slope of them from afar), <c>lift-bottom</c> (a loading area: pad, maze, load line, shack),
     /// <c>lift-top</c> (an unload ramp, railings and snow fences), <c>buried</c> (a cabin all under, its chimney
-    /// smoking) and <c>buried-eaves</c> (one drifted to the eaves). The skier is stood beside the thing for scale, held
+    /// smoking), <c>buried-eaves</c> (one drifted to the eaves) and <c>sponsor</c> (a park kicker with its dye, flags and can). The skier is stood beside the thing for scale, held
     /// still, and a fixed camera looks at it. <c>-ski-index</c> picks which one (crags are ordered by size), and
     /// <c>-ski-cam-turn</c> (degrees off the fall line) swings the crag shots round.
     /// </summary>
@@ -22,6 +22,7 @@ namespace Ski.Game
             ShotCapture.Shots["crags-far"] = _ => Shot("crags-far");
             ShotCapture.Shots["lift-bottom"] = _ => Shot("lift-bottom");
             ShotCapture.Shots["lift-top"] = _ => Shot("lift-top");
+            ShotCapture.Shots["sponsor"] = _ => Shot("sponsor");
             ShotCapture.Shots["buried"] = _ => Shot("buried");
             ShotCapture.Shots["buried-eaves"] = _ => Shot("buried-eaves");
         }
@@ -67,6 +68,19 @@ namespace Ski.Game
                     tx = c.X; tz = c.Z; th = Biggest(c) * (far ? .2 : .45);
                     sx = c.X + ox * (c.Radius + .5); sz = c.Z + oz * (c.Radius + .5);
                     what = $"{c.Kind} of {c.Type}, {c.Pieces.Count} pieces, {Biggest(c) / Ski.Sim.Units.Metre:0.0} m tall";
+                    break;
+                }
+                case "sponsor":
+                {
+                    if (w.Parks == null || w.Parks.List.Count == 0) { Debug.LogError("[Ski] No park on this mountain."); yield break; }
+                    var ramps = w.Parks.List[0].Ramps;
+                    var r = ramps[Math.Min(index, ramps.Count - 1)];
+                    var back = LaunchArgs.Float("-ski-cam-dist", 1.0f);
+                    (ex, ez) = (r.X + r.Dx * back, r.Z + r.Dz * back);
+                    eh = .42;
+                    (tx, tz, th) = (r.X, r.Z, .05);
+                    (sx, sz) = (r.X - r.Dx * .9, r.Z - r.Dz * .9);
+                    what = $"kicker {index} of {ramps.Count}, {w.Sponsor.CanAt.Count} cans on the mountain";
                     break;
                 }
                 case "lift-bottom":

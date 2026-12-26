@@ -1,17 +1,18 @@
 #!/usr/bin/env python3
-"""Draw the terrain parks' made-up sponsor into the PNGs the game loads: RAD GOAT, a parody of an energy drink.
+"""Draw the terrain parks' made-up sponsor into the PNGs the game loads: BROWN BEAR, a parody of an energy drink.
 
-Two goats butting heads in front of a starburst; "gives you whiplash". It is our own drawing, name, colours and
+Two bears going for each other in front of a low sun; "gives you claws". It is our own drawing, name, colours and
 slogan, and copies no real drink's mark. Writes the emblem (on white: the game stains the snow with it), the lip flag,
-the can's wrap, the park's arch and the superpipe's banner. macOS fonts; run again only if a sign changes.
+the can's wrap, the park's arch and the superpipe's banner. Impact, from macOS or Windows; run again only if a sign changes.
 """
 import math
 from pathlib import Path
 from PIL import Image, ImageDraw, ImageFont, ImageOps
 
 OUT = Path(__file__).resolve().parents[2] / "unity/Assets/Ski/Game/Resources/Textures"
-FONT = "/System/Library/Fonts/Supplemental/Impact.ttf"
-NAVY, TEAL, CREAM, ORANGE, RUST, GOLD = "#152347", "#1f8a9a", "#fff4dc", "#ee5a24", "#a93312", "#ffc531"
+FONT = next((f for f in ("/System/Library/Fonts/Supplemental/Impact.ttf", "C:/Windows/Fonts/impact.ttf") if Path(f).exists()), "Impact.ttf")
+NAVY, TEAL, CREAM, ORANGE, GOLD, RED = "#152347", "#1f8a9a", "#fff4dc", "#ee5a24", "#ffc531", "#c3271b"
+BROWN, UMBER, TAN, INK, MAW, TONGUE = "#8a4a22", "#55290f", "#b87238", "#1d1210", "#5c0f12", "#e0584a"
 
 
 def smooth(pts, n=10):
@@ -26,56 +27,75 @@ def smooth(pts, n=10):
     return out
 
 
-def goat(size):
-    """A goat charging to the right, head down, horns first; transparent round it."""
-    img = Image.new("RGBA", (size, size), (0, 0, 0, 0))
+def bear(size):
+    """A brown bear lunging to the right off its hind legs, jaws open, one paw swinging; transparent round it."""
+    big = size * 2
+    img = Image.new("RGBA", (big, big), (0, 0, 0, 0))
     d = ImageDraw.Draw(img)
 
     def shape(pts, fill, curve=True):
-        d.polygon([(x * size, y * size) for x, y in (smooth(pts) if curve else pts)], fill=fill)
+        d.polygon([(x * big, y * big) for x, y in (smooth(pts) if curve else pts)], fill=fill)
 
-    # Far legs, then the body with a high rump, then near legs driving back.
-    shape([(.27, .55), (.36, .60), (.27, .74), (.20, .90), (.13, .90), (.18, .72)], RUST)
-    shape([(.60, .58), (.70, .58), (.80, .70), (.76, .84), (.71, .84), (.72, .72)], RUST)
-    shape([(.08, .40), (.20, .28), (.38, .30), (.56, .27), (.72, .33), (.78, .46), (.70, .60), (.52, .60), (.36, .58), (.22, .62), (.10, .54)], ORANGE)
-    shape([(.12, .48), (.26, .50), (.24, .66), (.12, .80), (.10, .94), (.03, .94), (.05, .76), (.10, .64)], ORANGE)
-    shape([(.52, .52), (.66, .54), (.70, .68), (.62, .80), (.64, .92), (.57, .92), (.54, .79), (.60, .69)], ORANGE)
-    shape([(.09, .42), (.02, .30), (.03, .22), (.10, .27), (.16, .35)], ORANGE)
-    # The neck and the lowered head, a beard, an ear.
-    shape([(.60, .30), (.76, .28), (.88, .38), (.95, .52), (.92, .64), (.86, .66), (.82, .56), (.72, .56)], ORANGE)
-    shape([(.85, .60), (.92, .62), (.88, .80), (.84, .72)], CREAM)
-    shape([(.74, .40), (.66, .46), (.70, .52), (.79, .47)], RUST)
-    d.ellipse([.855 * size, .47 * size, .89 * size, .505 * size], fill=NAVY)
-    # The horn: a ridged curl from the brow over the neck.
-    curl = []
-    for k in range(40):
-        t = k / 39
-        a = math.radians(-10 - 285 * t)
-        r = .19 * (1 - .52 * t)
-        curl.append((.78 + r * math.cos(a), .27 + r * math.sin(a), .052 * (1 - .8 * t)))
-    for x, y, r in curl:
-        d.ellipse([(x - r - .012) * size, (y - r - .012) * size, (x + r + .012) * size, (y + r + .012) * size], fill=NAVY)
-    for x, y, r in curl:
-        d.ellipse([(x - r) * size, (y - r) * size, (x + r) * size, (y + r) * size], fill=CREAM)
-    for x, y, r in curl[3:32:4]:
-        a = math.atan2(y - .27, x - .78)
-        d.line([((x - r * math.cos(a)) * size, (y - r * math.sin(a)) * size), ((x + r * math.cos(a)) * size, (y + r * math.sin(a)) * size)], fill="#c9a86a", width=max(1, size // 110))
-    return img
+    def claws(tips, root, width):
+        for tip in tips:
+            dx, dy = tip[0] - root[0], tip[1] - root[1]
+            n = math.hypot(dx, dy)
+            px, py = -dy / n * width, dx / n * width
+            mx, my = tip[0] - dx * .42, tip[1] - dy * .42
+            shape([(mx + px, my + py), tip, (mx - px, my - py)], CREAM, False)
+
+    # Far side, in shadow: the hind leg stepping through, the foreleg reaching low.
+    shape([(.30, .62), (.44, .62), (.47, .74), (.44, .84), (.52, .90), (.51, .945), (.38, .945), (.35, .86), (.31, .76)], UMBER)
+    claws([(.545, .955), (.525, .965)], (.42, .92), .010)
+    shape([(.55, .42), (.68, .47), (.77, .58), (.87, .62), (.90, .67), (.86, .71), (.76, .69), (.66, .63), (.56, .58)], UMBER)
+    claws([(.945, .665), (.935, .70), (.905, .73)], (.82, .66), .011)
+    # The near hind leg, the body rising to the hump over the shoulders, a stub of a tail.
+    shape([(.09, .60), (.05, .57), (.055, .53), (.10, .53), (.14, .57)], BROWN)
+    shape([(.10, .60), (.15, .49), (.26, .40), (.37, .30), (.46, .20), (.55, .17), (.63, .20), (.68, .30), (.68, .44), (.62, .55), (.50, .63), (.40, .70), (.33, .76), (.20, .78), (.11, .71)], BROWN)
+    shape([(.11, .62), (.24, .57), (.34, .66), (.31, .78), (.235, .86), (.30, .905), (.295, .955), (.13, .955), (.115, .88), (.15, .80), (.10, .71)], BROWN)
+    claws([(.335, .958), (.318, .97), (.29, .975)], (.20, .92), .011)
+    # Fur standing up along the back and hanging off the belly.
+    for x, y, a, n in [(.20, .452, 205, .030), (.275, .385, 208, .034), (.345, .322, 210, .036), (.405, .252, 214, .038), (.465, .195, 220, .034),
+                       (.47, .645, 140, .034), (.545, .60, 135, .034)]:
+        t = math.radians(a)
+        c, e = math.cos(t), math.sin(t)
+        shape([(x - e * .034 - c * .012, y + c * .034 - e * .012), (x + c * n, y + e * n), (x + e * .034 - c * .012, y - c * .034 - e * .012)], BROWN, False)
+    # The light on the shoulder and the haunch.
+    shape([(.44, .27), (.53, .215), (.58, .25), (.55, .33), (.50, .42), (.44, .47), (.42, .37)], TAN)
+    shape([(.16, .63), (.23, .605), (.28, .66), (.25, .74), (.19, .76), (.15, .70)], TAN)
+    # The head: the lower jaw first, then the mouth, the skull and the muzzle over it.
+    shape([(.68, .30), (.77, .335), (.86, .385), (.875, .41), (.83, .425), (.74, .41), (.66, .38)], BROWN)
+    shape([(.72, .27), (.89, .275), (.855, .385), (.76, .345)], MAW, False)
+    shape([(.76, .335), (.82, .335), (.85, .375), (.80, .365)], TONGUE)
+    for x, y, tall in [(.845, .392, -.045), (.80, .372, -.022), (.77, .357, -.020)]:
+        shape([(x - .012, y), (x, y + tall), (x + .012, y)], CREAM, False)
+    shape([(.55, .22), (.60, .135), (.68, .10), (.755, .125), (.80, .175), (.88, .19), (.925, .215), (.925, .255), (.88, .275), (.79, .28), (.73, .31), (.66, .37), (.58, .34)], BROWN)
+    for x, y, tall in [(.885, .262, .052), (.845, .272, .024), (.81, .275, .022)]:
+        shape([(x - .013, y), (x, y + tall), (x + .013, y)], CREAM, False)
+    shape([(.79, .195), (.87, .20), (.90, .225), (.885, .25), (.80, .26), (.76, .24)], TAN)
+    shape([(.885, .182), (.93, .195), (.945, .222), (.915, .235), (.89, .215)], INK)
+    # A round ear laid back, the brow down over the eye.
+    shape([(.575, .165), (.555, .10), (.59, .065), (.64, .075), (.655, .125)], BROWN)
+    shape([(.593, .145), (.583, .108), (.603, .09), (.628, .10), (.633, .13)], UMBER)
+    shape([(.725, .175), (.785, .20), (.765, .218), (.735, .21)], CREAM, False)
+    d.ellipse([.748 * big, .188 * big, .770 * big, .210 * big], fill=INK)
+    shape([(.70, .148), (.80, .188), (.795, .203), (.71, .175)], INK, False)
+    # The near foreleg thrown up and forward, claws out.
+    shape([(.52, .36), (.62, .37), (.70, .44), (.79, .47), (.86, .445), (.92, .455), (.94, .50), (.91, .55), (.84, .565), (.74, .565), (.63, .54), (.53, .49)], BROWN)
+    claws([(.985, .435), (1.0, .475), (.995, .52), (.965, .56)], (.84, .505), .013)
+    shape([(.60, .42), (.68, .465), (.77, .50), (.74, .525), (.65, .51), (.585, .465)], TAN)
+    return img.resize((size, size), Image.LANCZOS)
 
 
-def burst(d, x, y, r, points=16, fill=GOLD):
-    d.polygon([(x + (r if k % 2 == 0 else r * .68) * math.cos(math.pi * k / points - math.pi / 2),
-                y + (r if k % 2 == 0 else r * .68) * math.sin(math.pi * k / points - math.pi / 2)) for k in range(2 * points)], fill=fill)
-
-
-def goats(img, x, y, w):
-    """The two goats meeting at (x, y), the pair w wide, before the burst."""
+def bears(img, x, y, w):
+    """The two bears going for each other at (x, y), the pair w wide, before a low sun with a ridge across its foot."""
     d = ImageDraw.Draw(img)
-    burst(d, x, y, w * .30)
-    g = goat(int(w * .53))
-    img.paste(g, (int(x - w * .515), int(y - g.height * .47)), g)
+    r = w * .285
+    d.ellipse([x - r, y - r * 1.02, x + r, y + r * .98], fill=GOLD)
+    g = bear(int(w * .515))
+    img.paste(g, (int(x - w * .515), int(y - g.height * .5)), g)
     m = ImageOps.mirror(g)
-    img.paste(m, (int(x - w * .015), int(y - g.height * .47)), m)
+    img.paste(m, (int(x), int(y - g.height * .5)), m)
 
 
 def text(d, x, y, s, size, fill, edge=None, width=0):
@@ -88,11 +108,11 @@ def save(img, name, size):
 
 def emblem():
     img = Image.new("RGB", (2048, 2048), "white")
-    goats(img, 1024, 760, 1960)
+    bears(img, 1024, 760, 1960)
     d = ImageDraw.Draw(img)
-    text(d, 1024, 1500, "RAD GOAT", 520, NAVY)
-    text(d, 1024, 1850, "GIVES YOU WHIPLASH", 200, ORANGE)
-    save(img, "RadGoat", (512, 512))
+    text(d, 1024, 1500, "BROWN BEAR", 384, RED)
+    text(d, 1024, 1850, "GIVES YOU CLAWS", 210, NAVY)
+    save(img, "BrownBear", (512, 512))
 
 
 def banner(name, small):
@@ -100,9 +120,9 @@ def banner(name, small):
     d = ImageDraw.Draw(img)
     d.rectangle([0, 0, 2048, 26], fill=GOLD)
     d.rectangle([0, 486, 2048, 512], fill=ORANGE)
-    goats(img, 400, 262, 720)
-    text(d, 1400, 205, "RAD GOAT", 290, CREAM)
-    text(d, 1400, 412, small, 112, GOLD)
+    bears(img, 400, 262, 720)
+    text(d, 1408, 205, "BROWN BEAR", 226, CREAM)
+    text(d, 1408, 412, small, 112, GOLD)
     save(img, name, (1024, 256))
 
 
@@ -111,10 +131,10 @@ def flag():
     d = ImageDraw.Draw(img)
     d.polygon([(0, 1500), (768, 1250), (768, 2048), (0, 2048)], fill=ORANGE)
     d.polygon([(0, 1440), (768, 1190), (768, 1250), (0, 1500)], fill=GOLD)
-    goats(img, 384, 360, 740)
-    text(d, 384, 800, "RAD", 400, CREAM)
-    text(d, 384, 1700, "GOAT", 340, CREAM)
-    save(img, "RadGoatFlag", (384, 1024))
+    bears(img, 384, 360, 740)
+    text(d, 384, 800, "BROWN", 236, CREAM)
+    text(d, 384, 1700, "BEAR", 340, CREAM)
+    save(img, "BrownBearFlag", (384, 1024))
 
 
 def can():
@@ -130,16 +150,16 @@ def can():
     d.rectangle([0, 1918, 4096, 1958], fill=GOLD)
     for k in range(4):
         x = k * 1024 + 512
-        goats(img, x, 640, 940)
-        text(d, x, 1150, "RAD", 380, CREAM)
-        text(d, x, 1530, "GOAT", 380, CREAM)
-        text(d, x, 1800, "GIVES YOU WHIPLASH", 100, GOLD)
-    save(img, "RadGoatCan", (1024, 512))
+        bears(img, x, 640, 940)
+        text(d, x, 1150, "BROWN", 322, CREAM)
+        text(d, x, 1530, "BEAR", 400, CREAM)
+        text(d, x, 1800, "GIVES YOU CLAWS", 100, GOLD)
+    save(img, "BrownBearCan", (1024, 512))
 
 
 if __name__ == "__main__":
     emblem()
-    banner("PipeBanner", "GIVES YOU WHIPLASH")
+    banner("PipeBanner", "GIVES YOU CLAWS")
     banner("ParkBanner", "TERRAIN PARK")
     flag()
     can()

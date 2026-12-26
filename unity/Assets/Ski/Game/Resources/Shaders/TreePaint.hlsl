@@ -17,7 +17,7 @@ float2 TreeMask(float4 e)
 {
     float kind = floor(e.z), seed = frac(e.z) * 91., u = e.x, v = e.y;
     float fine = saturate(1.6 - 14. * fwidth(v)); // gone when a needle is thinner than a pixel
-    if (kind < 2.) return float2(1, 0);
+    if (kind < 2. || kind >= 6.) return float2(1, 0);
     if (kind < 3.) // needles: a feather, its barbs swept to the tip, each with its own length
     {
         float along = (v - .42 * abs(u)) * 13. + seed;
@@ -56,6 +56,7 @@ float3 TreeStroke(float4 e, float3 wash, float3 p, float3 n, float3 sun, float l
 {
     float2 mask = TreeMask(e);
     float kind = floor(e.z), seed = frac(e.z);
+    if (kind >= 6.) kind = 1.; // bark: painted as any solid is
     if (kind >= 2.) clip(mask.x);
     // Brush marks that follow the crown: long down its slope, short around it.
     float around = atan2(p.z, p.x) * 5., r = length(p.xz);

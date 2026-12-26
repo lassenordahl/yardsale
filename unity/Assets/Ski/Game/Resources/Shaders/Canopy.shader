@@ -1,11 +1,15 @@
 // The forest (trees.mjs canopy over glade/sculpted.mjs spruceMaterial), drawn instanced from a structured buffer: one
 // draw per form and detail level. Each instance is (x, y, z, h) and (yaw, width, light, blend) in mountain units; the
 // near level morphs toward the far one by blend (low_* attributes in TEXCOORD1..3) before they switch, as the web does.
+// A tree between the camera and the skier (TreeFade) carries how much of its foliage is left on top of its blend: it is
+// drawn twice, its bark here as ever and its foliage by a second material (_Fading), see-through: first into depth alone,
+// so only the strokes nearest the eye show, then blended once.
 // Lighting is the web shader's, in the mountain's own frame. three writes a ShaderMaterial's colour straight to the
 // sRGB canvas, so it is converted to linear here for URP's sRGB target to turn back.
 Shader "Ski/Canopy"
 {
-    Properties { _Larch ("Larch", Float) = 0 _Painted ("Painted strokes", Float) = 0 _CullMode ("Cull", Float) = 2 }
+    Properties { _Larch ("Larch", Float) = 0 _Painted ("Painted strokes", Float) = 0 _CullMode ("Cull", Float) = 2
+        _Sway ("Each leans its own way", Float) = 0 _Fading ("See-through foliage", Float) = 0 _Src ("Source blend", Float) = 1 _Dst ("Target blend", Float) = 0 }
     SubShader
     {
         Tags { "RenderType" = "Opaque" "RenderPipeline" = "UniversalPipeline" "Queue" = "Geometry" }
@@ -18,7 +22,7 @@ Shader "Ski/Canopy"
         struct Tree { float4 a; float4 b; };
         StructuredBuffer<Tree> _Trees;
         CBUFFER_START(UnityPerMaterial)
-            float _Larch, _Painted, _CullMode;
+            float _Larch, _Painted, _CullMode, _Sway, _Fading, _Src, _Dst;
         CBUFFER_END
 
         struct Attributes
@@ -28,6 +32,23 @@ Shader "Ski/Canopy"
             float4 extra : TEXCOORD4; // TreeKit's: u across, v along, what it is painted with + a seed, snow
             uint id : SV_InstanceID;
         };
+
+        #include "TreePaint.hlsl"
+        // b.w: the blend toward the far level, plus two for every 255th of its foliage left (none: all of it).
+        float Blend(Tree t) { return t.b.w - 2. * floor(t.b.w * .5); }
+        float Left(Tree t) { float k = floor(t.b.w * .5); return k > 0. ? k / 255. : 1.; }
+        // Is this vertex another material's to draw? Bark stays with the solid trees.
+        bool Elsewhere(Tree t, float4 extra) { return t.b.w >= 2. && (extra.z >= 6.) == (_Fading > .5); }
+        // Every tree leans a little and is fuller on one side, by where it stands: nothing at the trunk's foot.
+        float3 TreeSway(Tree t, float3 p)
+        {
+            float2 at = t.a.xz * 97.;
+            float2 fuller = float2(TreeHash(at), TreeHash(at + 17.3)) * 2. - 1., lean = float2(TreeHash(at + 41.9), TreeHash(at + 73.1)) * 2. - 1.;
+            float up = max(p.y, 0.);
+            p.xz *= 1. + _Sway * clamp(1.2 * dot(fuller, p.xz), -.24, .28);
+            p.xz += _Sway * .10 * lean * up * up;
+            return p;
+        }
 
         // Mountain point of a local tree vertex, and the rotation it went through.
         float3 Place(Tree t, float3 local, out float c, out float s)
@@ -39,49 +60,49 @@ Shader "Ski/Canopy"
             return float3(t.a.x, t.a.y, t.a.z) + r;
         }
         float3 ToScene(float3 m) { return float3(m.x, m.y, -m.z) / Metre; }
-        #include "TreePaint.hlsl"
+        float3 Local(Tree t, Attributes v) { return TreeSway(t, lerp(v.position, v.lowPosition, Blend(t))); }
         ENDHLSL
 
         Pass
         {
-            Name "Canopy"
-            Tags { "LightMode" = "UniversalForward" }
+            // Only the fading material draws this one (Forest turns it off on the others).
+            Name "Fading depth"
+            Tags { "LightMode" = "SRPDefaultUnlit" }
+            ZWrite On ColorMask 0 Offset 1, 1
             HLSLPROGRAM
             #pragma vertex vert
             #pragma fragment frag
             #pragma target 4.5
-            struct Varyings { float4 positionCS : SV_POSITION; float3 wash : TEXCOORD0; float3 n : TEXCOORD1; float3 p : TEXCOORD2; float lit : TEXCOORD3; float3 world : TEXCOORD4; float4 extra : TEXCOORD5; };
-
-            Varyings vert(Attributes v)
+            struct Cut { float4 positionCS : SV_POSITION; float4 extra : TEXCOORD0; };
+            Cut vert(Attributes v)
             {
                 Tree t = _Trees[v.id];
-                float blend = t.b.w;
-                float3 local = lerp(v.position, v.lowPosition, blend);
-                float3 axis = lerp(v.normal, v.lowNormal, blend);
                 float c, s;
-                float3 world = Place(t, local, c, s);
-                world.y -= 0; // the sink is already in a.y
-                Varyings o;
-                o.positionCS = TransformWorldToHClip(ToScene(world));
-                o.wash = lerp(v.paint, v.lowPaint, blend);
-                // p = mat3(instanceMatrix) * position / scale: rotated, widened, normalized by h*width.
-                float3 q = local * float3(t.b.y, 1, t.b.y) / t.b.y;
-                o.p = float3(q.x * c + q.z * s, q.y, -q.x * s + q.z * c);
-                float3 nq = axis * float3(t.b.y, 1, t.b.y);
-                o.n = float3(nq.x * c + nq.z * s, nq.y, -nq.x * s + nq.z * c);
-                o.lit = t.b.z;
-                o.world = world;
-                o.extra = v.extra;
+                Cut o; o.positionCS = TransformWorldToHClip(ToScene(Place(t, Local(t, v), c, s))); o.extra = v.extra;
+                if (Elsewhere(t, v.extra)) o.positionCS = float4(0, 0, 0, 1);
                 return o;
             }
+            half4 frag(Cut i) : SV_Target { TreeCut(i.extra); return 0; }
+            ENDHLSL
+        }
+        Pass
+        {
+            Name "Canopy"
+            Tags { "LightMode" = "UniversalForward" }
+            Blend [_Src] [_Dst]
+            HLSLPROGRAM
+            #pragma vertex vert
+            #pragma fragment frag
+            #pragma target 4.5
+            struct Varyings { float4 positionCS : SV_POSITION; float3 wash : TEXCOORD0; float3 n : TEXCOORD1; float3 p : TEXCOORD2; float lit : TEXCOORD3; float3 world : TEXCOORD4; float4 extra : TEXCOORD5; nointerpolation float left : TEXCOORD6; };
 
-            half4 frag(Varyings i) : SV_Target
+            float3 Paint(Varyings i)
             {
                 float3 sun = normalize(float3(.90, .81, -.44));
                 float3 wash = i.wash;
                 float3 p = i.p;
                 [branch] if (_Painted > .5 && i.extra.z >= 1.)
-                    return half4(TreeStroke(i.extra, wash, p, normalize(i.n), sun, i.lit), 1);
+                    return TreeStroke(i.extra, wash, p, normalize(i.n), sun, i.lit);
                 [branch] if (_Painted > .5)
                 {
                     // Playtest 3's trees (PaintedTrees): strokes of colour, lit as the cabins are (Painted.shader's map
@@ -97,7 +118,7 @@ Shader "Ski/Canopy"
                     c *= lerp(float3(.42, .53, .80), float3(1.05, 1.01, .94), sunlit);
                     // Snow light comes up under the skirts.
                     c = lerp(c, lerp(float3(.16, .27, .50), float3(.55, .66, .80), sunlit), .22 * (1. - smoothstep(.02, .26, p.y)));
-                    return half4(saturate(c), 1);
+                    return saturate(c);
                 }
                 float diffuse = dot(normalize(i.n), sun);
                 float key = dot(normalize(float3(p.x, .032, p.z)), sun);
@@ -119,8 +140,35 @@ Shader "Ski/Canopy"
                 color = lerp(cool, day, i.lit) * (.93 + .07 * wash.y);
                 color = lerp(color, lerp(float3(.42, .56, .74), float3(.8, .86, .92), i.lit), .18 * foot);
                 color += fleck * .025;
-                return half4(SRGBToLinear(saturate(color)), 1);
+                return SRGBToLinear(saturate(color));
             }
+
+            Varyings vert(Attributes v)
+            {
+                Tree t = _Trees[v.id];
+                float blend = Blend(t);
+                float3 local = Local(t, v);
+                float3 axis = lerp(v.normal, v.lowNormal, blend);
+                float c, s;
+                float3 world = Place(t, local, c, s);
+                world.y -= 0; // the sink is already in a.y
+                Varyings o;
+                o.positionCS = TransformWorldToHClip(ToScene(world));
+                o.wash = lerp(v.paint, v.lowPaint, blend);
+                // p = mat3(instanceMatrix) * position / scale: rotated, widened, normalized by h*width.
+                float3 q = local * float3(t.b.y, 1, t.b.y) / t.b.y;
+                o.p = float3(q.x * c + q.z * s, q.y, -q.x * s + q.z * c);
+                float3 nq = axis * float3(t.b.y, 1, t.b.y);
+                o.n = float3(nq.x * c + nq.z * s, nq.y, -nq.x * s + nq.z * c);
+                o.lit = t.b.z;
+                o.world = world;
+                o.extra = v.extra;
+                o.left = Left(t);
+                if (Elsewhere(t, v.extra)) o.positionCS = float4(0, 0, 0, 1);
+                return o;
+            }
+
+            half4 frag(Varyings i) : SV_Target { return half4(Paint(i), i.left); }
             ENDHLSL
         }
         Pass
@@ -139,7 +187,7 @@ Shader "Ski/Canopy"
             {
                 Tree t = _Trees[v.id];
                 float c, s;
-                float3 world = ToScene(Place(t, lerp(v.position, v.lowPosition, t.b.w), c, s));
+                float3 world = ToScene(Place(t, Local(t, v), c, s));
                 float4 h = TransformWorldToHClip(ApplyShadowBias(world, float3(0, 1, 0), _LightDirection));
                 #if UNITY_REVERSED_Z
                 h.z = min(h.z, UNITY_NEAR_CLIP_VALUE);
@@ -165,7 +213,9 @@ Shader "Ski/Canopy"
             {
                 Tree t = _Trees[v.id];
                 float c, s;
-                Cut o; o.positionCS = TransformWorldToHClip(ToScene(Place(t, lerp(v.position, v.lowPosition, t.b.w), c, s))); o.extra = v.extra; return o;
+                Cut o; o.positionCS = TransformWorldToHClip(ToScene(Place(t, Local(t, v), c, s))); o.extra = v.extra;
+                if (Elsewhere(t, v.extra)) o.positionCS = float4(0, 0, 0, 1);
+                return o;
             }
             half frag(Cut i) : SV_Target { TreeCut(i.extra); return 0; }
             ENDHLSL
