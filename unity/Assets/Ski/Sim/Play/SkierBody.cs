@@ -117,7 +117,7 @@ namespace Ski.Sim.Play
         {
             b.Grounded = a.Grounded; b.Speed = a.Speed; b.Edge = a.Edge; b.TurnSign = a.TurnSign; b.Sink = a.Sink; b.Slide = a.Slide; b.Skid = a.Skid;
             b.Beta = a.Beta; b.Pushing = a.Pushing; b.SkatePhase = a.SkatePhase; b.Poling = a.Poling; b.Tuck = a.Tuck; b.CrouchTime = a.CrouchTime; b.Charge = a.Charge; b.Spring = a.Spring; b.AskedSide = a.AskedSide; b.AskedT = a.AskedT;
-            b.LandT = a.LandT; b.Landing = a.Landing; b.FirstOff = a.FirstOff; b.PlantT = a.PlantT; b.PlantSide = a.PlantSide; b.Hop = a.Hop; b.Stumble = a.Stumble; b.Backseat = a.Backseat; b.SpinRate = a.SpinRate; b.Legs = a.Legs; b.YawRate = a.YawRate; b.Snow = a.Snow; b.Hard = a.Hard; b.AirTime = a.AirTime; b.Load = a.Load;
+            b.LandT = a.LandT; b.Landing = a.Landing; b.FirstOff = a.FirstOff; b.PlantT = a.PlantT; b.PlantSide = a.PlantSide; b.Hop = a.Hop; b.TurnT = a.TurnT; b.LastTurn = a.LastTurn; b.Rhythm = a.Rhythm; b.Stumble = a.Stumble; b.Backseat = a.Backseat; b.SpinRate = a.SpinRate; b.Legs = a.Legs; b.YawRate = a.YawRate; b.Snow = a.Snow; b.Hard = a.Hard; b.AirTime = a.AirTime; b.Load = a.Load;
         }
 
         static double Clamp(double x, double a, double b) => x < a ? a : x > b ? b : x;

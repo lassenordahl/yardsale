@@ -65,9 +65,12 @@ namespace Ski.Sim.Pose
         public readonly Vec[] J = new Vec[Skeleton.JointCount];
         /// <summary>Stand as racers do (playtest 14; false: the baseline's poses alone): <see cref="RaceStance"/>.</summary>
         public bool Racing;
-        double _race, _tilt, _rise;
+        double _race, _tilt, _rise, _deep;
+        bool _leftInside;
+        const int LeftHand = PowderTurn.Outside, RightHand = PowderTurn.Inside;
+        readonly double[] _turnAt = new double[PowderTurn.Count], _turnTo = new double[PowderTurn.Count];
         /// <summary>How clear of the snow the hips, a knee and a hand are kept in a turn (m).</summary>
-        const double HipsClear = .19, KneeClear = .10, HandClear = .07;
+        const double HipsClear = .19, KneeClear = .10, HandClear = .07, HipsSink = .11;
 
         /// <summary>How far the upper body was lowered to keep the legs in reach, plus the squat.</summary>
         public double Drop;
@@ -210,7 +213,7 @@ namespace Ski.Sim.Pose
             {
                 Ready(s, dt, cue);
                 // Both feet on the snow, a boot apart, wider the further over; the inside one leads.
-                width += (0.27 + 0.12 * Math.Abs(_tilt) - width) * _race;
+                width += (0.27 - .05 * _deep + 0.12 * (1 - .6 * _deep) * Math.Abs(_tilt) - width) * _race;
                 lead += (0.2 * _tilt - lead) * _race;
                 lift *= 1 - _race;
             }
@@ -246,7 +249,7 @@ namespace Ski.Sim.Pose
             else if (s.PlantT > 0)
             {
                 // Reaching out ahead to plant the pole, then past it.
-                double t = 1 - s.PlantT / Rider.PlantFor, by = .9 * Math.Sin(Math.PI * Clamp(t, 0, 1)), at = -s.PlantSide;
+                double t = 1 - s.PlantT / Rider.PlantFor, by = .9 * (1 - _deep) * Math.Sin(Math.PI * Clamp(t, 0, 1)), at = -s.PlantSide;
                 Arm(at > 0, new Vec(.42 * at, -.32, .85 - .7 * t), by);
             }
             else if (s.Landing > .05) { Arm(true, new Vec(.75, .1, .45), .8 * s.Landing); Arm(false, new Vec(-.75, .1, .45), .8 * s.Landing); }
@@ -275,7 +278,7 @@ namespace Ski.Sim.Pose
             double SnowAt(Vec a) => footLift(true, a) - AnkleHeight + s.Sink;
             if (clear)
             {
-                var need = Math.Max(0, SnowAt(J[Skeleton.Pelvis]) + HipsClear - J[Skeleton.Pelvis].Y);
+                var need = Math.Max(0, SnowAt(J[Skeleton.Pelvis]) + HipsClear - HipsSink * _deep - J[Skeleton.Pelvis].Y);
                 _rise = need > _rise ? need : _rise + (need - _rise) * (1 - Math.Exp(-dt / .15));
                 foreach (var k in Upper) J[k].Y += _rise;
             }
@@ -318,7 +321,7 @@ namespace Ski.Sim.Pose
                     // A knee laid into the snow comes up round the line from hip to foot, as far as it must.
                     var over = new Vec(0, 1, 0).AddScaled(axis, -axis.Y);
                     if (over.LengthSq > 1e-6)
-                        for (var k = 1; k <= 5 && J[kn].Y < SnowAt(J[kn]) + KneeClear; k++)
+                        for (var k = 1; k <= 5 && J[kn].Y < SnowAt(J[kn]) + KneeClear - (s.Sink + KneeClear) * _deep; k++) // in deep snow, under it is where they are
                             J[kn] = hip.AddScaled(axis, a).AddScaled((o * (1 - k * .2)).AddScaled(over.Normalized, k * .2).Normalized, r);
                 }
                 J[to] = new Vec(ankle.X, ankle.Y, ankle.Z + Skeleton.Foot);
@@ -343,11 +346,21 @@ namespace Ski.Sim.Pose
         /// <summary>How much of a racer's stance to take this frame, and how far over: as far as the turn's own pull holds a skier up.</summary>
         void Ready(RiderState s, double dt, in GateCue? cue)
         {
-            var on = !s.Grounded ? 0 : Smooth(2.5, 8, s.Speed) * (1 - .8 * s.Slide) * (1 - Clamp(s.Skid - .3, 0, .6)) * (1 - Clamp(s.Stumble * 1.5, 0, 1))
+            var on = !s.Grounded ? 0 : Smooth(2.5, 8, s.Speed) * (1 - .8 * s.Slide) * (1 - Clamp(s.Skid - .3, 0, .6) * (1 - _deep)) * (1 - Clamp(s.Stumble * 1.5, 0, 1))
                 * (1 - Clamp(Math.Abs(s.Backseat), 0, 1)) * (1 - s.Pushing) * (1 - s.Poling) * (1 - (cue is { } g ? .9 * Clamp(g.W, 0, 1) : 0));
             _race += (on - _race) * (1 - Math.Exp(-dt / (on > _race ? .12 : .06)));
             var over = s.Grounded ? Clamp(Math.Atan(s.YawRate * s.Speed / 11) - .22 * s.Edge - .12 * s.Hard * Math.Sign(s.Edge), -1.0, 1.0) : 0;
-            _tilt += (over - _tilt) * (1 - Math.Exp(-dt / .07));
+            _tilt += (over - _tilt) * (1 - Math.Exp(-dt / (.07 + .03 * _deep)));
+            // Turning in deep snow is a thing of its own.
+            var soft = s.Grounded && s.CrouchTime <= 0 ? (1 - Smooth(.1, .5, s.Snow.Firm)) * Smooth(.1, .3, s.Snow.Depth) * (1 - s.Tuck) * (1 - s.Charge) : 0;
+            var turns = Math.Abs(s.Edge) > .12 && soft > 0;
+            _deep += ((turns ? soft : 0) - _deep) * (1 - Math.Exp(-dt / (turns ? .15 : soft > 0 ? .5 : .1)));
+            PowderTurn.At(PowderTurn.Phase(s.TurnT, s.LastTurn, s.Rhythm), _turnTo);
+            // The hands are followed as left and right, or they would jump as inside and outside change places.
+            if (turns) _leftInside = s.Edge < 0;
+            if (_leftInside)
+                for (var k = 0; k < 3; k++) (_turnTo[LeftHand + k], _turnTo[RightHand + k]) = (_turnTo[RightHand + k], _turnTo[LeftHand + k]);
+            for (var k = 0; k < _turnAt.Length; k++) _turnAt[k] += (_turnTo[k] - _turnAt[k]) * (_deep < .02 ? 1 : 1 - Math.Exp(-dt / .07));
         }
 
         static Vec Unit(double x, double y, double z) => new Vec(x, y, z).Normalized;
@@ -365,9 +378,12 @@ namespace Ski.Sim.Pose
             // The legs: bent between turns, long on the outside of one.
             var stand = .90 - .10 * firm;
             var leg = Leg * Clamp(stand + (.955 - stand) * far - .20 * tuck - .16 * wind, .5, .97);
-            var give = Clamp(squat - .2 * s.Charge, -.1, .3) * .8;
+            leg += (Leg * _turnAt[PowderTurn.Leg] - leg) * _deep;
+            var give = Clamp(squat - .2 * s.Charge, -.1, .3) * .8 * (1 - .8 * _deep);
             // No further over than keeps the hips out of the snow the skis have sunk into.
-            var room = Math.Acos(Clamp((HipsClear + .06 + s.Sink + Math.Max(0, give)) / leg, 0, 1));
+            var room = Math.Acos(Clamp((HipsClear - HipsSink * _deep + .06 + s.Sink * (1 - .8 * _deep) + Math.Max(0, give)) / leg, 0, 1));
+            // Nor, in deep snow, than a skier goes at this point of the turn.
+            room = Math.Min(room, 1.2 + (_turnAt[PowderTurn.Lean] - 1.2) * _deep);
             over = Clamp(over, -room, room);
             var back = -.07 - .09 * firm - .12 * tuck - .10 * wind;
             double roll = over * .5, turn = over * .38;
@@ -383,7 +399,8 @@ namespace Ski.Sim.Pose
             // What the legs take up of the bumps; the turn's own squat is in the stance.
             pelvis.Y -= give;
             var bend = .42 + .36 * firm + .55 * tuck + .2 * wind - .12 * far;
-            var up = over * .32;
+            bend += (_turnAt[PowderTurn.Bend] - bend) * _deep;
+            var up = over * (.32 + (_turnAt[PowderTurn.Back] - .32) * _deep);
             var spine = Unit(Math.Sin(up) * Math.Cos(bend) - Math.Sin(turn) * Math.Sin(bend), Math.Cos(up) * Math.Cos(bend), Math.Sin(bend) * Math.Cos(turn));
             var hips = Unit(Math.Cos(turn) * Math.Cos(roll), -Math.Sin(roll), Math.Sin(turn));
             var neck = pelvis.AddScaled(spine, Skeleton.Spine);
@@ -404,6 +421,12 @@ namespace Ski.Sim.Pose
                 var inside = Math.Max(0, side * over);
                 var hand = shoulder.AddScaled(across, side * (.17 - .27 * tuck)).AddScaled(ahead, .36 + .08 * tuck);
                 hand.Y += -.27 + .14 * inside + .16 * tuck;
+                if (_deep > .01)
+                {
+                    var tall = Skeleton.Spine * Math.Cos(bend);
+                    var at = side > 0 ? LeftHand : RightHand;
+                    hand += (new Vec(neck.X + side * tall * _turnAt[at], neck.Y - tall * _turnAt[at + 1], neck.Z + _turnAt[at + 2]) - hand) * _deep;
+                }
                 var reach = hand - shoulder;
                 var d = Math.Min(reach.Length, (Skeleton.UpperArm + Skeleton.ForeArm) * .97);
                 reach = reach.Normalized;
@@ -418,7 +441,7 @@ namespace Ski.Sim.Pose
 
         public void Reset()
         {
-            _race = _tilt = _rise = 0;
+            _race = _tilt = _rise = _deep = 0;
             _shown = null;
             _release = 0;
             _wasTurning = false;

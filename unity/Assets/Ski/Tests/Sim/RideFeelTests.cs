@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Linq;
 using NUnit.Framework;
 using Ski.Sim.Play;
+using Ski.Sim.Pose;
 using Ski.Sim.Ride;
 using static Ski.Sim.Ride.Strips;
 
@@ -59,6 +60,49 @@ namespace Ski.Tests.Sim
             Console.WriteLine($"groomed: race {race:0.0} m/s, downhill {down:0.0}; deep: race {raceDeep:0.0}, downhill {downDeep:0.0}");
             Assert.Greater(down, 1.3 * race);
             Assert.AreEqual(raceDeep, downDeep, .15 * raceDeep, "as heavy as they are in powder");
+        }
+
+        /// <summary>The powder turn is a real skier's, measured from film (<see cref="PowderTurn"/>): folded between turns, long in the middle of one.</summary>
+        [TestCase("powder", .95)]
+        [TestCase("allMountain", .95)]
+        [TestCase("powder", 1.3)]
+        public void APowderTurnFoldsThenPushesOutLong(string ski, double turn)
+        {
+            var rider = new Rider(Plane(24, Deep), new Feel(), Skis.Get(ski)) { Tune = RideTuning.Owner() };
+            rider.Reset(0, 0, 0, 9);
+            var body = new Animator(PoseLibrary.Parse(System.IO.File.ReadAllText(Goldens.Path_("pose-library.json")))) { Racing = true };
+            var j = body.J;
+            double mid = 0, change = 9, steepest = 0, level = 0;
+            var last = new Vec[Skeleton.JointCount];
+            var jump = 0.0;
+            var where = "";
+            for (var n = 0; n * Dt < 12; n++)
+            {
+                double t = n * Dt, u = t / turn % 1, side = (int)(t / turn) % 2 == 0 ? 1 : -1;
+                rider.Step(new RideInput { Steer = side }, Dt);
+                var s = rider.State;
+                body.Update(s, ski, Dt, (_, _) => 0, new Vec(0, 1, 0));
+                double leg = 0;
+                for (var k = 0; k < 2; k++) leg = Math.Max(leg, j[Skeleton.LHip + k].DistanceTo(j[Skeleton.LAnkle + k]) / (Skeleton.Thigh + Skeleton.Shin));
+                var feet = (j[Skeleton.LAnkle] + j[Skeleton.RAnkle]) * .5;
+                var legs = j[Skeleton.Pelvis] - feet;
+                var lean = Math.Atan2(legs.X, legs.Y) * 180 / Math.PI;
+                if (t > 8)
+                {
+                    for (var k = 0; k < last.Length; k++) if (last[k].DistanceTo(j[k]) > jump) (jump, where) = (last[k].DistanceTo(j[k]), $"{Skeleton.Joints[k]} at {u:0.00}");
+                    if (u is > .45 and < .6) { mid = Math.Max(mid, leg); steepest = Math.Max(steepest, Math.Abs(lean)); level = Math.Abs(j[Skeleton.LWrist].Y - j[Skeleton.RWrist].Y); }
+                    if (u is < .15 or > .85) change = Math.Min(change, leg);
+                }
+                for (var k = 0; k < last.Length; k++) last[k] = j[k];
+                if (t >= 8 * turn && t < 9 * turn + Dt && n % 6 == 0)
+                    Console.WriteLine($"J {u:0.00} sink {s.Sink:0.00} leg {leg:0.00} lean {lean:0} " + string.Join(" ", j.Select(p => $"{p.X:0.000},{p.Y:0.000},{p.Z:0.000}")));
+            }
+            Console.WriteLine($"{ski} {turn}: leg {change:0.00} between turns and {mid:0.00} in the middle, {steepest:0} degrees over, hands {level:0.00} m apart in height, {jump:0.000} m a frame at most ({where})");
+            Assert.Less(change, .68, "knees up between turns");
+            Assert.Greater(mid, .85, "and long in the middle of one");
+            Assert.That(steepest, Is.InRange(18, 50));
+            Assert.Greater(level, .2, "one hand by the snow, the other out high");
+            Assert.Less(jump, .13, "nothing snaps");
         }
 
         // --- in the air ---

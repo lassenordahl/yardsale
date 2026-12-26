@@ -112,7 +112,7 @@ namespace Ski.Tests.Sim
             var session = new SkiSession(ground);
             session.Body = new SkierBody(session, PoseGoldenTests.Library(), SkiMeshes.Parse(System.IO.File.ReadAllText(Goldens.Path_("ski-meshes.json"))));
             session.Drop("Course");
-            double low = 9, stretched = 0, raced = 0;
+            double low = 9, knee = 9, stretched = 0, raced = 0;
             var j = session.Body.Joints;
             double Bone(int a, int b) => Math.Sqrt(Math.Pow(j[a].X - j[b].X, 2) + Math.Pow(j[a].Y - j[b].Y, 2) + Math.Pow(j[a].Z - j[b].Z, 2));
             for (var i = 0; i < 60 * 14 && !session.WipedOut; i++)
@@ -123,7 +123,9 @@ namespace Ski.Tests.Sim
                 foreach (var k in new[] { Skeleton.LKnee, Skeleton.RKnee, Skeleton.Pelvis, Skeleton.LWrist, Skeleton.RWrist, Skeleton.LShoulder, Skeleton.RShoulder })
                 {
                     var over = j[k].Y - ground.SurfaceY(j[k].X * M, j[k].Z * M) / M;
-                    low = Math.Min(low, over);
+                    // The knees fold down into deep powder, as a skier's do (PowderTurn); on anything firmer they stay out with the rest.
+                    if ((k == Skeleton.LKnee || k == Skeleton.RKnee) && session.S.Sink > .15) knee = Math.Min(knee, over);
+                    else low = Math.Min(low, over);
                 }
                 foreach (var (a, b, l) in new[] { (Skeleton.LHip, Skeleton.LKnee, Skeleton.Thigh), (Skeleton.RHip, Skeleton.RKnee, Skeleton.Thigh), (Skeleton.LKnee, Skeleton.LAnkle, Skeleton.Shin),
                     (Skeleton.RKnee, Skeleton.RAnkle, Skeleton.Shin), (Skeleton.LShoulder, Skeleton.LElbow, Skeleton.UpperArm), (Skeleton.RElbow, Skeleton.RWrist, Skeleton.ForeArm), (Skeleton.Pelvis, Skeleton.Neck, Skeleton.Spine) })
@@ -133,9 +135,10 @@ namespace Ski.Tests.Sim
                 }
                 raced = Math.Max(raced, session.S.Speed);
             }
-            Console.WriteLine($"lowest joint {low:0.00} m over the snow, bones off by {stretched * 100:0}% at most, up to {raced:0.0} m/s");
+            Console.WriteLine($"lowest joint {low:0.00} m over the snow, a knee in powder {knee:0.00} m, bones off by {stretched * 100:0}% at most, up to {raced:0.0} m/s");
             // Before: 24 cm under. A knee may brush the top of the deepest powder.
             Assert.That(low, Is.GreaterThan(-.07), "nothing but the feet goes under");
+            Assert.That(knee, Is.GreaterThan(-.3), "and a knee no further than a turn in powder takes it");
             Assert.That(stretched, Is.LessThan(.18));
         }
 

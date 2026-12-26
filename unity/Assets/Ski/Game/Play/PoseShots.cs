@@ -10,7 +10,44 @@ namespace Ski.Game
     public static class PoseShots
     {
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.BeforeSceneLoad)]
-        public static void Register() => ShotCapture.Shots["pose"] = c => Poses(c.Output);
+        public static void Register()
+        {
+            ShotCapture.Shots["pose"] = c => Poses(c.Output);
+            ShotCapture.Shots["powderpose"] = c => Powder(c.Output);
+        }
+
+        /// <summary>The <c>powderpose</c> capture: even turns down the powder on powder skis (<c>-ski-ski</c>), close by at tenths of one turn, from in
+        /// front as the film that <see cref="Ski.Sim.Pose.PowderTurn"/> was measured from, from the side, and as the game sees it.</summary>
+        static IEnumerator Powder(string output)
+        {
+            const int turn = 57;
+            SkiGame game = null;
+            HeldKeys held = default;
+            yield return HudShots.Start(_ => held, g => { game = g; g.Session.Rider.Ski = Skis.Get(LaunchArgs.Value("-ski-ski") ?? "powder"); });
+            if (game == null) yield break;
+            game.Session.Drop(LaunchArgs.Value("-ski-only") ?? "Powder");
+            var start = Time.realtimeSinceStartup;
+            while (!game.Mountain.TilesReady && Time.realtimeSinceStartup - start < 60) yield return null;
+            var cam = game.Chase.Cam;
+            for (var n = 0; n <= 4 * turn; n++)
+            {
+                held = (n / turn) % 2 == 0 ? new HeldKeys { Left = true } : new HeldKeys { Right = true };
+                game.FixedDt = 1.0 / 60;
+                var next = game.Frames + 1;
+                while (game.Frames < next) yield return null;
+                if (n < 3 * turn || (n - 3 * turn) % (turn / 5) != 0) continue;
+                game.FixedDt = 1e-9;
+                foreach (var (view, tilt, orbit, far) in new[] { ("front", 12.0, 0.0, .8), ("side", 12.0, 75.0, .8), ("game", CameraSettings.OwnerTilt, 0.0, 1.6) })
+                {
+                    (cam.Tilt, cam.Orbit) = (tilt, orbit);
+                    game.Chase.Distance = cam.Distance = far;
+                    yield return null;
+                    yield return HudShots.Picture(output, $"{(n - 3 * turn) / (turn / 5) * 2:00}-{view}");
+                }
+            }
+            var s = game.Session.S;
+            Debug.Log($"[Ski] Powder pose shot: speed {s.Speed:0.0}, sink {s.Sink:0.00}, rhythm {s.Rhythm:0.00}, wiped out {game.Session.WipedOut}.");
+        }
 
         static IEnumerator Poses(string output)
         {
