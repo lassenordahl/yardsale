@@ -11,7 +11,8 @@ namespace Ski.Game
         {
             var args = Environment.GetCommandLineArgs();
             var index = Array.IndexOf(args, flag);
-            if (index >= 0 && index + 1 < args.Length && !args[index + 1].StartsWith("-")) return args[index + 1];
+            // "-70" is a value; "-ski-hour" is the next flag.
+            if (index >= 0 && index + 1 < args.Length && (!args[index + 1].StartsWith("-") || Number(args[index + 1], out _))) return args[index + 1];
 #if UNITY_IOS && !UNITY_EDITOR
             // Unity hands on no arguments here, but iOS itself puts "-name value" among the preferences for that one start.
             if (UnityEngine.Debug.isDebugBuild) return UnityEngine.PlayerPrefs.GetString(flag.Substring(1), fallback);
@@ -21,8 +22,9 @@ namespace Ski.Game
 
         public static int Int(string flag, int fallback) => int.TryParse(Value(flag), out var value) ? value : fallback;
 
-        public static float Float(string flag, float fallback) =>
-            float.TryParse(Value(flag), System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out var value)
-                ? value : fallback;
+        public static float Float(string flag, float fallback) => Number(Value(flag), out var value) ? value : fallback;
+
+        static bool Number(string text, out float value) =>
+            float.TryParse(text, System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out value);
     }
 }

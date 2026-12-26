@@ -2,12 +2,13 @@
 """Paint the menu's trail map (unity/Assets/Ski/Game/Resources/UI/Map) in every palette of MenuTheme.cs.
 
     tools/dev capture trailmap --timeout 900 --size 1170x2532 --output artifacts/runs/title \
-        --args="-ski-map-reach 78 -ski-hour 12 -ski-cam-turn -128 -ski-cam-dist 1700 -ski-cam-up 120 -ski-cam-look 300 -ski-cam-wide 1.1"
+        --args="-ski-map-reach 78 -ski-hour 12 -ski-cam-side -90 -ski-cam-dist 2100 -ski-cam-up 120 -ski-cam-look 300 -ski-cam-wide 1.1"
     tools/assets/trail_map.py artifacts/runs/title title
     tools/dev capture trailmap --timeout 900 --size 1170x2532 --output artifacts/runs/map \
-        --args="-ski-map-reach 78 -ski-hour 12 -ski-cam-turn -128 -ski-cam-dist 1700 -ski-cam-up 1150 -ski-cam-look 320 -ski-fov 50"
+        --args="-ski-map-reach 78 -ski-hour 12 -ski-cam-side -90 -ski-cam-dist 1700 -ski-cam-up 1150 -ski-cam-look 320 -ski-fov 50"
     tools/assets/trail_map.py artifacts/runs/map map
 
+The camera aims at the drop-in point, which is some 100 m off the middle of the mountain: -ski-cam-side puts the mountain in the middle.
 The capture is the real mountain at midday, seen from across the valley over the main village, for the title from
 low down, and for the trail map from high in front, where every drop shows: every ridge, cliff, hut and lake where it is. This paints that picture: thousands of brush strokes that follow the fall of the slope, wide to
 fine, the last of them where the painting is still furthest from the mountain, under a brushed sky; then the runs at
@@ -176,7 +177,10 @@ def main():
         return None if 0 <= i < H and 0 <= j < W and sky[i, j] else q
     for kind in ("runs", "lifts", "lakes"):
         data[kind] = [[grounded(q) for q in line] for line in data[kind]]
-    data["pins"] = {k: q for k, q in data["pins"].items() if view == "map" or grounded(q)}  # a start round the back keeps its pin
+    data["pins"] = {k: q for k, q in data["pins"].items() if view == "map" or grounded(q)}  # a start round the back keeps its pin,
+    if view == "map":  # set down on the crest it is behind
+        crest = ridge / H + .012
+        data["pins"] = {k: [q[0], max(q[1], crest[min(W - 1, max(0, int(q[0] * W)))])] for k, q in data["pins"].items()}
 
     light = shot @ np.array([.3, .59, .11], np.float32)
     warm = shot[..., 0] - shot[..., 2]
@@ -398,7 +402,7 @@ def main():
     for i in range(len(pal)):
         Image.fromarray((final[:, :, i] * 255).astype(np.uint8), "RGB").save(OUT / f"{view}-{i}.jpg", quality=88, subsampling=0)
     if view == "map":  # what is lower lies under the list of trails: it is in the list only
-        (OUT / "pins.json").write_text(json.dumps({k: [min(.92, max(.08, v[0])), min(.68, v[1])] for k, v in data["pins"].items()}) + "\n")
+        (OUT / "pins.json").write_text(json.dumps({k: [round(float(min(.92, max(.08, v[0]))), 4), round(float(min(.68, v[1])), 4)] for k, v in data["pins"].items()}) + "\n")
     print(f"{len(pal)} maps in {OUT}")
 
 
