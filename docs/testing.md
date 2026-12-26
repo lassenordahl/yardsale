@@ -10,6 +10,10 @@ How the tests are laid out, and where a new one goes.
 | **editmode** | A batch Editor (`tools/dev warm` / `test`). | What needs engine types: mesh building, the input adapter, capture registration. |
 | **player** | The built player (`verify startup`, `capture`, scripted runs). | What only real frames show: the look, frame time, a scripted run end to end. |
 
+`test` and `warm` without a filter run the editmode tier alone, since `check fast` has run the sim tier. `test Ski` runs the
+sim tier on the Editor's Mono too. That is the runtime the desktop player has, so it is worth its eight minutes before a
+release and after a change to `Maths`.
+
 Most tests are sim tests and stay that way. A test above sim is slower and can fail for reasons other than the
 behaviour it names; ask what it needs from the tier before writing it.
 
