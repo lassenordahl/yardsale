@@ -148,6 +148,12 @@ def result_summary(manifest):
     return bounded(summary)
 
 
+# Every test that needs the engine. Tests/Sim is left out: `check fast` has just run all of it, and on the Editor's Mono the
+# same tests take over eight minutes more. `test Ski` still runs both.
+# (\b, not a dot: Ski.Tests.Sim is a suite as well, and a suite that matches brings all its tests.)
+ENGINE_TESTS = r"^Ski\.Tests\.(?!Sim\b)"
+
+
 def cases_filter(names):
     return r"\A(?:" + "|".join(re.escape(name).replace(";", r";") for name in names) + r")\z"
 
@@ -307,7 +313,7 @@ def main():
     check = commands.add_parser("doctor")
     check.add_argument("--mode", choices=("batch", "editor"), default="batch")
     single = commands.add_parser("test", help="Cold EditMode run of a filter (rerun --from <manifest> reruns failures)")
-    single.add_argument("filter", nargs="?", help="Unity Test Framework name filter or regex, or 'rerun'")
+    single.add_argument("filter", nargs="?", help="Unity Test Framework name filter or regex, or 'rerun'; without one, the tests that need the engine (Ski: every test)")
     single.add_argument("--filter", dest="named_filter")
     single.add_argument("--label")
     single.add_argument("--from", dest="source", type=Path, help="With 'rerun': a failed run's manifest.json")
@@ -333,8 +339,8 @@ def main():
             parser.error(str(error))
         print(f"Rerunning {len(source['cases'])} failed case(s) from {source['commit']} on the current checkout.")
         return test(source["filter"], args.label or "failed-rerun", rerun=source)
-    test_filter = args.named_filter or args.filter or "Ski"
-    label = args.label or test_filter
+    test_filter = args.named_filter or args.filter or ENGINE_TESTS
+    label = args.label or ("engine" if test_filter == ENGINE_TESTS else test_filter)
     return warm(test_filter, label, args.idle_minutes) if args.command == "warm" else test(test_filter, label)
 
 

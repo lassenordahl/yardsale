@@ -31,9 +31,10 @@ COMMANDS = [
     Command("check fast", "Compile Ski.Sim and its tests with Unity's bundled .NET and run them, no Editor (seconds)",
             "tools/fast-tests.py", notes="Optional argument: a substring of the test names to run."),
     Command("test", "Run EditMode tests in a cold batch Editor, with evidence under artifacts/tests/", "tools/verify-unity.py", ("test",),
-            notes="tools/dev test <filter> [--label L]; tools/dev test rerun --from <manifest.json>"),
+            notes="tools/dev test [filter] [--label L]: without a filter, the tests that need the engine; Ski is every test, Tests/Sim on "
+                  "Mono too. tools/dev test rerun --from <manifest.json>"),
     Command("warm", "Run EditMode tests in a warm batch Editor kept open between runs (2-6 s a rerun)", "tools/verify-unity.py", ("warm",),
-            notes="tools/dev warm <filter>; tools/dev warm --stop closes it."),
+            notes="tools/dev warm [filter], as for test; tools/dev warm --stop closes it."),
     Command("build", "Build the host's player (macOS or Windows) in a cache clone (skipped when Assets/Packages/ProjectSettings are unchanged)", "tools/build.py"),
     Command("build ios", "Export the iPhone's Xcode project (IL2CPP, Metal) from its own cache clone; needs the iOS module (docs/ios.md)",
             "tools/build.py", ("--target", "ios")),
