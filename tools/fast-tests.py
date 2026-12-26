@@ -260,10 +260,12 @@ def run_parallel(command, jobs, verbose, chatty):
              (line.split("\t") for line in listed.stdout.splitlines() if line)]
     names = {number: name for number, _, name in cases}
     book = CACHE / "times.json"
+    # The long ones' usual times, for a cache that has none yet: started late, one of them is all there is to wait for.
+    usual = json.loads((ROOT / "tools/fast-tests/times.json").read_text())
     try:
-        times = json.loads(book.read_text())
+        times = {**usual, **json.loads(book.read_text())}
     except (OSError, ValueError):
-        times = {}
+        times = usual
     count, slow, seen = {"passed": 0, "failed": 0, "skipped": 0}, [], set()
     for number, status, seconds, printed, why in spread(command, cases, max(1, min(jobs, len(cases))), times):
         name = names.get(number, "(runner)")

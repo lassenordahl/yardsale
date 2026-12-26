@@ -37,10 +37,12 @@ with two thumbs. What it is and how it plays: `README.md`.
 - **Rules in Sim, MonoBehaviours as adapters** (docs/development.md). `Ski.Sim` never uses UnityEngine.
 - **No per-frame GC allocations** in the game loop; input goes through the adapter (keyboard and touch: `DeviceSkiInput`).
 - **Test progressively** (docs/testing.md): `check fast`, then one `warm <filter>`; once per slice, `test` with no filter
-  (`check fast` has run the rest). `test Ski` runs Tests/Sim on Mono as well, over eight minutes more: before a release, or after
-  changing `Maths` or anything where Mono and .NET may differ.
+  (`check fast` has run the rest). `tools/dev --limit 900 test Ski` runs Tests/Sim on Mono as well, over eight
+  minutes more: before a release, or after changing `Maths` or anything where Mono and .NET may differ.
   Run long commands with `--brief` in the background and act on the `RESULT:` line. The harness says when one is done:
   no sleep loops, no reading its log while it runs.
+- **No testing loop runs past two minutes.** `tools/dev` stops one that does, with everything it started. Do not raise
+  the limit to get past it, and do not chain long runs in a script: find out what is slow.
 - **Read narrowly.** `rg -n` for the place, then those lines: a big file (`SkiHud.cs`, `SkiSession.cs`) printed whole is
   paid for again on every later turn.
 - **A slice is done** when `tools/dev gate` passes (`--no-player` if nothing playable changed), and a capture was

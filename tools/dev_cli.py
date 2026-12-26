@@ -6,6 +6,7 @@ line), help --json and --dry-run.
 import json
 import os
 import re
+import signal
 import subprocess
 import sys
 import time
@@ -52,6 +53,9 @@ COMMANDS = [
 ]
 
 LONG = frozenset({"gate", "test", "warm", "build", "build ios", "release ios", "verify startup", "capture", "check fast", "relief"})
+# Seconds a testing command may take before it is stopped with everything it started. None may ever run on by itself:
+# `tools/dev --limit 900 test Ski` is how to ask for longer.
+LIMITS = {"gate": 120, "check fast": 120, "test": 120, "warm": 120, "verify startup": 120, "capture": 120}
 NOTABLE = re.compile(r"error|fail|exception|traceback|refus|timed out|evidence:|passed", re.IGNORECASE)
 TAIL_LINES = 15
 PASS_LINES = 6
@@ -96,7 +100,37 @@ def _missing(argv):
     return 2
 
 
-def run_brief(argv, name):
+def run_limited(argv, limit, output=None):
+    """The command's exit code, or 124 once it has used up its limit and been stopped, children and all."""
+    if not limit or os.name == "nt" or os.environ.get("SKI_LIMITED"):  # inside a limited command, that one's limit holds
+        try:
+            return _exit_code(subprocess.run(argv, cwd=ROOT, stdout=output, stderr=subprocess.STDOUT if output else None,
+                                             timeout=None if os.environ.get("SKI_LIMITED") else limit).returncode)
+        except subprocess.TimeoutExpired:
+            return 124
+    process = subprocess.Popen(argv, cwd=ROOT, stdout=output, stderr=subprocess.STDOUT if output else None,
+                               start_new_session=True, env={**os.environ, "SKI_LIMITED": "1"})
+
+    def signal_all(number):
+        try:
+            os.killpg(process.pid, number)
+        except (ProcessLookupError, PermissionError):
+            pass
+
+    try:
+        return _exit_code(process.wait(timeout=limit))
+    except (subprocess.TimeoutExpired, KeyboardInterrupt) as stopped:
+        signal_all(signal.SIGINT)  # the tools close their Editor or player on this
+        try:
+            process.wait(timeout=5)
+        except subprocess.TimeoutExpired:
+            pass
+        return 130 if isinstance(stopped, KeyboardInterrupt) else 124
+    finally:
+        signal_all(signal.SIGKILL)
+
+
+def run_brief(argv, name, limit=None):
     logs = ROOT / "artifacts/logs"
     logs.mkdir(parents=True, exist_ok=True)
     stamp = time.strftime("%Y%m%d-%H%M%S")
@@ -105,7 +139,7 @@ def run_brief(argv, name):
     print(f"Brief run: full output goes to {shown}; notable lines and the result print at the end.", flush=True)
     try:
         with log.open("wb") as output:
-            code = _exit_code(subprocess.run(argv, cwd=ROOT, stdout=output, stderr=subprocess.STDOUT).returncode)
+            code = run_limited(argv, limit, output)
     except FileNotFoundError:
         return _missing(argv), shown
     for line in summarize(log.read_text(errors="replace").splitlines(), failed=code != 0):
@@ -113,16 +147,18 @@ def run_brief(argv, name):
     return code, shown
 
 
-def run_long(argv, name, brief):
+def run_long(argv, name, brief, limit=None):
     started = time.monotonic()
-    code, log = run_brief(argv, name) if brief else (run_child(argv), None)
+    code, log = run_brief(argv, name, limit) if brief else (run_child(argv, limit), None)
+    if code == 124:
+        print(f"Stopped: {name} is over its limit of {clock(limit or 0)}. Find out why before running it again.")
     print(result_line(name, code, time.monotonic() - started, log), flush=True)
     return code
 
 
-def run_child(argv):
+def run_child(argv, limit=None):
     try:
-        return _exit_code(subprocess.run(argv, cwd=ROOT).returncode)
+        return run_limited(argv, limit)
     except FileNotFoundError:
         return _missing(argv)
 
@@ -143,6 +179,7 @@ def show_help(words=()):
     for command in selected:
         print(f"  {command.name:16} {command.summary}")
     print("\ntools/dev help <command> for flags; help --json emits the catalog; --dry-run prints argv without running;")
+    print("Testing commands are stopped after 2 minutes; --limit <seconds> before the command changes that.")
     print("--brief writes the full log to artifacts/logs/ and prints notable lines and one RESULT: line.")
     return 0
 
@@ -156,8 +193,15 @@ def main(argv=None):
             return 0
         return show_help(topic)
     dry_run = brief = False
-    while words and words[0] in ("--dry-run", "--brief", "--full"):
+    limit = None
+    while words and words[0] in ("--dry-run", "--brief", "--full", "--limit"):
         flag = words.pop(0)
+        if flag == "--limit":
+            if not words or not words[0].isdigit():
+                print("--limit needs a number of seconds.", file=sys.stderr)
+                return 2
+            limit = int(words.pop(0))
+            continue
         dry_run, brief = dry_run or flag == "--dry-run", (brief or flag == "--brief") and flag != "--full"
     brief = brief or os.environ.get("SKI_BRIEF") == "1"
     if not words:
@@ -177,7 +221,7 @@ def main(argv=None):
         print(json.dumps({"command": command.name, "argv": child, "cwd": str(ROOT)}))
         return 0
     if command.name in LONG:
-        return run_long(child, command.name, brief)
+        return run_long(child, command.name, brief, limit or (None if "--stop" in arguments else LIMITS.get(command.name)))
     return run_child(child)
 
 

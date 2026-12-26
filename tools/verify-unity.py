@@ -149,7 +149,7 @@ def result_summary(manifest):
 
 
 # Every test that needs the engine. Tests/Sim is left out: `check fast` has just run all of it, and on the Editor's Mono the
-# same tests take over eight minutes more. `test Ski` still runs both.
+# same tests take over eight minutes more. `tools/dev --limit 900 test Ski` runs both.
 # (\b, not a dot: Ski.Tests.Sim is a suite as well, and a suite that matches brings all its tests.)
 ENGINE_TESTS = r"^Ski\.Tests\.(?!Sim\b)"
 

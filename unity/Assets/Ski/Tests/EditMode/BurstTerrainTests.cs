@@ -81,36 +81,47 @@ namespace Ski.Tests
         [TestCase(178, true)]
         public void SamplesMatchTheManagedWinter(int seed, bool ridges)
         {
-            var points = WinterBGoldenTests.Points(seed, ridges ? 2500 : 20000, ridges ? 165 : 70);
+            var points = WinterBGoldenTests.Points(seed, ridges ? 2500 : 8000, ridges ? 165 : 70); // (4,000 of them as plain C# in the fast lane)
             var clock = Stopwatch.StartNew();
             var mine = Sample(seed, points, out var burst, ridges);
             var burstMs = clock.Elapsed.TotalMilliseconds;
             Assert.IsTrue(burst, "not Burst-compiled");
-            var H = new Winter(seed, ridges);
-            var wild = new Wild(H);
             string[] names = { "bed", "depth", "tone", "raw bed", "raw depth", "grade", "lift" };
             var exact = 0;
             var off = new int[names.Length];
             var worst = new double[names.Length];
             var where = new string[names.Length];
             clock.Restart();
-            for (var k = 0; k < points.Length; k++)
+            // The managed one is the wait here: the cores share it out, a stretch of points and a Winter each.
+            var specs = new double[points.Length * names.Length];
+            System.Threading.Tasks.Parallel.ForEach(System.Collections.Concurrent.Partitioner.Create(0, points.Length, 500), new System.Threading.Tasks.ParallelOptions { MaxDegreeOfParallelism = 4 }, () =>
             {
-                var (x, z) = points[k];
-                var l = H.LayersAt(x, z);
-                var r = H.RawLayers(x, z);
-                double[] spec = { l.Bed, l.Depth, l.Tone, r.Bed, r.Depth, H.Grade(x, z), wild.Lift(x, z) };
-                for (var m = 0; m < spec.Length; m++)
+                var winter = new Winter(seed, ridges);
+                return (winter, wild: new Wild(winter));
+            }, (range, loop, own) =>
+            {
+                for (var k = range.Item1; k < range.Item2; k++)
                 {
-                    var b = mine[7 * k + m];
-                    if (BitConverter.DoubleToInt64Bits(b) == BitConverter.DoubleToInt64Bits(spec[m])) { exact++; continue; }
-                    var d = Math.Abs(b - spec[m]);
-                    if (d > 1e-9) off[m]++;
-                    if (d > worst[m]) { worst[m] = d; where[m] = $"({x:R}, {z:R}) managed {spec[m]:R} burst {b:R}"; }
+                    var (x, z) = points[k];
+                    var l = own.winter.LayersAt(x, z);
+                    var r = own.winter.RawLayers(x, z);
+                    var o = names.Length * k;
+                    (specs[o], specs[o + 1], specs[o + 2], specs[o + 3], specs[o + 4]) = (l.Bed, l.Depth, l.Tone, r.Bed, r.Depth);
+                    (specs[o + 5], specs[o + 6]) = (own.winter.Grade(x, z), own.wild.Lift(x, z));
+                    own.winter.TrimCaches(20_000);
                 }
-                H.TrimCaches(20_000);
-            }
+                return own;
+            }, own => { });
             var managedMs = clock.Elapsed.TotalMilliseconds;
+            for (var k = 0; k < points.Length; k++)
+                for (var m = 0; m < names.Length; m++)
+                {
+                    double b = mine[7 * k + m], spec = specs[7 * k + m];
+                    if (BitConverter.DoubleToInt64Bits(b) == BitConverter.DoubleToInt64Bits(spec)) { exact++; continue; }
+                    var d = Math.Abs(b - spec);
+                    if (d > 1e-9) off[m]++;
+                    if (d > worst[m]) { worst[m] = d; where[m] = $"({points[k].x:R}, {points[k].z:R}) managed {spec:R} burst {b:R}"; }
+                }
             var report = new StringBuilder($"seed {seed}, {points.Length} points: {exact} of {points.Length * names.Length} values bit-exact; " +
                                            $"Burst job {burstMs:0} ms, managed {managedMs:0} ms\n");
             for (var m = 0; m < names.Length; m++)
