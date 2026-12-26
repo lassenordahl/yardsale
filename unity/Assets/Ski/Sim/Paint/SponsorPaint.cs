@@ -5,7 +5,7 @@ using Ski.Sim.World;
 namespace Ski.Sim.Paint
 {
     /// <summary>
-    /// BROWN BEAR, the parks' made-up energy drink (playtest 11: "fake red bull (parody) logos"; the pictures are drawn by
+    /// BROWN BEAR, the parks' made-up energy drink (playtest 11 asked for parody logos; the pictures are drawn by
     /// tools/assets/sponsor.py): its emblem dyed into the snow of every take-off and along the boxes, a flag either side
     /// of every lip, and blown-up cans by the parks. Mountain units, world space.
     /// </summary>
