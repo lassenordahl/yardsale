@@ -8,9 +8,9 @@ using UnityEngine;
 namespace Ski.Game
 {
     /// <summary>
-    /// The skier drawn (skier/rig.mjs createSkier, in segments mode, with mountain/skier.mjs's painted skis): a rounded
+    /// The skier drawn (with painted skis): a rounded
     /// box per bone, boxes on the elbows and knees, boots, poles and a hat, each placed from the joints the
-    /// <see cref="SkierBody"/> stood on the mountain, all painted with the toon paint (skier/paint.mjs).
+    /// <see cref="SkierBody"/> stood on the mountain, all painted with the toon paint.
     /// Joints are rider metres in the sim frame; the scene is metres with z mirrored, so each part's rotation is the
     /// rig's basis seen through that mirror.
     /// </summary>
@@ -19,7 +19,7 @@ namespace Ski.Game
         const double M = Units.Metre;
         const float Round = 0.25f;
 
-        // rig.mjs LIMBS: from joint, to joint, width, depth, colour. Shaped since playtest 14: each narrows toward its far end (t).
+        // From joint, to joint, width, depth, colour. Shaped since playtest 14: each narrows toward its far end (t).
         static readonly (int a, int b, float w, float d, string c, float t)[] Limbs =
         {
             (Skeleton.LShoulder, Skeleton.LElbow, 0.13f, 0.13f, "jacket", .82f), (Skeleton.RShoulder, Skeleton.RElbow, 0.13f, 0.13f, "jacket", .82f),
@@ -27,7 +27,7 @@ namespace Ski.Game
             (Skeleton.LHip, Skeleton.LKnee, 0.19f, 0.2f, "pants", .76f), (Skeleton.RHip, Skeleton.RKnee, 0.19f, 0.2f, "pants", .76f),
             (Skeleton.LKnee, Skeleton.LAnkle, 0.14f, 0.15f, "pants", 1.1f), (Skeleton.RKnee, Skeleton.RAnkle, 0.14f, 0.15f, "pants", 1.1f),
         };
-        // rig.mjs JOINTS: the joint, the joint above it, size, colour. The web marks left and right in yellow; here they are the sleeve
+        // The joint, the joint above it, size, colour. They are the sleeve
         // and the trouser going round the bend, and a glove on each hand.
         static readonly (int j, int above, float size, string c)[] JointBoxes =
         {
@@ -113,7 +113,7 @@ namespace Ski.Game
             return (go.transform, go.AddComponent<MeshFilter>(), go.AddComponent<MeshRenderer>());
         }
 
-        /// <summary>paint.mjs skiWithArt: the ski mesh with texture coordinates for one side, mirrored into the scene.</summary>
+        /// <summary>The ski mesh with texture coordinates for one side, mirrored into the scene.</summary>
         static Mesh SkiMeshWithArt(SkiMesh s, int side, string id)
         {
             var n = s.Positions.Length / 3;
@@ -155,7 +155,7 @@ namespace Ski.Game
         static V3 AddScaled(V3 a, V3 b, double s) => new(a.X + b.X * s, a.Y + b.Y * s, a.Z + b.Z * s);
         static V3 Norm(V3 a) { var l = System.Math.Sqrt(a.X * a.X + a.Y * a.Y + a.Z * a.Z); if (l == 0) l = 1; return Scale(a, 1 / l); }
 
-        /// <summary>rig.mjs place: a box from `from` to `to` (its y), x leaning toward `across`.</summary>
+        /// <summary>A box from `from` to `to` (its y), x leaning toward `across`.</summary>
         void Place(Part part, V3 from, V3 to, double width, double depth, V3 across)
         {
             var y = Sub(to, from);
@@ -246,7 +246,7 @@ namespace Ski.Game
         /// <summary>A pole going in for a turn (0..1), and the hand it is in (+1 the skier's right).</summary>
         public double Plant, PlantSide;
 
-        /// <summary>skier.mjs syncRagdoll: a ski at its body (rider metres), pointing along ahead with its top up.</summary>
+        /// <summary>A ski at its body (rider metres), pointing along ahead with its top up.</summary>
         public void PlaceSki(int side, V3 at, V3 ahead, V3 up)
         {
             var right = V3.Cross(ahead, up);

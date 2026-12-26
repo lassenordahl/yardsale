@@ -4,7 +4,7 @@ using System.Collections.Generic;
 namespace Ski.Sim.World
 {
     /// <summary>
-    /// Beyond the web game: the snow that must stay open for the skier, whatever is placed later (crags, homemade
+    /// The snow that must stay open for the skier, whatever is placed later (crags, homemade
     /// jumps, the ski jumps): each race course from above its start to past its finish with a margin either side, and
     /// the first seconds of every drop (a fan down the way the drop points). Mountain units.
     /// </summary>
@@ -33,16 +33,16 @@ namespace Ski.Sim.World
         {
             const double e = .04;
             double gx = surface(x - e, z) - surface(x + e, z), gz = surface(x, z - e) - surface(x, z + e);
-            var d = JsMath.Hypot(gx, gz);
+            var d = Maths.Hypot(gx, gz);
             if (d > 1e-4) return (gx / d, gz / d);
-            var r = JsMath.Hypot(x, z);
+            var r = Maths.Hypot(x, z);
             return r > 0 ? (x / r, z / r) : (0, 1);
         }
 
         /// <summary>
         /// Every place the skier is dropped in on this mountain: the summit, both race pistes, the kicker's in-run,
         /// the park's entry, the pipe, every landmark, the world's own named drops, and any <paramref name="more"/>
-        /// (the web's authored view points on seed 178).
+        /// (the baseline's authored view points on seed 178).
         /// </summary>
         public static List<Start> Starts(WorldResult w, IEnumerable<(string name, double x, double z)> more = null)
         {
@@ -58,7 +58,7 @@ namespace Ski.Sim.World
             {
                 var run = w.Runs[i];
                 var p = run.At(Math.Min(.6, run.Length * .1));
-                var d = JsMath.Hypot(p.Dx, p.Dz);
+                var d = Maths.Hypot(p.Dx, p.Dz);
                 list.Add(new Start(i == 0 ? "Course" : "Slalom", p.X, p.Z, p.Dx / d, p.Dz / d));
             }
             if (w.Landmarks != null && w.Landmarks.TryGetValue("Ramp", out var rp) && rp is { } r0)
@@ -82,8 +82,8 @@ namespace Ski.Sim.World
             return list;
         }
 
-        /// <summary>The web's authored view points on seed 178 (rail.mjs presets), whose drops stay clear too; elsewhere the landmarks stand in.</summary>
-        public static List<(string name, double x, double z)> WebViews(double seed)
+        /// <summary>The baseline's authored view points on seed 178, whose drops stay clear too; elsewhere the landmarks stand in.</summary>
+        public static List<(string name, double x, double z)> BaselineViews(double seed)
         {
             var list = new List<(string, double, double)>();
             if (seed == 178) foreach (var v in Play.SkiSession.Presets) list.Add((v.name, v.x, v.z));

@@ -6,7 +6,7 @@ using Ski.Sim.World;
 namespace Ski.Sim.Mountain
 {
     /// <summary>
-    /// skier.mjs createMountainSkier's ground: the snow surface the skier is drawn on (visualSurfaceAt), the softened
+    /// The skier's ground: the snow surface the skier is drawn on (visualSurfaceAt), the softened
     /// surface the rider rides (rideHeight), its normal, the snow under the skis (snowAt) and the solids (collide).
     /// The rider works in metres; the mountain in its own units (<see cref="Units.Metre"/> to a metre): this is where
     /// the two meet for the rider.
@@ -47,7 +47,7 @@ namespace Ski.Sim.Mountain
         struct Solid { public double X, Z, R, Reach, Y, H; }
 
         // outerAt: asked for the same point several times over (height, then pack, then the slope round it).
-        // A small direct-mapped cache instead of the JS Map, so lookups do not allocate.
+        // A small direct-mapped cache so lookups do not allocate.
         const int MemoSize = 4096;
         readonly double[] memoX = new double[MemoSize], memoZ = new double[MemoSize], memoY = new double[MemoSize], memoPack = new double[MemoSize], memoHard = new double[MemoSize];
         readonly double[] memoRock = new double[MemoSize], memoFill = new double[MemoSize];
@@ -73,7 +73,7 @@ namespace Ski.Sim.Mountain
             Powder = powder ?? new Powder((x, z) => InCore(x, z) ? core.At(x, z) : outer.Surface(x, z), axisMin, axisMax, (int)seed);
         }
 
-        /// <summary>The skier on the prepared world (skier.mjs createMountainSkier): its surface, runs, ramps, lakes and trees.</summary>
+        /// <summary>The skier on the prepared world: its surface, runs, ramps, lakes and trees.</summary>
         public SkierGround(WorldResult world, float[] axis, Groves groves = null, Powder powder = null)
         {
             Groves = groves ?? new Groves();
@@ -102,7 +102,7 @@ namespace Ski.Sim.Mountain
 
         public bool InCore(double mx, double mz) => mx >= axisMin && mx < axisMax && mz >= axisMin && mz < axisMax;
 
-        /// <summary>outerAt(mx, mz): Winter plus the wild lift, then the districts' cut and pack (groom.mjs districtField).</summary>
+        /// <summary>outerAt(mx, mz): Winter plus the wild lift, then the districts' cut and pack.</summary>
         int OuterSlot(double mx, double mz)
         {
             var key = MemoKey(mx, mz);
@@ -180,7 +180,7 @@ namespace Ski.Sim.Mountain
             return World != null && country == null && !World.Ridges ? Groom.DistrictField(winterH, SurveyKey, mx, mz, y) : new Groom.DistrictAt { Y = y };
         }
 
-        /// <summary>The tiles' grid line at or below v, or the one after it (tiles.mjs axisStrip, both sides of the core).</summary>
+        /// <summary>The tiles' grid line at or below v, or the one after it.</summary>
         double Line(double v, double step, int next = 0)
         {
             if (v >= axisMax) return axisMax + (Math.Floor((v - axisMax) / step) + next) * step;
@@ -210,13 +210,13 @@ namespace Ski.Sim.Mountain
         public double GroomWeightAt(double mx, double mz) =>
             InCore(mx, mz) ? (runLookup?.At(mx, mz) ?? 0) : World != null ? memoPack[OuterSlot(mx, mz)] : 0;
 
-        /// <summary>skier.mjs visualSurfaceAt: the snow as drawn (mountain units), and how much of it is a built ramp.</summary>
+        /// <summary>The snow as drawn (mountain units), and how much of it is a built ramp.</summary>
         public double VisualSurface(double mx, double mz, out bool onRamp, out double hard)
         {
             var y = InCore(mx, mz) ? coreSurface(mx, mz) + (Berm?.Invoke(mx, mz) ?? 0) : OuterY(mx, mz);
             onRamp = false;
             hard = 0;
-            // Beyond the web game: the superpipe, cut into the snow and built up out of it, is the snow in its footprint.
+            // The superpipe, cut into the snow and built up out of it, is the snow in its footprint.
             var pipe = World?.Pipe;
             if (pipe != null && pipe.Surface(mx, mz, out var py, out _, out _))
             {
@@ -250,11 +250,11 @@ namespace Ski.Sim.Mountain
             return y;
         }
 
-        /// <summary>The snowcat's berm along a run edge (berms.mjs), mountain units; null until it is built.</summary>
+        /// <summary>The snowcat's berm along a run edge, mountain units; null until it is built.</summary>
         public Func<double, double, double> Berm;
 
         /// <summary>visualSurfaceAt(mx, mz).y: the snow as drawn, in mountain units.</summary>
-        /// <summary>The outer mountain's knolls, drops and kickers (skier.mjs wild), for the signposts. M9 shell.</summary>
+        /// <summary>The outer mountain's knolls, drops and kickers, for the signposts. M9 shell.</summary>
         public Wild Wild => wild;
         /// <summary>A look-out for the wild features of this ground, on a thread of its own.</summary>
         public WildScout Scout(double reach) => new(() => new Winter(seed, ridges: country != null || World is { Ridges: true }), wild, reach);
@@ -320,7 +320,7 @@ namespace Ski.Sim.Mountain
 
         // --- cover: the mountain's snow cover as the ground shader reads it ---
 
-        /// <summary>world.mjs coverAtJS: the cover (0 to <see cref="CoverScale"/>) smoothed as the shader smooths it.</summary>
+        /// <summary>The cover (0 to <see cref="CoverScale"/>) smoothed as the shader smooths it.</summary>
         public double Cover(double x, double z) =>
             coverSnow == null ? 1 : CoverAt(axis, coverSnow, outer, x, z) * (country == null || InCore(x, z) ? 1 : 1 - memoRock[OuterSlot(x, z)]);
 
@@ -340,10 +340,10 @@ namespace Ski.Sim.Mountain
 
         static void Bs(double t, Span<double> w)
         {
-            w[0] = JsMath.Pow(1 - t, 3) / 6;
-            w[1] = (3 * JsMath.Pow(t, 3) - 6 * t * t + 4) / 6;
-            w[2] = (-3 * JsMath.Pow(t, 3) + 3 * t * t + 3 * t + 1) / 6;
-            w[3] = JsMath.Pow(t, 3) / 6;
+            w[0] = Maths.Pow(1 - t, 3) / 6;
+            w[1] = (3 * Maths.Pow(t, 3) - 6 * t * t + 4) / 6;
+            w[2] = (-3 * Maths.Pow(t, 3) + 3 * t * t + 3 * t + 1) / 6;
+            w[3] = Maths.Pow(t, 3) / 6;
         }
 
         /// <summary>coverAtJS over any core: its axis, its vertex snow, and the generator for outside it.</summary>
@@ -371,7 +371,7 @@ namespace Ski.Sim.Mountain
             var c = Cover(mx, mz);
             if (c >= under + 0.01) return false;
             const double e = 3 * M;
-            var ny = 1 / JsMath.Hypot((SurfaceY(mx + e, mz) - SurfaceY(mx - e, mz)) / (2 * e), 1, (SurfaceY(mx, mz + e) - SurfaceY(mx, mz - e)) / (2 * e));
+            var ny = 1 / Maths.Hypot((SurfaceY(mx + e, mz) - SurfaceY(mx - e, mz)) / (2 * e), 1, (SurfaceY(mx, mz + e) - SurfaceY(mx, mz - e)) / (2 * e));
             var t = 1 - Math.Min(1, Math.Max(0, (ny - 0.55) / 0.35));
             var hold = Math.Min(1, Math.Max(0, (ny - 0.6) / 0.18));
             return c - 0.01 * t * t * (3 - 2 * t) + 0.03 * hold * hold * (3 - 2 * hold) < under;
@@ -389,7 +389,7 @@ namespace Ski.Sim.Mountain
         public (double x, double z) OutOfWater(double mx, double mz) =>
             country != null && !InCore(mx, mz) ? country.Ponds.Exit(mx, mz) : World.Ponds.Exit(mx, mz);
 
-        /// <summary>skier.mjs snowAt: depth (m), firm, ice, rock.</summary>
+        /// <summary>Depth (m), firm, ice, rock.</summary>
         public SnowAt SnowAtMountain(double mx, double mz)
         {
             VisualSurface(mx, mz, out var onRamp, out var hard);
@@ -399,7 +399,7 @@ namespace Ski.Sim.Mountain
             {
                 var slick = WaterAt(mx, mz, out var box) != Ponds.Water.None || box;
                 ice = slick || (!onRamp && firm < 0.3 && Chute.InIce(mx, mz, chuteSite)) ? 1 : 0;
-                rock = !onRamp && firm < 0.3 && (World.Ridge != null || JsMath.Hypot(mx, mz) > 1.9) && !(wildLift(mx, mz) > 0.004) && BareAt(mx, mz, 0.009) ? 1 : 0;
+                rock = !onRamp && firm < 0.3 && (World.Ridge != null || Maths.Hypot(mx, mz) > 1.9) && !(wildLift(mx, mz) > 0.004) && BareAt(mx, mz, 0.009) ? 1 : 0;
                 if (country != null && !InCore(mx, mz))
                 {
                     // A place has its own snow and its own rock.
@@ -418,7 +418,7 @@ namespace Ski.Sim.Mountain
             if (TracksAt != null && Velocity != null)
             {
                 var v = Velocity();
-                var vh = JsMath.Hypot(v.X, v.Z);
+                var vh = Maths.Hypot(v.X, v.Z);
                 if (vh > 1)
                 {
                     var a = TracksAt((x + v.X / vh * 1.5) * M, (z + v.Z / vh * 1.5) * M);
@@ -433,7 +433,7 @@ namespace Ski.Sim.Mountain
 
         static long CellKey(long ix, long iz) => ix * 65536 + iz;
 
-        /// <summary>skier.mjs rebuildSolids: tree trunks hashed on a 4 m grid, when the groves have changed.</summary>
+        /// <summary>Tree trunks hashed on a 4 m grid, when the groves have changed.</summary>
         public void RebuildSolids()
         {
             if (Groves == null || builtVersion == Groves.Version) return;
@@ -469,7 +469,7 @@ namespace Ski.Sim.Mountain
                     if (!solidCells.TryGetValue(CellKey(ix + dx, iz + dz), out var list)) continue;
                     foreach (var o in list)
                     {
-                        double ex = p.X - o.X, ez = p.Z - o.Z, d = JsMath.Hypot(ex, ez);
+                        double ex = p.X - o.X, ez = p.Z - o.Z, d = Maths.Hypot(ex, ez);
                         if (p.Y * M >= o.Y + o.H * 0.8) continue;
                         var small = o.H < Sapling * M;
                         var dd = d == 0 ? 1 : d;
@@ -488,26 +488,26 @@ namespace Ski.Sim.Mountain
             return false;
         }
 
-        /// <summary>skier.mjs downhillHeadingAt: the yaw straight down the drawn snow at (mx, mz).</summary>
+        /// <summary>The yaw straight down the drawn snow at (mx, mz).</summary>
         public double DownhillHeadingAt(double mx, double mz)
         {
             const double e = 0.04;
             var gx = SurfaceY(mx - e, mz) - SurfaceY(mx + e, mz);
             var gz = SurfaceY(mx, mz - e) - SurfaceY(mx, mz + e);
-            if (JsMath.Hypot(gx, gz) > 1e-4) return Math.Atan2(gx, gz);
+            if (Maths.Hypot(gx, gz) > 1e-4) return Math.Atan2(gx, gz);
             return Math.Atan2(mx, mz);
         }
 
         static double Lerp(double a, double b, double t) => a + (b - a) * t;
 
-        // --- the superpipe's hold on a flight (beyond the web game) ---
+        // --- the superpipe's hold on a flight ---
 
         public bool Launch(RiderState s, V3 v) => World?.Pipe != null && World.Pipe.Launch(s, v);
 
         public void GuideAir(RiderState s, double h) => World?.Pipe?.GuideAir(s, h);
     }
 
-    /// <summary>solids.mjs hit: what a sphere at (x, y, z) radius r (mountain units) runs into among built things.</summary>
+    /// <summary>What a sphere at (x, y, z) radius r (mountain units) runs into among built things.</summary>
     public interface ISolids
     {
         bool Hit(double x, double y, double z, double r, out BuiltHit hit);
@@ -519,11 +519,11 @@ namespace Ski.Sim.Mountain
         /// <summary>The height of its top (units).</summary>
         public double Top;
         public bool Soft;
-        /// <summary>A crag (beyond the web game): the skier hits it as rock.</summary>
+        /// <summary>A crag: the skier hits it as rock.</summary>
         public bool Rock;
     }
 
-    /// <summary>skier.mjs buildRunLookup: how groomed a point is, from run stations every 0.1 units.</summary>
+    /// <summary>How groomed a point is, from run stations every 0.1 units.</summary>
     public sealed class RunLookup
     {
         sealed class Item
@@ -566,7 +566,7 @@ namespace Ski.Sim.Mountain
                 for (var i = 0; i < pts.Length; i++)
                 {
                     var p = pts[i];
-                    var d = JsMath.Hypot(mx - p.X, mz - p.Z);
+                    var d = Maths.Hypot(mx - p.X, mz - p.Z);
                     var t = Math.Min(1, Math.Max(0, (d - p.HalfWidth) / 0.16));
                     var w = p.Weight * (1 - t * t * (3 - 2 * t));
                     if (w > best) best = w;

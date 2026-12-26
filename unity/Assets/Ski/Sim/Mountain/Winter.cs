@@ -3,7 +3,7 @@ using System.Collections.Generic;
 
 namespace Ski.Sim.Mountain
 {
-    /// <summary>A landform site (winter.mjs extendSurface siteAt).</summary>
+    /// <summary>A landform site.</summary>
     public sealed class Site
     {
         public int Id;
@@ -11,18 +11,18 @@ namespace Ski.Sim.Mountain
         public double Size, Zoom;
         public uint Seed;
         public double D, U, Tilt, X, Z, S, C, Base;
-        /// <summary>How steeply the ground falls away here: .73 on the web's cone.</summary>
+        /// <summary>How steeply the ground falls away here: .73 on the baseline's cone.</summary>
         public double Fall = .73;
     }
 
-    /// <summary>A site near a point, in its own frame (winter.mjs nearby).</summary>
+    /// <summary>A site near a point, in its own frame.</summary>
     public struct Local
     {
         public Site Site;
         public double T, Q, W, Climate;
     }
 
-    /// <summary>Bed (rock or ground) and snow depth at a point (winter.mjs layers/rawLayers).</summary>
+    /// <summary>Bed (rock or ground) and snow depth at a point.</summary>
     public struct Layers
     {
         public double Bed, Depth, Tone;
@@ -30,15 +30,15 @@ namespace Ski.Sim.Mountain
     }
 
     /// <summary>
-    /// The winter terrain function, ported from winter.mjs: <c>winter(seed)</c> = snowSurface(extendSurface(g, original,
-    /// fbm), noise, fbm, 'winter'). Mountain units, doubles. Method names follow the JS: <see cref="Grade"/> is
+    /// The winter terrain function: <c>winter(seed)</c> = snowSurface(extendSurface(g, original,
+    /// fbm), noise, fbm, 'winter'). Mountain units, doubles. <see cref="Grade"/> is
     /// extendSurface's <c>surface</c> (exposed as <c>H.grade</c>), <see cref="Surface"/> is the returned function
     /// <c>H(x, z)</c>, <see cref="LayersAt"/> is <c>H.layers</c>, <see cref="RawLayers"/> is <c>H.rawLayers</c>.
-    /// Not thread-safe: it caches knots like the JS does.
+    /// Not thread-safe: it caches knots.
     /// </summary>
     public sealed partial class Winter
     {
-        // g in winter.mjs
+        // the ground
         const double GHeight = 4.81, GRadius = 3.49, GSharp = 1.34, GRough = 0.46, GScale = 0.6;
         const int Octaves = 5;
 
@@ -46,14 +46,14 @@ namespace Ski.Sim.Mountain
         readonly int seed;      // g.seed | 0
         readonly int gSeed;     // g.seed as used by ^ (ToInt32)
 
-        /// <summary>Beyond the web game: the land under it all, in the place of the web's cone, or null (the web's mountain).</summary>
+        /// <summary>The land under it all, in the place of the baseline's cone, or null (the baseline's mountain).</summary>
         public readonly Massif Land;
 
         public Winter(double worldSeed = 178, bool ridges = false)
         {
             WorldSeed = worldSeed;
             if (ridges) Land = new Massif(worldSeed);
-            seed = JsMath.ToInt32(worldSeed);
+            seed = Maths.ToInt32(worldSeed);
             gSeed = seed;
             core = .31 * GRadius;
             width = .38 * GRadius;
@@ -61,7 +61,7 @@ namespace Ski.Sim.Mountain
             SnowSurfaceInit();
         }
 
-        // ---- winter(): hash, noise, fbm, original ----
+        // ---- hash, noise, fbm, original ----
 
         public double H32(int i, int j, int o)
         {
@@ -76,7 +76,7 @@ namespace Ski.Sim.Mountain
         public double Noise(double x, double y, int o)
         {
             double i = Math.Floor(x), j = Math.Floor(y), fx = x - i, fy = y - j, u = fx * fx * (3 - 2 * fx), v = fy * fy * (3 - 2 * fy);
-            int ii = JsMath.ToInt32(i), jj = JsMath.ToInt32(j), i1 = JsMath.ToInt32(i + 1), j1 = JsMath.ToInt32(j + 1);
+            int ii = Maths.ToInt32(i), jj = Maths.ToInt32(j), i1 = Maths.ToInt32(i + 1), j1 = Maths.ToInt32(j + 1);
             double a = H32(ii, jj, o), b = H32(i1, jj, o), c = H32(ii, j1, o), d = H32(i1, j1, o);
             return a + (b - a) * u + (c - a) * v + (a - b - c + d) * u * v;
         }
@@ -90,18 +90,18 @@ namespace Ski.Sim.Mountain
 
         public double Original(double x, double z)
         {
-            double r = JsMath.Hypot(x, z) / GRadius, shape = r < 1 ? JsMath.Pow(1 - r, GSharp) : 0;
+            double r = Maths.Hypot(x, z) / GRadius, shape = r < 1 ? Maths.Pow(1 - r, GSharp) : 0;
             var h = GHeight * shape * (1 + GRough * Fbm(x * GScale + 7.3, z * GScale - 2.1));
-            h = JsMath.Max(0, h);
+            h = Maths.Max(0, h);
             return h;
         }
 
         internal static double Ease(double v)
         {
-            var t = JsMath.Min(1, JsMath.Max(0, v));
+            var t = Maths.Min(1, Maths.Max(0, v));
             return t * t * (3 - 2 * t);
         }
 
-        static double G(double n) => JsMath.Exp(-n * n);
+        static double G(double n) => Maths.Exp(-n * n);
     }
 }

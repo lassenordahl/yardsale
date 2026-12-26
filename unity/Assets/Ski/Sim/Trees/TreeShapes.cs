@@ -9,7 +9,7 @@ namespace Ski.Sim.Trees
         public readonly List<float> Pos = new(), Paint = new();
         public readonly List<int> Idx = new();
         public float[] Normal;
-        /// <summary>larch.mjs: the vertex each fine shoot collapses to in the far level (null: by position).</summary>
+        /// <summary>The vertex each fine shoot collapses to in the far level (null: by position).</summary>
         public List<int> Cluster;
         /// <summary>The tree options (<see cref="TreeKit"/>): (u, v, stuff + seed, snow) for each vertex, for the shader's brushwork.</summary>
         public List<float> Extra;
@@ -17,7 +17,7 @@ namespace Ski.Sim.Trees
         public bool Lead;
         public int Count => Pos.Count / 3;
 
-        /// <summary>The JS builds in plain (double) arrays and stores them once as Float32BufferAttributes, then computeVertexNormals.</summary>
+        /// <summary>Built in doubles, stored once as floats, then given normals.</summary>
         internal void Finish(List<double> positions, List<double> paint)
         {
             foreach (var v in positions) Pos.Add((float)v);
@@ -67,17 +67,17 @@ namespace Ski.Sim.Trees
         public D3 Lerp(D3 b, double t) => new(X + (b.X - X) * t, Y + (b.Y - Y) * t, Z + (b.Z - Z) * t);
     }
 
-    /// <summary>The five forms of the forest (trees.mjs treeForms): sculpted spruce in three habits, the larch and the stone pine.</summary>
+    /// <summary>The five forms of the forest: sculpted spruce in three habits, the larch and the stone pine.</summary>
     public static class TreeShapes
     {
-        static Func<double> Lcg(uint seed) => () => (seed = (uint)JsMath.Imul((int)seed, 1664525) + 1013904223u) / 4294967296.0;
+        static Func<double> Lcg(uint seed) => () => (seed = (uint)Maths.Imul((int)seed, 1664525) + 1013904223u) / 4294967296.0;
 
         static void Push(List<double> list, double a, double b, double c)
         {
             list.Add((float)a); list.Add((float)b); list.Add((float)c);
         }
 
-        /// <summary>glade/sculpted.mjs spruceGeometry.</summary>
+        /// <summary>A spruce: a trunk, boughs in whorls, snow on them.</summary>
         public static TreeShape Spruce(uint seed = 178, double snow = .8, string form = "mature")
         {
             snow = Math.Min(1, Math.Max(0, snow));
@@ -188,7 +188,7 @@ namespace Ski.Sim.Trees
             return shape;
         }
 
-        /// <summary>sculpted.mjs snowField: a surface net round overlapping snowballs so neighbouring drifts run together.</summary>
+        /// <summary>A surface net round overlapping snowballs so neighbouring drifts run together.</summary>
         sealed class SnowField
         {
             const double Step = .014;
@@ -264,7 +264,7 @@ namespace Ski.Sim.Trees
             }
         }
 
-        /// <summary>larch.mjs larchGeometry: bare rising boughs, trailing spur shoots and broken ridges of snow.</summary>
+        /// <summary>Bare rising boughs, trailing spur shoots and broken ridges of snow.</summary>
         public static TreeShape Larch(uint seed = 178, double snow = .68)
         {
             var random = Lcg(seed);
@@ -363,7 +363,7 @@ namespace Ski.Sim.Trees
             return shape;
         }
 
-        /// <summary>stone-pine.mjs stonePineGeometry: low forks, rising secondary leaders and blunt terminal fans.</summary>
+        /// <summary>Low forks, rising secondary leaders and blunt terminal fans.</summary>
         public static TreeShape StonePine(uint seed = 178, double snow = .8)
         {
             var rand = Lcg(seed);
@@ -458,7 +458,7 @@ namespace Ski.Sim.Trees
             return shape;
         }
 
-        /// <summary>trees.mjs detailLevels: the far level collapses neighbouring marks (snow and needles apart).</summary>
+        /// <summary>The far level collapses neighbouring marks (snow and needles apart).</summary>
         public static (TreeShape near, TreeShape far, int[] ids) DetailLevels(TreeShape full, double resolution)
         {
             var buckets = new Dictionary<(long, long, long, long), int>();
@@ -476,7 +476,7 @@ namespace Ski.Sim.Trees
                 }
                 else
                 {
-                    var key = ((long)(full.Paint[3 * i] * 1000), (long)JsMath.Round(x * resolution), (long)JsMath.Round(y * resolution), (long)JsMath.Round(z * resolution));
+                    var key = ((long)(full.Paint[3 * i] * 1000), (long)Maths.Round(x * resolution), (long)Maths.Round(y * resolution), (long)Maths.Round(z * resolution));
                     if (!buckets.TryGetValue(key, out id)) { id = sums.Count; buckets[key] = id; sums.Add(new double[10]); }
                 }
                 ids[i] = id;

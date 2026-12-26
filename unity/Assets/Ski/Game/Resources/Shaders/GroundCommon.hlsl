@@ -9,48 +9,48 @@
 #define COVER_SCALE 0.08
 #define BAKE_SIZE 2048.
 
-// snowfield.mjs window (SnowfieldView)
-float _FleckOff; // the web's per-pixel fleck: off on a phone, where upscaling turns it into diagonal lines (MobileTier)
+// Window (SnowfieldView)
+float _FleckOff; // the per-pixel fleck: off on a phone, where upscaling turns it into diagonal lines (MobileTier)
 TEXTURE2D(_TrackMap); SAMPLER(sampler_TrackMap);
 float4 _TrackFrame; // window centre x, z (mountain units), half-width, units per texel
 float4 _TrackInfo;  // texels across, metres per unit
 
-// world.mjs bake(): structures (occ, `light`) and ramps and outcrops (relief, `sun`), sun-camera depth maps
+// Structures (occ, `light`) and ramps and outcrops (relief, `sun`), sun-camera depth maps
 TEXTURE2D(_GroundOcc); SAMPLER(sampler_GroundOcc);
 TEXTURE2D(_GroundRelief); SAMPLER(sampler_GroundRelief);
 float4x4 _GroundLight, _GroundSun;
 // horizonShadow over the core, horizonFrame = (axis[0], axis[n-1])
 TEXTURE2D(_GroundHorizon); SAMPLER(sampler_GroundHorizon);
 float4 _GroundHorizonFrame;
-// trees.mjs contacts (roots, rootFrame = centre x, z, size)
+// Contacts (roots, rootFrame = centre x, z, size)
 TEXTURE2D(_GroundRoots); SAMPLER(sampler_GroundRoots);
 float4 _GroundRootFrame;
-// stream.mjs refreshContacts: the tiles' trees, here one window round the skier instead of one map a tile
+// The tiles' trees, here one window round the skier instead of one map a tile
 TEXTURE2D(_GroundTileRoots); SAMPLER(sampler_GroundTileRoots);
 float4 _GroundTileRootFrame;
-// race.mjs gateShadows (gateFrame = x0, z0, w, h)
+// GateShadows (gateFrame = x0, z0, w, h)
 TEXTURE2D(_GroundGateShade); SAMPLER(sampler_GroundGateShade);
 float4 _GroundGateFrame;
-// berms.mjs bermTexture
+// BermTexture
 TEXTURE2D(_GroundBermMap); SAMPLER(sampler_GroundBermMap);
 float4 _GroundBermFrame, _GroundBermInfo;
-// powder.mjs bakePowder (powderFrame = min, min, 1 / span, one texel)
+// BakePowder (powderFrame = min, min, 1 / span, one texel)
 TEXTURE2D(_GroundPowderMap); SAMPLER(sampler_GroundPowderMap);
 float4 _GroundPowderFrame;
-// core.mjs coverTexture over apronCover; coverSize; coverX/coverZ as axisMapping
+// CoverTexture over apronCover; coverSize; coverX/coverZ as axisMapping
 TEXTURE2D(_GroundCoverMap); SAMPLER(sampler_GroundCoverMap);
 float4 _GroundCoverSize, _GroundCoverX, _GroundCoverZ;
 float _GroundCoverOn;
-// core.mjs axisIndex: (vertex index, x, spacing) of each uniform stretch
+// AxisIndex: (vertex index, x, spacing) of each uniform stretch
 float4 _GroundAxis[8];
 float _GroundAxisCount;
-// catwalks.mjs turnArcs: (cx, cz, radius, turn), (ax, az, sweep)
+// TurnArcs: (cx, cz, radius, turn), (ax, az, sweep)
 float4 _GroundArcA[16], _GroundArcB[16];
 float _GroundArcCount;
-// race.mjs racePaint: (end, first roll, second roll, run id), (swing, ladder, rhythm)
+// RacePaint: (end, first roll, second roll, run id), (swing, ladder, rhythm)
 float4 _GroundCourseA[2], _GroundCourseB[2];
 float _GroundCourseCount;
-// view.js: the skier (x, z, travel direction) for the uphill chevrons; riderTime (the names M8-lights also sets)
+// The skier (x, z, travel direction) for the uphill chevrons; riderTime (the names M8-lights also sets)
 float4 _SkiRider;
 // GroundShading.BakeShade: what never moves, worked out once over the core from above (contact, terrain
 // shade, cover / COVER_SCALE), so the core reads one texel where it would take 33 taps and the cover spline.
@@ -96,7 +96,7 @@ Varyings vert(Attributes v)
 #endif
 #include "RockPaint.hlsl"
 
-// GLSL's mod (always toward -infinity), not HLSL's fmod.
+// mod toward -infinity, unlike fmod.
 float glslMod(float x, float y) { return x - y * floor(x / y); }
 float hash(float2 a) { return frac(sin(dot(a, float2(37.51, 71.17))) * 4567.89); }
 float noise2(float2 v)
@@ -105,7 +105,7 @@ float noise2(float2 v)
     return lerp(lerp(hash(i), hash(i + float2(1, 0)), u.x), lerp(hash(i + float2(0, 1)), hash(i + float2(1, 1)), u.x), u.y);
 }
 
-// ---- race.mjs racePaint ----
+// ---- racePaint ----
 // One person with a hand sprayer: a stroke is a few tens of centimetres wide next to a .05 gate panel,
 // misted at its edges and speckled inside.
 float spray(float d, float width, float pixel, float2 grain)
@@ -176,7 +176,7 @@ float3 raceDye(float3 snowColor, float4 track)
     return lerp(snowColor, snowColor * float3(.3, .64, .98), dye * .36);
 }
 
-// ---- catwalks.mjs turnArcs ----
+// ---- turnArcs ----
 float4 catTurn(float2 q)
 {
     float4 best = 0.;
@@ -194,7 +194,7 @@ float4 catTurn(float2 q)
     return best;
 }
 
-// ---- core.mjs axisIndex ----
+// ---- axisIndex ----
 float coreIndex(float x)
 {
     int count = (int)_GroundAxisCount;
@@ -234,7 +234,7 @@ float2 groundGradient(float f, float3 p)
 }
 
 // Bedding, joints and veins in world space, shared by every bare face.
-// Painted with the crags' brush (RockPaint.hlsl; the web's was strata of noise, which repeated). The strokes are laid in
+// Painted with the crags' brush (RockPaint.hlsl). The strokes are laid in
 // plan and run down the fall of the ground, which draws them out on the steep. rockDx and rockDy are the plan's change
 // a pixel in metres: set them before calling, outside any branch.
 static float2 rockDx, rockDy;

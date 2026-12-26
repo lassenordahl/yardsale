@@ -21,7 +21,7 @@ import evidence
 
 ROOT = Path(__file__).resolve().parents[1]
 SIM = "unity/Assets/Ski/Sim"
-COVER = .08  # core.mjs coverScale
+COVER = .08  # coverScale
 
 spec = importlib.util.spec_from_file_location("fast_tests", ROOT / "tools/fast-tests.py")
 fast_tests = importlib.util.module_from_spec(spec)
@@ -105,7 +105,7 @@ def sample(args, revision, work):
 
 
 def shade(h, depth, step):
-    # Rows are z, which runs south (three.js +z is toward the default camera); north is up on the map.
+    # Rows are z, which runs south; north is up on the map.
     gz, gx = np.gradient(h, step)
     normal = np.stack([-gx, np.ones_like(h), -gz], -1)
     normal /= np.linalg.norm(normal, axis=-1, keepdims=True)

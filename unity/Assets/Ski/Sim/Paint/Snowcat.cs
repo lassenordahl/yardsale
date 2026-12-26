@@ -4,7 +4,7 @@ using Ski.Sim.World;
 
 namespace Ski.Sim.Paint
 {
-    /// <summary>snowcat.mjs: the groomer parked on the first race piste's runout.</summary>
+    /// <summary>The groomer parked on the first race piste's runout.</summary>
     public static class Snowcat
     {
         const double Metre = .03;
@@ -36,7 +36,7 @@ namespace Ski.Sim.Paint
             var rgb = mesh.Rgb;
             var idx = mesh.Idx;
             var seed = 178;
-            double Jitter(double a) => a * ((uint)(seed = JsMath.Imul(seed, 1664525) + 1013904223) / 2147483648.0 - 1);
+            double Jitter(double a) => a * ((uint)(seed = Maths.Imul(seed, 1664525) + 1013904223) / 2147483648.0 - 1);
             var brush = new Brush(Jitter, pos, rgb, idx);
             void Mark(double[] a, double[] b, double[] across, double width, double depth, uint ink, double taper = .18) => brush.Mark(a, b, across, width, depth, ink, taper);
             const uint ink = 0x202138, steel = 0x495675, ice = 0xabcbe0, white = 0xfff9e7, red = 0xda3025, sun = 0xff693a, shade = 0x872337;

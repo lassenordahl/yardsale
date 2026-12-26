@@ -2,7 +2,7 @@ using System;
 
 namespace Ski.Sim.Pose
 {
-    /// <summary>pose/skeleton.mjs: the skier as a tree of rigid bodies, one rotation each, on the 1.8 m skeleton.</summary>
+    /// <summary>The skier as a tree of rigid bodies, one rotation each, on the 1.8 m skeleton.</summary>
     public static class Skeleton
     {
         public const double Hip = 0.1, Thigh = 0.44, Shin = 0.43, Foot = 0.14, Spine = 0.52, Head = 0.22, Clavicle = 0.19, UpperArm = 0.29, ForeArm = 0.26;

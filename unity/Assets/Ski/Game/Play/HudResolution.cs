@@ -6,7 +6,7 @@ using UnityEngine.Rendering.Universal;
 namespace Ski.Game
 {
     /// <summary>
-    /// view.js pace and resize, on URP: on a phone the picture is drawn at most 1500 pixels on its long side (on a desktop
+    /// On a phone the picture is drawn at most 1500 pixels on its long side (on a desktop
     /// at every pixel), and with fewer
     /// pixels still while frames keep arriving late (<see cref="ShellPace"/>), through the pipeline asset's render
     /// scale. Captures and play tests draw at full scale (<c>-ski-adaptive</c> paces a capture too; <c>-ski-full-res</c>
@@ -45,9 +45,9 @@ namespace Ski.Game
             if (!changed && Screen.width == width && Screen.height == height && (paced || Scale == 1)) return;
             width = Screen.width;
             height = Screen.height;
-            // The web's 1500-pixel cap is for phones and browsers: on a desktop's Retina screen it halves the picture and
+            // A 1500-pixel cap is for phones: on a desktop's Retina screen it halves the picture and
             // stretches it soft, so there the picture starts at every pixel and only the pace takes them away.
-            // There, too, the pace may not go below 70% (FSR keeps that crisp): under half, as the web allows, is soft again.
+            // There, too, the pace may not go below 70% (FSR keeps that crisp): under half is soft again.
             var handheld = MobileTier.Active; // a phone, or a desktop standing in for one (-ski-phone, -ski-mobile)
             var cap = handheld ? ShellPace.PixelCap(width, height) : 1;
             Scale = paced ? Mathf.Clamp((float)(Pace.Scale * cap), handheld ? 0.1f : 0.7f, 1f) : 1f;

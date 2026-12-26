@@ -4,12 +4,12 @@ using System.Collections.Generic;
 namespace Ski.Sim.Mountain
 {
     /// <summary>
-    /// Beyond the web game, asked for by the owner: the land the mountain is made of. The web's generator starts from
+    /// The land the mountain is made of. The baseline's generator starts from
     /// height = 3.26 - .73 x distance from the summit, a cone; this takes that term's place. It is a network of ridges and
     /// nothing else: mountains of different heights joined by passes, each with ridges of its own running out all round it
     /// and branching as they fall, the ground dropping away from the nearest crest, and a flat valley floor all of it comes
     /// down to. Distance from the summit is nowhere in it. The landforms, rock and snow are laid on it by the
-    /// generator as they were on the cone. Made of + - * / and roots only, so the Burst port gives the same bits.
+    /// generator as they were on the cone. Made of + - * / and roots only, so the Burst form gives the same bits.
     /// </summary>
     public sealed class Massif
     {
@@ -75,14 +75,14 @@ namespace Ski.Sim.Mountain
             {
                 var (a, b) = (Horns[k], Horns[k + 1]);
                 double dt = b.t - a.t, d = b.off - a.off, f = Math.Min(1, Math.Max(0, ((t - a.t) * dt + (off - a.off) * d) / (dt * dt + d * d)));
-                best = Math.Min(best, JsMath.Hypot(t - a.t - f * dt, off - a.off - f * d));
+                best = Math.Min(best, Maths.Hypot(t - a.t - f * dt, off - a.off - f * d));
             }
             return (t, off, best);
         }
 
         public Massif(double seed)
         {
-            var s = unchecked((uint)JsMath.ToInt32(seed) * 2654435761u ^ 0x83edu);
+            var s = unchecked((uint)Maths.ToInt32(seed) * 2654435761u ^ 0x83edu);
             double Rand() => (s = unchecked(1664525u * s + 1013904223u)) / 4294967296.0;
             double J(double a) => a * (2 * Rand() - 1);
             const double deg = Math.PI / 180;

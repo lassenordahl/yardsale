@@ -19,12 +19,12 @@ namespace Ski.Game
         public const double Area = 16; // mountain units across one batch
         public readonly Dictionary<(int, int), PaintedMeshes.Batch> Static = new();
         public readonly List<(LiftLine line, PaintedMeshes.Batch chair)> Lifts = new();
-        /// <summary>ramps.mjs rampGeometry for the core's kickers (mountain units).</summary>
+        /// <summary>RampGeometry for the core's kickers (mountain units).</summary>
         public readonly List<float> RampPos = new(), RampUv = new(), RampWeight = new();
         public readonly List<int> RampIdx = new();
         public readonly List<double[]> Banners = new();
         public Ski.Sim.Paint.SponsorPaint Sponsor;
-        /// <summary>Beyond the web game: pictures on quads by texture (Resources/Textures), the finish and superpipe banners.</summary>
+        /// <summary>Pictures on quads by texture (Resources/Textures), the finish and superpipe banners.</summary>
         public readonly Dictionary<string, List<double[]>> Signs = new();
         /// <summary>Where the floodlights' light lies on the snow (NightLights.Drape).</summary>
         public List<Ski.Sim.Look.NightLights.Lit> Lit;
@@ -32,15 +32,15 @@ namespace Ski.Game
         public GroundMeshes.Part PipeSnow;
         public List<Tarns.Sheet> Tarns;
         public AnimalTracks Tracks;
-        /// <summary>Each race course on its own, to be redrawn as its gates fold (gates.mjs).</summary>
+        /// <summary>Each race course on its own, to be redrawn as its gates fold.</summary>
         public readonly List<(RaceCourse course, PaintedMeshes.Batch batch)> Courses = new();
 
-        /// <summary>world.mjs structures.objects less its skip list: what the solids grid reads.</summary>
+        /// <summary>What the solids grid reads.</summary>
         public readonly List<(Painted, bool)> Solids = new();
         /// <summary>The crags' faceted mesh (mountain units) and their columns for the solids grid.</summary>
         public readonly Ski.Sim.World.Crags.Mesh Crags = new();
         public readonly List<Ski.Sim.World.Crags.Column> CragColumns = new();
-        /// <summary>solids.mjs, built on the worker from <see cref="Solids"/>.</summary>
+        /// <summary>What can be run into, built on the worker from <see cref="Solids"/>.</summary>
         public SolidGrid Grid;
 
         void Add(Painted p, bool solid)
@@ -82,7 +82,7 @@ namespace Ski.Game
                 batch.Add(course.Mesh);
                 r.Courses.Add((course, batch));
             }
-            // Cabins stand on the ground as it was before the drifts (beyond the web game): one all under shows only its chimney.
+            // Cabins stand on the ground as it was before the drifts: one all under shows only its chimney.
             var ground = w.Unburied ?? surface;
             for (var i = 0; i < w.Cabins.Count; i++)
             {
@@ -96,7 +96,7 @@ namespace Ski.Game
                 foreach (var layer in Cabin.Build(ground, c[0], c[1], c[2], c.Length > 3 ? c[3] : 178))
                     r.Add(layer, solid: true);
             }
-            // Beyond the web game: the lift terminals' loading areas and fences.
+            // The lift terminals' loading areas and fences.
             if (w.LiftPaint != null)
             {
                 r.Add(w.LiftPaint.Solid.Named("Lift area railings and shacks"), solid: true);
@@ -109,7 +109,7 @@ namespace Ski.Game
                 flat.NoShadow = true;
                 r.Add(flat);
             }
-            // Beyond the web game: the rock outcrops, solid as rock.
+            // The rock outcrops, solid as rock.
             if (w.Crags != null) Ski.Sim.World.Crags.Build(w.Crags, surface, r.Crags, r.CragColumns);
             r.Add(w.Edging.Named("Piste netting and floodlights"), solid: true);
             r.Add(w.Roping.Named("Rope lines"));
@@ -120,7 +120,7 @@ namespace Ski.Game
                 r.Add(park.Deck.Named("Park boxes"));
                 r.Banners.Add(park.Banner);
             }
-            // Beyond the web game: each course's finish line, and the superpipe.
+            // Each course's finish line, and the superpipe.
             var finish = FinishPaint.Paint(w.Courses, w.Runs, surface);
             r.Add(finish.Mesh.Named("Finish lines"));
             r.Signs["FinishBanner"] = finish.Banners;
@@ -146,14 +146,14 @@ namespace Ski.Game
             r.Tarns = Ski.Sim.Paint.Tarns.Sheets(w.Ponds.List, w.BareSurface);
             r.Add(Ski.Sim.Paint.Tarns.Boulders(w.Ponds.List, w.BareSurface));
             if (w.Ramps.Count > 0) Ramps.Geometry(w.Bare, w.Ramps, true, r.RampPos, r.RampUv, r.RampWeight, r.RampIdx, groomedRunIn: true);
-            // skier.mjs: cells of 0.4 m against a 1.7 m body.
+            // Cells of 0.4 m against a 1.7 m body.
             r.Grid = SolidGrid.Build(r.Solids, surface, .4 * Units.Metre, 1.7 * Units.Metre, r.CragColumns);
             return r;
         }
     }
 
     /// <summary>
-    /// The resort in the scene: the batched structures, the chairs going round each lift (lifts.mjs carriers, drawn
+    /// The resort in the scene: the batched structures, the chairs going round each lift (drawn
     /// instanced with matrices kept in place, no allocation a frame) and the core's trees.
     /// </summary>
     public sealed class Resort : MonoBehaviour
@@ -294,7 +294,7 @@ namespace Ski.Game
             courses[course] = (mesh, batch.Vertices.ToArray());
         }
 
-        /// <summary>gates.mjs draw: the courses whose poles moved, rewritten from the sim's folded positions.</summary>
+        /// <summary>The courses whose poles moved, rewritten from the sim's folded positions.</summary>
         public void Fold(Ski.Sim.Play.Gates gates)
         {
             if (gates == null) return;

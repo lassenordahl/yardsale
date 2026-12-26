@@ -8,10 +8,10 @@ namespace Ski.Game
     {
         public CoreTerrain Core { get; private set; }
         public TileStreamer Tiles { get; private set; }
-        /// <summary>Tile reach around the camera in mountain units (view.js: camera distance × aspect factor).</summary>
+        /// <summary>Tile reach around the camera in mountain units (camera distance × aspect factor).</summary>
         public double Radius = 12;
         public bool TilesReady { get; private set; }
-        /// <summary>Where tiles stream around (view.js: the camera's target, usually the skier). Null: the camera.</summary>
+        /// <summary>Where tiles stream around (the camera's target, usually the skier). Null: the camera.</summary>
         public Vector3? Focus;
 
         public static Mountain Build(double seed)

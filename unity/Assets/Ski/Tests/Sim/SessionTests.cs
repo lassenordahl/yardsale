@@ -10,12 +10,12 @@ namespace Ski.Tests.Sim
     public sealed class SessionTests
     {
         static SkierGround ground;
-        static SkierGround Ground => ground ??= new SkierGround(CoreGrid.FromBytes(System.IO.File.ReadAllBytes(Goldens.Web("static/tools/ski/winter.bin"))));
+        static SkierGround Ground => ground ??= new SkierGround(CoreGrid.FromBytes(System.IO.File.ReadAllBytes(Goldens.Shipped("winter.bin"))));
 
         [Test]
         public void TheCoreSamplerReadsTheGridAtItsVertices()
         {
-            var grid = CoreGrid.FromBytes(System.IO.File.ReadAllBytes(Goldens.Web("static/tools/ski/winter.bin")));
+            var grid = CoreGrid.FromBytes(System.IO.File.ReadAllBytes(Goldens.Shipped("winter.bin")));
             var core = new CoreSurface(grid);
             for (var k = 0; k < 50; k++)
             {
@@ -99,7 +99,7 @@ namespace Ski.Tests.Sim
         }
 
         [Test]
-        public void TricksAreNamedAsTheWebNamesThem()
+        public void TricksAreNamedAsTheBaselineNamesThem()
         {
             Assert.AreEqual("360 · 1.2 s", SkiSession.NameTrick(new Ski.Sim.Ride.RideEvent { AirTime = 1.23, SpinDeg = 352, Quality = "clean" }));
             Assert.AreEqual("Backflip · 1.5 s · sketchy", SkiSession.NameTrick(new Ski.Sim.Ride.RideEvent { AirTime = 1.5, Flips = 1.02, Quality = "sketchy" }));

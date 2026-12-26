@@ -159,7 +159,7 @@ namespace Ski.Game
                 ["sharedTilesPainted"] = (double)(game.Shared?.Tracks?.Painted ?? 0),
                 ["sharedPaintMsTotal"] = Math.Round(game.Shared?.Tracks?.PaintMs ?? 0, 1),
                 ["sharedPaintMsWorst"] = Math.Round(game.Shared?.Tracks?.WorstMs ?? 0, 2),
-                ["reachedRadius"] = Math.Round(JsMath.Hypot(wp.X, wp.Z), 2),
+                ["reachedRadius"] = Math.Round(Maths.Hypot(wp.X, wp.Z), 2),
             };
             File.WriteAllText(Path.Combine(output, "trace.json"), Json.Write(trace) + "\n");
             Debug.Log($"[Ski] Perf trace: {frame.Count} frames, p50 {Percentile(frame, .5):0.00} ms, p99 {Percentile(frame, .99):0.00} ms, " +

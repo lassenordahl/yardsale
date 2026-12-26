@@ -8,7 +8,7 @@ using Ski.Sim.World;
 
 namespace Ski.Tests.Sim
 {
-    /// <summary>The time trial (<see cref="RaceClock"/>, beyond the web game): first gate starts it, the finish line stops it, best per course, restart.</summary>
+    /// <summary>The time trial (<see cref="RaceClock"/>): first gate starts it, the finish line stops it, best per course, restart.</summary>
     public sealed class RaceClockTests
     {
         const double Dt = 1.0 / 60;
@@ -130,8 +130,8 @@ namespace Ski.Tests.Sim
         [Test]
         public void Seed178sCoursesCanBeRunAndTimedFromARestart()
         {
-            var world = WorldParityTests.Build(178, out _);
-            var axis = CoreGrid.FromBytes(System.IO.File.ReadAllBytes(Goldens.Web("static/tools/ski/winter.bin"))).AxisCopy();
+            var world = WorldGoldenTests.Build(178, out _);
+            var axis = CoreGrid.FromBytes(System.IO.File.ReadAllBytes(Goldens.Shipped("winter.bin"))).AxisCopy();
             var session = new SkiSession(new SkierGround(world, axis));
             var clock = new RaceClock(world.Courses, world.Runs);
             Assert.AreEqual(2, clock.Courses.Count, "both race pistes have a course");

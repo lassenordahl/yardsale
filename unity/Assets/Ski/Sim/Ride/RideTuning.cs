@@ -3,71 +3,71 @@ using System;
 namespace Ski.Sim.Ride
 {
     /// <summary>
-    /// The owner's departures from the web feel, laid over the faithful port. Playtest 5 (2026-12-24) took the
-    /// turns back to the web's ("the swinginess and speed that I have on my tools page"); what is left is deeper-looking
-    /// powder that no longer slows the skier, and a bigger jump. The knobs of playtests 2 and 3 stay, at the web's values. <see cref="Web"/>
-    /// changes nothing, so the parity goldens still ride the JS rider; the game rides <see cref="Owner"/>.
+    /// The game's ride, laid over the baseline (the first tuning the rider had). Playtest 5 (2026-12-24) took the
+    /// turns back to the baseline's; what is left is deeper-looking
+    /// powder that no longer slows the skier, and a bigger jump. The knobs of playtests 2 and 3 stay, at the baseline's values. <see cref="Baseline"/>
+    /// changes nothing, so the goldens ride it; the game rides <see cref="Owner"/>.
     ///
     /// Pace: everything slower, with the same lines. Speeds scale by p and the accelerations that make them
-    /// by p² (gravity, the grip and brake caps, the carve's drive), so terminal speeds are p times the web's and every
+    /// by p² (gravity, the grip and brake caps, the carve's drive), so terminal speeds are p times the baseline's and every
     /// arc a speed draws keeps its radius: a turn is the same shape, ridden slower. Times the player feels at their
     /// fingers (edge in and out, swing, spin rates) are kept. In the air gravity scales by p^1.5, so a kicker throws the
     /// skier 84% as far for 19% more hang time rather than the same arc in slow motion.
     /// </summary>
     public sealed class RideTuning
     {
-        /// <summary>Speed scale (1 is the web).</summary>
+        /// <summary>Speed scale (1 is the baseline).</summary>
         public double Pace = 1;
         /// <summary>Deep snow, past about 0.12 m of it, is this much deeper to the skis.</summary>
         public double PowderGain = 1;
         /// <summary>Multiplies the drag of skis under the snow.</summary>
         public double PowderDragGain = 1;
-        /// <summary>Multiplies feel.mjs floatMax: lower rides deeper.</summary>
+        /// <summary>Multiplies floatMax: lower rides deeper.</summary>
         public double FloatGain = 1;
-        /// <summary>Metres of travel over which the snow depth the skis feel follows the snow (0: at once, as the web).</summary>
+        /// <summary>Metres of travel over which the snow depth the skis feel follows the snow (0: at once, as the baseline).</summary>
         public double PowderBlend;
         /// <summary>How much quicker the skis answer the thumbs (playtest 3): edge, swing and pivot times are divided by it.</summary>
         public double Quick = 1;
-        /// <summary>How much quicker still they answer in the first moment of a new turn (playtest 11; 0: the web's): the steering,
+        /// <summary>How much quicker still they answer in the first moment of a new turn (playtest 11; 0: the baseline's): the steering,
         /// the edge and the swing round, and nothing of the arc that follows. Gone over <see cref="BiteFor"/> seconds.</summary>
         public double Bite;
-        /// <summary>The push out of a carve, against the web's: a quicker edge carves for longer, and would win back in linked turns
+        /// <summary>The push out of a carve, against the baseline's: a quicker edge carves for longer, and would win back in linked turns
         /// what <see cref="Pace"/> takes off.</summary>
         public double DriveGain = 1;
         public const double BiteFor = .16;
         /// <summary>Multiplies every ski's turn radius: under 1 turns tighter (playtest 3).</summary>
         public double TurnRadius = 1;
         /// <summary>How much more turn than a full (or a half) one the air must have room for before a one-legged jump winds up
-        /// for it (the web's .9 comes round late when the air is only just enough). Below it the skis are thrown out and back.</summary>
+        /// for it (the baseline's .9 comes round late when the air is only just enough). Below it the skis are thrown out and back.</summary>
         public double SpinRoom = .9;
         /// <summary>Multiplies the lift-off speed of a jump (playtest 5).</summary>
         public double PopGain = 1;
-        /// <summary>How much longer than the web's a crouch takes to charge (playtest 8): long enough to watch it fill.</summary>
+        /// <summary>How much longer than the baseline's a crouch takes to charge (playtest 8): long enough to watch it fill.</summary>
         public double ChargeTime = 1;
-        /// <summary>A full charge, as a share of the web's full pop; 0 is the web's own jump. Above 0 the charge is shown
+        /// <summary>A full charge, as a share of the baseline's full pop; 0 is the baseline's own jump. Above 0 the charge is shown
         /// (<see cref="RiderState.Charge"/>, <see cref="RiderState.Spring"/>), builds from a hop to this, and is not lost
         /// when the jump is flicked out of it.</summary>
         public double ChargeGain;
-        /// <summary>What a crouch let go at once jumps, as a share of the web's full pop.</summary>
+        /// <summary>What a crouch let go at once jumps, as a share of the baseline's full pop.</summary>
         public const double ChargeLeast = .5;
-        /// <summary>How stiffly the legs hold the body over the skis (1/s; playtest 14; 0: the web's, which has none). The skis
+        /// <summary>How stiffly the legs hold the body over the skis (1/s; playtest 14; 0: the baseline's, which has none). The skis
         /// follow the snow; the body rides over the bumps on a spring, and sinks into a landing.</summary>
         public double Legs;
-        /// <summary>How much longer than the web's a stretch of snow the skis bridge, and how much further it may fall away under
+        /// <summary>How much longer than the baseline's a stretch of snow the skis bridge, and how much further it may fall away under
         /// them before they leave it: steep, broken ridges are ridden, not hopped down.</summary>
         public double Span = 1, AbsorbGain = 1;
-        /// <summary>How quickly the skier answers a pull in the air (s; playtest 14; 0: the web's). Let go, they square up to the
+        /// <summary>How quickly the skier answers a pull in the air (s; playtest 14; 0: the baseline's). Let go, they square up to the
         /// flight by themselves, on round the way they were turning if there is the time.</summary>
         public double AirHand;
         /// <summary>How long before the snow a skier being turned by hand is let go to square up for it (s; playtest 15).</summary>
         public double LandReady;
         /// <summary>A jump's gravity against the air's (a kicker's is as it was): with <see cref="PopGain"/>, off the snow faster and as long up there.</summary>
         public double PopPull = 1;
-        /// <summary>How much harder than the web's a landing may be before it goes wrong: the jumps are that much higher.</summary>
+        /// <summary>How much harder than the baseline's a landing may be before it goes wrong: the jumps are that much higher.</summary>
         public double SoftLanding = 1;
         /// <summary>The deepest the skis ride under the snow (m; 0: as deep as it is): over it, the skier went out of sight in a turn.</summary>
         public double SinkMost;
-        /// <summary>Deep snow gives a turn back (playtest 15; 0: only the web's small rise): turns linked in time, one as long as the last, build
+        /// <summary>Deep snow gives a turn back (playtest 15; 0: only the baseline's small rise): turns linked in time, one as long as the last, build
         /// <see cref="RiderState.Rhythm"/>, and each change of edge then throws the skier up out of the snow and on down the hill, as far as the
         /// ski is made for it (<see cref="SkiRide.Rebound"/>). It scales the push along.</summary>
         public double Bounce;
@@ -76,7 +76,7 @@ namespace Ski.Sim.Ride
         /// <summary>The race ski's hook damping and quick release (<see cref="SkiRide.Hook"/>).</summary>
         public bool RaceHook;
 
-        public static readonly RideTuning Web = new();
+        public static readonly RideTuning Baseline = new();
 
         /// <summary>What the game rides.</summary>
         public static RideTuning Owner() => new()

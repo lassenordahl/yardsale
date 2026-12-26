@@ -1,4 +1,4 @@
-// tracks.mjs: animal prints, each a dented quad: blue shadow in the hole and a thin bright lip on the sunny wall.
+// Animal prints, each a dented quad: blue shadow in the hole and a thin bright lip on the sunny wall.
 // uv0 = position in the print (-1..1), uv1 = (lit wall, depth).
 Shader "Ski/Prints"
 {

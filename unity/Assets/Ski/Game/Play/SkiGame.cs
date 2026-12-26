@@ -12,7 +12,7 @@ using UnityEngine;
 namespace Ski.Game
 {
     /// <summary>
-    /// The game in ski mode (view.js draw): reads the input adapter, steps the <see cref="SkiSession"/>, follows the
+    /// The game in ski mode: reads the input adapter, steps the <see cref="SkiSession"/>, follows the
     /// skier with the chase camera, keeps the tiles streaming round it, poses the rig and draws the HUD. It holds no
     /// rules: those are in the session.
     /// </summary>
@@ -43,7 +43,7 @@ namespace Ski.Game
         Transform beaconMark;
         SkiHud hud;
         public SkiHud Hud => hud; // M9 shell
-        /// <summary>Beyond the web game: the time trial on the race courses, and its clock on the HUD.</summary>
+        /// <summary>The time trial on the race courses, and its clock on the HUD.</summary>
         public RaceClock Race { get; private set; }
         HudRace hudRace;
         /// <summary>What is heard, or null in a silent capture.</summary>
@@ -100,7 +100,7 @@ namespace Ski.Game
             hud = gameObject.AddComponent<SkiHud>();
             hud.Game = this;
             Session.OnNote += hud.Note;
-            // Beyond the web game: bouncier gates, and a clock from the first gate to the finish line.
+            // Bouncier gates, and a clock from the first gate to the finish line.
             if (Session.Gates != null) Session.Gates.Spring = GateSpring.Bouncy;
             Race = new RaceClock(world.AllCourses, world.AllRuns);
             hudRace = new HudRace(hud.TopLeft, Race, "G", MobileTier.Phone);

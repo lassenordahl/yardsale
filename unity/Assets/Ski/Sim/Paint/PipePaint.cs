@@ -5,7 +5,7 @@ using Ski.Sim.World;
 namespace Ski.Sim.Paint
 {
     /// <summary>
-    /// The superpipe's drawing (beyond the web game): its packed snow from bank to bank, drawn as the ground
+    /// The superpipe's drawing: its packed snow from bank to bank, drawn as the ground
     /// it is part of; a blue line along each coping; the sponsor's banners along the decks and an arch over
     /// the drop-in. Mountain units, world space.
     /// </summary>
@@ -131,7 +131,7 @@ namespace Ski.Sim.Paint
                 Post(p.Trim, r, (top - r[1]) / M + .3);
                 // Two pictures side by side, each as wide as four of its heights.
                 var m = new[] { (l[0] + r[0]) / 2, 0, (l[2] + r[2]) / 2 };
-                var tall = JsMath.Hypot(r[0] - l[0], r[2] - l[2]) / 8;
+                var tall = Maths.Hypot(r[0] - l[0], r[2] - l[2]) / 8;
                 // Read from the drop-in, looking down the pipe: right to left in u.
                 foreach (var (from, to) in new[] { (r, m), (m, l) })
                     p.Banners.Add(new[] { from[0], top - tall, from[2], to[0], top - tall, to[2], to[0], top, to[2], from[0], top, from[2] });

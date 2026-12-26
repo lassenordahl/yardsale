@@ -11,14 +11,14 @@ using UnityEngine;
 namespace Ski.Game
 {
     /// <summary>
-    /// stream.mjs: the outer tiles around the core. Each tile's ground (worker.mjs: Winter, the wild lift, rim normals
+    /// The outer tiles around the core. Each tile's ground (Winter, the wild lift, rim normals
     /// from the lifted height function) is a Burst job over its vertices on the job threads (<see cref="TileGroundJob"/>,
-    /// the <see cref="Ski.BurstTerrain.WinterB"/> port of Winter, one memo cache per job thread); a worker task then
-    /// finishes it like stream.mjs (groom, the frozen core border copied verbatim, vertex normals, rim normals, two
+    /// the <see cref="Ski.BurstTerrain.WinterB"/> form of Winter, one memo cache per job thread); a worker task then
+    /// finishes it (groom, the frozen core border copied verbatim, vertex normals, rim normals, two
     /// smoothing passes, stands, kickers), and it is uploaded on the main thread and put away once out of reach.
     /// Distances are in mountain units.
     ///
-    /// Made to stream all day with little garbage: the jobs' caches are fixed blocks (worker.mjs makes a fresh generator
+    /// Made to stream all day with little garbage: the jobs' caches are fixed blocks (a fresh generator
     /// per tile to bound its caches; here they are trimmed instead, which samples the same), each in-flight tile keeps
     /// its native and managed buffers in a pooled slot, tiles leaving reach go back to a pool of GameObjects and meshes,
     /// and the wanted set is only worked out again once the focus has moved.
@@ -133,14 +133,14 @@ namespace Ski.Game
             return streamer;
         }
 
-        /// <summary>stream()'s returned function: want the tiles within radius + 6 of (x, z); true when every tile
+        /// <summary>Want the tiles within radius + 6 of (x, z); true when every tile
         /// nearer than radius is in.</summary>
         public bool Want(double x, double z, double radius)
         {
             if (!core.Ready) return false;
             using (WantMarker.Auto())
             {
-                if (double.IsNaN(planX) || JsMath.Hypot(x - planX, z - planZ) > Replan || Math.Abs(radius - planRadius) > Replan / 2)
+                if (double.IsNaN(planX) || Maths.Hypot(x - planX, z - planZ) > Replan || Math.Abs(radius - planRadius) > Replan / 2)
                     Plan(x, z, radius);
                 Pump();
                 foreach (var t in wanted)
@@ -158,7 +158,7 @@ namespace Ski.Game
             planX = x;
             planZ = z;
             planRadius = radius;
-            // Further than asked by the replan distance, so everything stream.mjs would want stays in the set until
+            // Further than asked by the replan distance, so everything wanted stays in the set until
             // the next plan.
             Tiles.TilesNear(core.Axis, x, z, radius + 6 + Replan, wanted);
             wantedIds.Clear();
@@ -326,16 +326,16 @@ namespace Ski.Game
                 var tile = slot.Tile;
                 var p = tile.Positions;
                 int n = tile.Nx, m = tile.Nz, count = n * m;
-                // worker.mjs cuts its districts' runs into the tile here (groom.mjs gradeTile); on the ridges the resort's trails are the runs.
+                // Cuts its districts' runs into the tile here; on the ridges the resort's trails are the runs.
                 var groom = core.World.Country != null ? new float[4 * count] : Ski.Sim.World.Groom.GradeTile(p, tile.Snow, kit.H.Surface, seed);
                 var rim = slot.RimCopy;
-                // Beyond the web game: the place this tile is in, if any (Country), over everything the web puts there.
+                // The place this tile is in, if any (Country), over everything else there.
                 var country = core.World.Country;
                 double Before(double x, double z) => kit.H.Surface(x, z) + kit.Wild.Lift(x, z);
                 // Its snow is its own, not the cover map's, wherever a place has shaped it.
                 var own = country != null ? Kit.Buffer(ref kit.Own, count) : null;
                 if (country != null && !country.ShapeTile(p, tile.Snow, groom, rim, own, Before)) { country = null; own = null; }
-                // stream.mjs: copy the frozen border verbatim, including its Float32 rounding.
+                // Copy the frozen border verbatim, including its Float32 rounding.
                 float lo = axis[0], hi = axis[axis.Length - 1];
                 for (var v = 0; v < count; v++)
                 {
@@ -354,7 +354,7 @@ namespace Ski.Game
                 if (kit.Pinned == null || kit.Pinned.Length != count) kit.Pinned = new bool[count];
                 GroundNormals.Smooth(p, tile.Indices, normals, 2, kit.Pinned, Kit.Buffer(ref kit.Sum, p.Length), groom);
                 kit.Wild.TrimCaches();
-                // stream.mjs: the tile's stands (none on the line of a knoll, a drop or a kicker), then its kicker, clear of
+                // The tile's stands (none on the line of a knoll, a drop or a kicker), then its kicker, clear of
                 // them and of anything packed.
                 var stands = new List<Ski.Sim.World.Tree>();
                 if (core.World.Country != null) Ski.Sim.World.Woods.Stands(p, normals, tile.Snow, groom, stands, core.World.Country.Roadside);

@@ -6,8 +6,7 @@ using Ski.Sim.Ride;
 namespace Ski.Sim.Play
 {
     /// <summary>
-    /// The crash ragdoll's rules, engine-free (skier/physics/body/spec.mjs, pose-map.mjs, aero.mjs, snow bodyInSnow,
-    /// and the crash half of mountain/skier.mjs). The game builds the bodies and joints from this in PhysX; every
+    /// The crash ragdoll's rules, engine-free. The game builds the bodies and joints from this in PhysX; every
     /// number that says how the body falls lives here. Frame: the rider's metres, +x the skier's left, +y up.
     /// </summary>
     public static class Ragdoll
@@ -17,7 +16,7 @@ namespace Ski.Sim.Play
         public const double LumbarY = 0.27 * Skeleton.Spine;
         public const double TorsoLen = Skeleton.Spine - LumbarY;
 
-        // spec.mjs SEGMENTS order.
+        // SEGMENTS order.
         public const int Pelvis = 0, Torso = 1, Head = 2, LUpperArm = 3, LForeArm = 4, LThigh = 5, LShin = 6, LFoot = 7, LSki = 8,
             RUpperArm = 9, RForeArm = 10, RThigh = 11, RShin = 12, RFoot = 13, RSki = 14, Count = 15;
 
@@ -38,7 +37,7 @@ namespace Ski.Sim.Play
         }
 
         const double ClothingScale = (80.0 + 2.5) / 80.0;
-        // The all-mountain ski: ski.mjs length and waist, plus the binding (spec.mjs SKI_SPEC).
+        // The all-mountain ski: length and waist, plus the binding.
         public const double SkiLength = 1.77, SkiWidth = 0.085, SkiThickness = 0.025, SkiMass = 2.8;
 
         public static readonly Segment[] Segments = BuildSegments();
@@ -75,7 +74,7 @@ namespace Ski.Sim.Play
             return s;
         }
 
-        // --- joints (spec.mjs LIMITS, GAINS; index.mjs addSwingTwist / addHinge) ---
+        // --- joints ---
 
         public enum Gain { Lumbar, Neck, Shoulder, Elbow, Hip, Knee, Ankle }
 
@@ -112,7 +111,7 @@ namespace Ski.Sim.Play
                 j.Add(new Joint { Name = l + "elbow", Parent = o, Child = o + 1, Anchor = new Vec(0, -Skeleton.UpperArm, 0), FlexMin = -145 * Deg, FlexMax = 0, Hinge = true, Gain = Gain.Elbow });
                 j.Add(new Joint { Name = l + "hip", Parent = Pelvis, Child = o + 2, Anchor = new Vec(sign * Skeleton.Hip, 0, 0), FlexMin = (-52.5 - 67.5) * Deg, FlexMax = (-52.5 + 67.5) * Deg, Twist = 37.5 * Deg, SideBend = 35 * Deg, Gain = Gain.Hip });
                 j.Add(new Joint { Name = l + "knee", Parent = o + 2, Child = o + 3, Anchor = new Vec(0, -Skeleton.Thigh, 0), FlexMin = 0, FlexMax = 140 * Deg, Hinge = true, Gain = Gain.Knee });
-                // Boot cuff: a stiff spring holding the shin 15 degrees forward over the ski (spec.mjs BOOT).
+                // Boot cuff: a stiff spring holding the shin 15 degrees forward over the ski.
                 j.Add(new Joint { Name = l + "ankle", Parent = o + 3, Child = o + 4, Anchor = new Vec(0, -Skeleton.Shin, 0), FlexMin = (-15 - 20) * Deg, FlexMax = (-15 + 10) * Deg, Hinge = true, Gain = Gain.Ankle });
             }
             return j.ToArray();
@@ -158,7 +157,7 @@ namespace Ski.Sim.Play
             return new Quat(axis.X * s, axis.Y * s, axis.Z * s, Math.Cos(h));
         }
 
-        // --- seeding (skier.mjs seedRagdoll) ---
+        // --- seeding ---
 
         public struct BodyState { public Vec Pos, Vel, AngVel; public Quat Rot; }
 
@@ -309,7 +308,7 @@ namespace Ski.Sim.Play
         public static Vec TumbleKick(Vec pelvisPos, Vec pelvisVel, Vec pelvisAngVel, double groundY, double dt, double tumble, bool water)
         {
             if (!(tumble > 0) || water) return Vec.Zero;
-            var sp = JsMath.Hypot(pelvisVel.X, pelvisVel.Z);
+            var sp = Maths.Hypot(pelvisVel.X, pelvisVel.Z);
             if (sp < 4.5 || pelvisPos.Y - groundY > 1.3) return Vec.Zero;
             var axis = new Vec(pelvisVel.Z / sp, 0, -pelvisVel.X / sp);
             var have = pelvisAngVel.Dot(axis);
@@ -331,7 +330,7 @@ namespace Ski.Sim.Play
             return v * (-0.5 * AirDensity * seg.DragArea * spd);
         }
 
-        // --- snow under the body (skier.mjs RAG_GROOMED / RAG_POWDER, snow bodyInSnow) ---
+        // --- snow under the body ---
 
         public struct SnowType { public double K, N, Rho0, RhoF, Depth, CD; public bool Soft; }
 
@@ -380,7 +379,7 @@ namespace Ski.Sim.Play
             return n * bearing - vel * drag;
         }
 
-        // --- open water (playtest 2: not in skier.mjs, where a body lies on the lake as on ice) ---
+        // --- open water (playtest 2) ---
 
         /// <summary>How far under the surface of open water the bottom is, for a body (metres).</summary>
         public const double LakeDepth = 1.6;
@@ -400,7 +399,7 @@ namespace Ski.Sim.Play
             return new Vec(0, Afloat * mass * gravity * wet, 0) - vel * (WaterDamp * mass * wet);
         }
 
-        // --- loose gear after a yardsale (skier.mjs GEAR) ---
+        // --- loose gear after a yardsale ---
 
         public sealed class Gear { public string Name; public bool Hat; public Vec Half; public double Mass, Radius; }
 
@@ -421,7 +420,7 @@ namespace Ski.Sim.Play
     }
 
     /// <summary>
-    /// The ground a ragdoll falls on (skier.mjs createLocalTerrain): a 96 m square heightfield of the firm base under
+    /// The ground a ragdoll falls on: a 96 m square heightfield of the firm base under
     /// the loose snow, centred on (OX, OZ), with the snow's firmness, ice and loose depth beside it. It samples a few
     /// rows at a time so a frame never waits on it.
     /// </summary>
@@ -511,6 +510,6 @@ namespace Ski.Sim.Play
         public Ragdoll.SnowType SnowAt(double lx, double lz) => Ragdoll.SnowTypeAt(Grid(Firm, lx, lz), Grid(Ice, lx, lz), Grid(Depth, lx, lz));
 
         /// <summary>True when (x, z) in the rider's metres lies far enough inside to tumble on.</summary>
-        public bool Holds(double x, double z, double margin) => Ready && JsMath.Hypot(x - OX / M, z - OZ / M) < Half - margin;
+        public bool Holds(double x, double z, double margin) => Ready && Maths.Hypot(x - OX / M, z - OZ / M) < Half - margin;
     }
 }

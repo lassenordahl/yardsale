@@ -4,10 +4,10 @@ using System.Collections.Generic;
 namespace Ski.Sim.Ride
 {
     /// <summary>
-    /// rider.mjs createRider: where the skier is, how fast, which way the skis point, and whether they are still
+    /// Where the skier is, how fast, which way the skis point, and whether they are still
     /// standing. An authored model, not a simulation: every behaviour reads its numbers from <see cref="Feel"/> and the
     /// ski from <see cref="Skis"/>. It owns the trajectory while the skier rides; the ragdoll takes over once it says
-    /// crashed. Ported line for line: the JS order of operations is kept so runs match the goldens.
+    /// crashed. The order of operations matters: runs match the goldens.
     /// </summary>
     public sealed class Rider
     {
@@ -20,7 +20,7 @@ namespace Ski.Sim.Ride
         static double Smooth(double a, double b, double x) { var t = Clamp((x - a) / (b - a), 0, 1); return t * t * (3 - 2 * t); }
         static double Wrap(double a) { a = (a + Math.PI) % TAU; if (a < 0) a += TAU; return a - Math.PI; }
         static double Toward(double cur, double target, double dt, double tau) => cur + (target - cur) * (1 - Math.Exp(-dt / Math.Max(1e-4, tau)));
-        static double Sign(double x) => JsMath.Sign(x);
+        static double Sign(double x) => Maths.Sign(x);
 
         // Skis bridge small bumps: the surface they follow is the mean under their length.
         static readonly double[] FOOT = { -0.7, -0.35, 0, 0.35, 0.7 };
@@ -45,15 +45,15 @@ namespace Ski.Sim.Ride
             K = ski ?? Skis.AllMountain;
         }
 
-        // Playtest 2: the feel panel edits U; the rider rides F, which is U itself under the web tuning and U paced
+        // Playtest 2: the feel panel edits U; the rider rides F, which is U itself under the baseline and U paced
         // (RideTuning.Apply, into a kept instance) otherwise.
         Feel U;
         readonly Feel paced = new();
-        public RideTuning Tune = RideTuning.Web;
+        public RideTuning Tune = RideTuning.Baseline;
         /// <summary>The feel numbers as set (the feel panel's); <see cref="Effective"/> is what is ridden.</summary>
         public Feel Feel { get => U; set => F = U = value; }
         public Feel Effective => F;
-        bool Tuned => !ReferenceEquals(Tune, RideTuning.Web);
+        bool Tuned => !ReferenceEquals(Tune, RideTuning.Baseline);
         public SkiDef Ski { get => K; set => K = value; }
 
         double Footprint(double x, double z, double yaw)
@@ -77,7 +77,7 @@ namespace Ski.Sim.Ride
         V3 EasedNormal(V3 raw, double h)
         {
             var tau = F.RidgeEase;
-            var vh = JsMath.Hypot(s.V.X, s.V.Z);
+            var vh = Maths.Hypot(s.V.X, s.V.Z);
             double tx = vh > 1 ? s.V.X / vh : Math.Sin(s.Yaw), tz = vh > 1 ? s.V.Z / vh : Math.Cos(s.Yaw);
             double along = raw.X * tx + raw.Z * tz, across = raw.X * tz - raw.Z * tx;
             if (!(tau > 0) || !s.HasNEase) { s.NEase = across; s.HasNEase = true; return raw; }
@@ -94,7 +94,7 @@ namespace Ski.Sim.Ride
             var target = Tune.Deepen(snow.Depth);
             if (Tune.PowderBlend > 0 && s.HasFelt)
             {
-                var go = Math.Max(1, JsMath.Hypot(s.V.X, s.V.Z)) * h;
+                var go = Math.Max(1, Maths.Hypot(s.V.X, s.V.Z)) * h;
                 s.FeltDepth += (target - s.FeltDepth) * (1 - Math.Exp(-go / Tune.PowderBlend));
             }
             else { s.FeltDepth = target; s.HasFelt = true; }
@@ -107,7 +107,7 @@ namespace Ski.Sim.Ride
         double HookDamp(V3 n, double wCarve)
         {
             if (!Tune.RaceHook || K.Ride.Hook <= 0) return 1;
-            var slope = JsMath.Hypot(n.X, n.Z);
+            var slope = Maths.Hypot(n.X, n.Z);
             if (slope < 0.03) return 1;
             var off = Wrap(Math.Atan2(n.X, n.Z) - s.Yaw);
             if (wCarve * off >= 0) return 1;
@@ -256,7 +256,7 @@ namespace Ski.Sim.Ride
             s.N = n;
             s.Snow = snow;
             // Bare rock grabs the bases: at any real speed that is the end of the run. Flatter rock is skidded
-            // down instead, with little steering (RockSkid, beyond the web game).
+            // down instead, with little steering (RockSkid).
             var rockSkid = snow.Rock > 0.5 ? RockSkid.Amount(n.Y) : 0;
             s.RockSkid = rockSkid;
             if (snow.Rock > 0.5)
@@ -361,7 +361,7 @@ namespace Ski.Sim.Ride
             // Just landed close to straight: pulled into line.
             if (s.LandT < 0.35 && Math.Abs(beta) < F.AssistDeg * DEG * 1.6) wAlign += beta * F.AssistRate * (1 - s.Slide);
             double wFall = 0;
-            var slope = JsMath.Hypot(n.X, n.Z);
+            var slope = Maths.Hypot(n.X, n.Z);
             // Nearly stopped and not pointed uphill: let the skis swing down the fall line.
             if (hiking)
             {
@@ -691,7 +691,7 @@ namespace Ski.Sim.Ride
             var holding = hand && input.Stick && input.AirHeld && s.Tricked && landIn > Tune.LandReady;
             if (steering || flipping) s.Tricked = true;
             var quick = 1 + 0.35 * s.Tuck;
-            var vh = JsMath.Hypot(s.V.X, s.V.Z);
+            var vh = Maths.Hypot(s.V.X, s.V.Z);
 
             if (steering) { s.SpinRate = Toward(s.SpinRate, -(hand ? steerNow : s.Steer) * F.SpinRate * K.Ride.Spin * quick * (hand ? 1.2 : 1), h, hand ? Tune.AirHand : F.SpinTau); s.SpinMomentum = 0; }
             else if (s.SpinMomentum != 0)
@@ -978,7 +978,7 @@ namespace Ski.Sim.Ride
         /// <summary>Seconds of input not yet stepped (under one 1/120 s sub-step): how far the picture should lead the state.</summary>
         public double Lead => acc;
 
-        /// <summary>Advance by dt seconds of input (rider.mjs step): fixed 1/120 s sub-steps, at most 14 a call.</summary>
+        /// <summary>Advance by dt seconds of input: fixed 1/120 s sub-steps, at most 14 a call.</summary>
         public void Step(in RideInput input, double dt)
         {
             acc += Math.Min(dt, 0.1);
@@ -993,7 +993,7 @@ namespace Ski.Sim.Ride
             if (n >= 14) acc = 0;
         }
 
-        /// <summary>Stand the skier at (x, z) heading yaw with speed along the snow (rider.mjs reset).</summary>
+        /// <summary>Stand the skier at (x, z) heading yaw with speed along the snow.</summary>
         public void Reset(double x = 0, double z = 0, double yaw = 0, double speed = 0)
         {
             var n = terrain.Normal(x, z);
@@ -1028,7 +1028,7 @@ namespace Ski.Sim.Ride
             if (wobble != 0) s.Wobble = Math.Min(0.85, s.Wobble + wobble);
         }
 
-        /// <summary>rider.mjs takeEvents: moves the events since the last call into <paramref name="into"/>.</summary>
+        /// <summary>Moves the events since the last call into <paramref name="into"/>.</summary>
         public void TakeEvents(List<RideEvent> into)
         {
             into.AddRange(events);

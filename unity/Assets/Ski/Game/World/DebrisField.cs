@@ -6,7 +6,7 @@ using UnityEngine.Rendering;
 namespace Ski.Game
 {
     /// <summary>
-    /// debris.mjs debrisMeshes: sticks, brush and logs lying in the open snow, one instanced draw per painted variant,
+    /// Sticks, brush and logs lying in the open snow, one instanced draw per painted variant,
     /// and a soft blue wash under each thrown away from the sun. The fine litter (playtest 2: twigs, sprigs, specks; a
     /// few triangles each) is drawn the same way, without the wash. Static: the matrices are worked out once and drawn
     /// every frame with no garbage.

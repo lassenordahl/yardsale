@@ -56,8 +56,8 @@ namespace Ski.Sim.World
             {
                 var a = p[Math.Max(0, k - 1)];
                 var b = p[Math.Min(n - 1, k + 1)];
-                var l = Math.Max(1e-9, JsMath.Hypot(b.x - a.x, b.z - a.z));
-                if (k > 0) s += JsMath.Hypot(p[k].x - p[k - 1].x, p[k].z - p[k - 1].z);
+                var l = Math.Max(1e-9, Maths.Hypot(b.x - a.x, b.z - a.z));
+                if (k > 0) s += Maths.Hypot(p[k].x - p[k - 1].x, p[k].z - p[k - 1].z);
                 line[k] = new Trail.Point { X = p[k].x, Z = p[k].z, Dx = (b.x - a.x) / l, Dz = (b.z - a.z) / l, S = s };
             }
             var raw = new double[n];
@@ -93,7 +93,7 @@ namespace Ski.Sim.World
             for (var k = 0; k + 1 < way.Count; k++)
             {
                 var (a, b) = (way[k], way[k + 1]);
-                double l = JsMath.Hypot(b.x - a.x, b.z - a.z), at = left;
+                double l = Maths.Hypot(b.x - a.x, b.z - a.z), at = left;
                 for (; at < l; at += 1) result.Add((a.x + (b.x - a.x) * at / l, a.z + (b.z - a.z) * at / l));
                 left = at - l;
             }
@@ -103,7 +103,7 @@ namespace Ski.Sim.World
 
         static List<(double x, double z)> Eased(List<(double x, double z)> p, int reach)
         {
-            var closed = JsMath.Hypot(p[0].x - p[^1].x, p[0].z - p[^1].z) < .01;
+            var closed = Maths.Hypot(p[0].x - p[^1].x, p[0].z - p[^1].z) < .01;
             var n = p.Count;
             var q = new List<(double x, double z)>(n);
             for (var k = 0; k < n; k++)
@@ -336,7 +336,7 @@ namespace Ski.Sim.World
                 for (c = next[c]; c >= 0; c = next[c])
                 {
                     way.Add((P(c % N), P(c / N)));
-                    long_ += JsMath.Hypot(way[^1].x - way[^2].x, way[^1].z - way[^2].z);
+                    long_ += Maths.Hypot(way[^1].x - way[^2].x, way[^1].z - way[^2].z);
                 }
                 price = all / Math.Max(1, long_);
                 return way;

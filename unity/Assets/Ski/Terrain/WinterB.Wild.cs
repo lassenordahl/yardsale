@@ -11,7 +11,7 @@ namespace Ski.BurstTerrain
         public double X, Z, Dx, Dz, Grade, Size;
     }
 
-    /// <summary>wild.mjs (<see cref="Wild"/>) over this generator's own snow height, for the tile workers.</summary>
+    /// <summary><see cref="Wild"/> over this generator's own snow height, for the tile workers.</summary>
     public unsafe partial struct WinterB
     {
         const double CELL = Wild.CELL, WildCore = Wild.CORE, REACH = Wild.REACH;
@@ -30,7 +30,7 @@ namespace Ski.BurstTerrain
             }
         }
 
-        static double Clamp01(double v) => Js.Max(0, Js.Min(1, v));
+        static double Clamp01(double v) => MathsB.Max(0, MathsB.Min(1, v));
         static double WildEase(double t) { t = Clamp01(t); return t * t * (3 - 2 * t); }
 
         static double Shape(in Feature f, double s, double q)
@@ -40,19 +40,19 @@ namespace Ski.BurstTerrain
             {
                 case Feature.Knoll:
                 {
-                    double L = 1.1 * k, H = Js.Min(.42, L * (g + .22) / 1.5);
-                    return H * WildEase(1 - Js.Hypot(s / (s < 0 ? L : 1.25 * k), q / (1.2 * k)));
+                    double L = 1.1 * k, H = MathsB.Min(.42, L * (g + .22) / 1.5);
+                    return H * WildEase(1 - MathsB.Hypot(s / (s < 0 ? L : 1.25 * k), q / (1.2 * k)));
                 }
                 case Feature.Kicker:
                 {
-                    double L = 1.3 * k, H = Js.Min(.4, L * (g + .25) * .5), W = .62 * k;
+                    double L = 1.3 * k, H = MathsB.Min(.4, L * (g + .25) * .5), W = .62 * k;
                     var side = WildEase((W - Math.Abs(q)) / .3);
                     if (s <= -L || s >= .5) return 0;
-                    return side * H * (s < 0 ? Js.Square(1 + s / L) : 1 - WildEase(s / .5));
+                    return side * H * (s < 0 ? MathsB.Square(1 + s / L) : 1 - WildEase(s / .5));
                 }
                 case Feature.Drop:
                 {
-                    double L = 2.2 * k, H = Js.Min(.36, .6 * g * L), W = 1.3 * k;
+                    double L = 2.2 * k, H = MathsB.Min(.36, .6 * g * L), W = 1.3 * k;
                     var side = WildEase((W - Math.Abs(q)) / .5);
                     if (s <= -L || s >= .55) return 0;
                     return side * H * (s < 0 ? WildEase(1 + s / L) : 1 - WildEase(s / .55));
@@ -61,19 +61,19 @@ namespace Ski.BurstTerrain
                 {
                     double L = 3.3, e = (s + L / 2) / L;
                     if (e <= 0 || e >= 1) return 0;
-                    return .11 * k * .5 * (1 - Js.Cos(6 * Math.PI * e)) * WildEase((1.05 - Math.Abs(q)) / .4);
+                    return .11 * k * .5 * (1 - MathsB.Cos(6 * Math.PI * e)) * WildEase((1.05 - Math.Abs(q)) / .4);
                 }
             }
             double y = 0;
             for (var n = 0; n < 6; n++)
             {
                 double a = 6.2832 * WildHash(f.I, f.J, 10 + n), r = .35 + 1.2 * WildHash(f.I, f.J, 20 + n);
-                y = Js.Max(y, (.1 + .06 * WildHash(f.I, f.J, 30 + n)) * WildEase(1 - Js.Hypot(s - r * Js.Cos(a), q - r * Js.Sin(a)) / .5));
+                y = MathsB.Max(y, (.1 + .06 * WildHash(f.I, f.J, 30 + n)) * WildEase(1 - MathsB.Hypot(s - r * MathsB.Cos(a), q - r * MathsB.Sin(a)) / .5));
             }
             return y;
         }
 
-        /// <summary>wild.mjs cell(i, j): the feature in a cell, Kind -1 if none.</summary>
+        /// <summary>The feature in a cell, Kind -1 if none.</summary>
         public Feature Cell(int i, int j, ref WinterCache cache)
         {
             if (cache.Window != null && cache.Window->Cell(i, j, out var known)) return known;
@@ -89,11 +89,11 @@ namespace Ski.BurstTerrain
             var none = new Feature { Kind = -1, I = i, J = j };
             if (WildHash(i, j, 0) > .9) return none;
             double x = (i + .25 + .5 * WildHash(i, j, 1)) * CELL, z = (j + .25 + .5 * WildHash(i, j, 2)) * CELL;
-            if (Js.Max(Math.Abs(x), Math.Abs(z)) < WildCore) return none;
+            if (MathsB.Max(Math.Abs(x), Math.Abs(z)) < WildCore) return none;
             if (z < -27 && z > -42 && x > -2.5 && x < 11.5) return none;
             const double e = .8;
             double gx = Surface(x - e, z, ref cache) - Surface(x + e, z, ref cache), gz = Surface(x, z - e, ref cache) - Surface(x, z + e, ref cache);
-            double d = Js.Hypot(gx, gz), grade = d / (2 * e);
+            double d = MathsB.Hypot(gx, gz), grade = d / (2 * e);
             if (grade < .16 || grade > 1.15) return none;
             double dx = gx / d, dz = gz / d, y0 = Surface(x, z, ref cache);
             for (var k = 0; k < even.Length; k++)
@@ -118,9 +118,9 @@ namespace Ski.BurstTerrain
             };
         }
 
-        static bool InsideWildCore(double x, double z) => Js.Max(Math.Abs(x), Math.Abs(z)) < WildCore - REACH;
+        static bool InsideWildCore(double x, double z) => MathsB.Max(Math.Abs(x), Math.Abs(z)) < WildCore - REACH;
 
-        /// <summary>wild.mjs lift(x, z).</summary>
+        /// <summary>How far a wild feature lifts the snow at (x, z).</summary>
         public double Lift(double x, double z, ref WinterCache cache)
         {
             if (InsideWildCore(x, z)) return 0;
@@ -170,16 +170,16 @@ namespace Ski.BurstTerrain
                 sz += (Lifted(x, z - e, ref cache) - Lifted(x, z + e, ref cache)) / (2 * e);
             }
             sx /= 2; sz /= 2;
-            var l = Js.Hypot(sx, 1, sz);
+            var l = MathsB.Hypot(sx, 1, sz);
             nx = (float)(sx / l); ny = (float)(1 / l); nz = (float)(sz / l);
         }
 
-        // ---- terrain.mjs regenerate ----
+        // ---- regenerate ----
 
         static double Coord(double x)
         {
             const double step = 9.0 / 105;
-            var i = Js.Round((x + 4.5) / step);
+            var i = MathsB.Round((x + 4.5) / step);
             return i >= 0 && i <= 105 ? x : i * step - 4.5;
         }
 
@@ -203,7 +203,7 @@ namespace Ski.BurstTerrain
             {
                 double x = data[i], z = data[j];
                 var a = RawLayers(Coord(x), Coord(z), ref cache);
-                if (HasPowder != 0 && Js.Hypot(x - Powder.X, z - Powder.Z) < 5 && (double)(float)a.Depth >= .025 && PowderEligible(x, z, ref cache))
+                if (HasPowder != 0 && MathsB.Hypot(x - Powder.X, z - Powder.Z) < 5 && (double)(float)a.Depth >= .025 && PowderEligible(x, z, ref cache))
                 {
                     var b = LayersAt(x, z, ref cache);
                     if ((float)b.Depth != (float)a.Depth) a = b;
@@ -213,7 +213,7 @@ namespace Ski.BurstTerrain
                 data[n + count + at] = (float)a.Depth;
                 if (i < n - 1 && j < n - 1)
                 {
-                    var c = LayersAt(Js.Fround((x + data[i + 1]) / 2), Js.Fround((z + data[j + 1]) / 2), ref cache);
+                    var c = LayersAt(MathsB.Fround((x + data[i + 1]) / 2), MathsB.Fround((z + data[j + 1]) / 2), ref cache);
                     var mid = n * n + j * (n - 1) + i;
                     data[n + mid] = (float)(c.Bed + c.Depth);
                     data[n + count + mid] = (float)c.Depth;

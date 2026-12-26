@@ -23,8 +23,8 @@ namespace Ski.Tests.Sim
         static RunTrack Skied()
         {
             if (skied != null) return skied;
-            session = new SkiSession(new SkierGround(CoreGrid.FromBytes(File.ReadAllBytes(Goldens.Web("static/tools/ski/winter.bin")))));
-            session.Body = new SkierBody(session, PoseParityTests.Library(), SkiMeshes.Parse(File.ReadAllText(Goldens.Path_("ski-meshes.json"))));
+            session = new SkiSession(new SkierGround(CoreGrid.FromBytes(File.ReadAllBytes(Goldens.Shipped("winter.bin")))));
+            session.Body = new SkierBody(session, PoseGoldenTests.Library(), SkiMeshes.Parse(File.ReadAllText(Goldens.Path_("ski-meshes.json"))));
             session.Recorder = new RunRecorder();
             session.Recorder.Done += r => skied = r;
             session.Drop("Summit");

@@ -7,7 +7,7 @@ using UnityEngine;
 namespace Ski.Game
 {
     /// <summary>
-    /// Capture shots beyond the web game: <c>race</c> (a course run from the restart, the clock running), <c>race-finish</c>
+    /// Capture shots: <c>race</c> (a course run from the restart, the clock running), <c>race-finish</c>
     /// (just over the finish line, under its banner, the time and the best on the HUD), <c>pipe</c> (in the air off a
     /// superpipe wall) and <c>pipe-wide</c> (the drop-in from further back: arch, banners, walls). Fixed 1/60 s steps,
     /// the keys from <see cref="RaceLine"/> or none, so the same frames every time. <c>-ski-course</c> 0 or 1 picks the

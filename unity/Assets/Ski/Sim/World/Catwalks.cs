@@ -3,7 +3,7 @@ using System.Collections.Generic;
 
 namespace Ski.Sim.World
 {
-    /// <summary>catwalks.mjs: graded traverses joining neighbouring runs.</summary>
+    /// <summary>Graded traverses joining neighbouring runs.</summary>
     public sealed class Catwalk
     {
         public double Score, Grade, Y, Length;
@@ -21,13 +21,13 @@ namespace Ski.Sim.World
             return new RunAt
             {
                 X = Ax + Dx * u - Dz * v, Z = Az + Dz * u + Dx * v, Dx = Dx * cos - Dz * sin, Dz = Dz * cos + Dx * sin,
-                HalfWidth = HalfWidth, Weight = Catwalks.Ease(JsMath.Min(s, Length - s) / .34),
+                HalfWidth = HalfWidth, Weight = Catwalks.Ease(Maths.Min(s, Length - s) / .34),
             };
         }
 
         RunAt[] stations;
 
-        /// <summary>groom.mjs stations(): the catwalk every .08 of its length.</summary>
+        /// <summary>The catwalk every .08 of its length.</summary>
         public RunAt[] Stations()
         {
             if (stations != null) return stations;
@@ -55,7 +55,7 @@ namespace Ski.Sim.World
     {
         internal static double Ease(double t)
         {
-            t = JsMath.Max(0, JsMath.Min(1, t));
+            t = Maths.Max(0, Maths.Min(1, t));
             return t * t * (3 - 2 * t);
         }
 
@@ -84,7 +84,7 @@ namespace Ski.Sim.World
 
         static Catwalk Traverse(Entry a, Entry b, Func<double, double, double> h, double bend, double reach)
         {
-            var chord = JsMath.Hypot(b.X - a.X, b.Z - a.Z);
+            var chord = Maths.Hypot(b.X - a.X, b.Z - a.Z);
             if (chord < 1.2 || chord > reach) return null;
             double dx = (b.X - a.X) / chord, dz = (b.Z - a.Z) / chord;
             if (dx * a.Nx + dz * a.Nz < .7 || dx * b.Nx + dz * b.Nz > -.7) return null;
@@ -112,7 +112,7 @@ namespace Ski.Sim.World
                         if (center > previous) return null;
                         previous = center;
                     }
-                    peak = JsMath.Max(peak, change);
+                    peak = Maths.Max(peak, change);
                     total += change;
                 }
             }
@@ -169,7 +169,7 @@ namespace Ski.Sim.World
                 var blend = a.Weight * Ease((a.HalfWidth + .23 - Math.Abs(q)) / .23);
                 double old = p[3 * i + 1];
                 p[3 * i + 1] = (float)(old + blend * (best.Y - best.Grade * s - old));
-                snow[i] = (float)JsMath.Max(snow[i], .05 * blend);
+                snow[i] = (float)Maths.Max(snow[i], .05 * blend);
                 var compact = a.Weight * Ease((a.HalfWidth + .05 - Math.Abs(q)) / .09);
                 if (compact > groom[4 * i + 2] || groom[4 * i + 2] == 0)
                 {
@@ -190,7 +190,7 @@ namespace Ski.Sim.World
             for (var i = 0; i < open.Count; i++)
                 for (var j = i + 1; j < open.Count; j++) pairs.Add((open[i], open[j]));
             // The two race pistes lead.
-            JsArray.Sort(pairs, (a, b) => (a.Item1.Id + a.Item2.Id == 1 ? -1 : 0) - (b.Item1.Id + b.Item2.Id == 1 ? -1 : 0));
+            Sorting.Sort(pairs, (a, b) => (a.Item1.Id + a.Item2.Id == 1 ? -1 : 0) - (b.Item1.Id + b.Item2.Id == 1 ? -1 : 0));
             static RunAt Middle(Catwalk link) => link.At(link.Length / 2);
             foreach (var (first, second) in pairs)
             {
@@ -199,7 +199,7 @@ namespace Ski.Sim.World
                 var best = Between(first, second, h, lead ? 1 : 3, lead ? 4.1 : 9);
                 if (best == null) continue;
                 var m = Middle(best);
-                if (links.Exists(link => { var o = Middle(link); return JsMath.Hypot(o.X - m.X, o.Z - m.Z) < 5; })) continue;
+                if (links.Exists(link => { var o = Middle(link); return Maths.Hypot(o.X - m.X, o.Z - m.Z) < 5; })) continue;
                 Cut(g, best);
                 links.Add(best);
             }
@@ -228,21 +228,21 @@ namespace Ski.Sim.World
                     for (var t = 0.0; t <= run.Length; t += .02)
                     {
                         var q = run.At(t);
-                        var d = JsMath.Pow(q.X - p.X, 2) + JsMath.Pow(q.Z - p.Z, 2);
+                        var d = Maths.Pow(q.X - p.X, 2) + Maths.Pow(q.Z - p.Z, 2);
                         if (d < best) { best = d; tx = q.Dx; tz = q.Dz; }
                     }
                     foreach (var sign in new[] { 1, -1 })
                     {
                         double r2x = sign * tx, r2z = sign * tz;
-                        var theta = Math.Acos(JsMath.Max(-1, JsMath.Min(1, r1x * r2x + r1z * r2z)));
+                        var theta = Math.Acos(Maths.Max(-1, Maths.Min(1, r1x * r2x + r1z * r2z)));
                         if (theta < .35 || theta > Math.PI - .2) continue;
-                        var radius = JsMath.Min(.34, .46 * Math.Tan(theta / 2));
+                        var radius = Maths.Min(.34, .46 * Math.Tan(theta / 2));
                         double reach = radius / Math.Tan(theta / 2), offset = radius / Math.Sin(theta / 2);
-                        double bx = r1x + r2x, bz = r1z + r2z, bl = JsMath.Hypot(bx, bz);
+                        double bx = r1x + r2x, bz = r1z + r2z, bl = Maths.Hypot(bx, bz);
                         double cx = p.X + bx / bl * offset, cz = p.Z + bz / bl * offset;
                         double t1x = p.X + r1x * reach - cx, t1z = p.Z + r1z * reach - cz;
                         double t2x = p.X + r2x * reach - cx, t2z = p.Z + r2z * reach - cz;
-                        var turn = JsMath.Sign(t1x * t2z - t1z * t2x);
+                        var turn = Maths.Sign(t1x * t2z - t1z * t2x);
                         if (turn == 0 || double.IsNaN(turn)) turn = 1;
                         arcs.Add(new Arc { Cx = cx, Cz = cz, Radius = radius, Ax = t1x / radius, Az = t1z / radius, Turn = turn, Sweep = Math.PI - theta });
                     }

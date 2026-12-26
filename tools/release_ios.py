@@ -36,7 +36,7 @@ ISSUER_FILE = TEAM_FILE.with_name("apple-issuer-id")
 XCODE = Path("/Applications/Xcode.app/Contents/Developer")
 MIN_SDK = 26  # App Store Connect, since April 28, 2026
 FREE_GB = 15
-# Real makers' and athletes' names the web prototype used; none may ship (App Review guideline 5.2).
+# Real makers' and athletes' names; none may ship (App Review guideline 5.2).
 BRANDS = re.compile(r"red ?bull|\bHEAD (WCR|worldcup)|nordica|enforcer (94|100)|\batomic bent|chetler|ligety|markus eder|youtube\.com", re.I)
 
 

@@ -3,7 +3,7 @@ using System.Collections.Generic;
 namespace Ski.Sim.World
 {
     /// <summary>
-    /// view.js groves: the trees on the mountain by group (the core, then each streamed tile's stands), shared by the
+    /// The trees on the mountain by group (the core, then each streamed tile's stands), shared by the
     /// forest that draws them and the skier who runs into them. <see cref="Version"/> moves whenever a group comes or goes.
     /// </summary>
     public sealed class Groves

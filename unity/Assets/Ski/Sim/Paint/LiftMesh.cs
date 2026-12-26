@@ -4,7 +4,7 @@ using Ski.Sim.World;
 
 namespace Ski.Sim.Paint
 {
-    /// <summary>lifts.mjs lineMesh, chairGeometry and carriers: a chairlift's stations, towers, haul rope and moving chairs.</summary>
+    /// <summary>A chairlift's stations, towers, haul rope and moving chairs.</summary>
     public sealed class LiftLine
     {
         public Painted Mesh = new();
@@ -35,7 +35,7 @@ namespace Ski.Sim.Paint
             return (a.X + t * (b.X - a.X), a.Y + t * (b.Y - a.Y), a.Z + t * (b.Z - a.Z), a.Yaw + t * (b.Yaw - a.Yaw));
         }
 
-        // A unit cylinder (CylinderGeometry(1, 1, 1, 8)): positions and indices as three builds them.
+        // A unit cylinder of 8 sides: positions and indices.
         static (List<double> pos, List<int> idx) cylinder;
         static (List<double> pos, List<int> idx) Cylinder()
         {
@@ -114,15 +114,15 @@ namespace Ski.Sim.Paint
                 var axis = end.Sub(start);
                 Part(color, start.Lerp(end, .5), new V(radius, axis.Length, radius), FromUnitVectors(new V(0, 1, 0), axis.Normalize()));
             }
-            var state = JsMath.ToInt32(JsMath.Round(1e6 * route[0].Z));
-            double Wash() => (uint)(state = JsMath.Imul(state, 1664525) + 1013904223) / 4294967296.0;
+            var state = Maths.ToInt32(Maths.Round(1e6 * route[0].Z));
+            double Wash() => (uint)(state = Maths.Imul(state, 1664525) + 1013904223) / 4294967296.0;
             uint Choose(uint[] palette) => palette[(int)Math.Floor(Wash() * palette.Length)];
             double Jitter(double a) => (2 * Wash() - 1) * a;
             var brush = new Brush(Jitter, positions, colors, indices);
             void Mark(double[] a, double[] b, double[] across, double width, double depth, uint ink, double taper = .18) => brush.Mark(a, b, across, width, depth, ink, taper);
             var first = route[0];
             var last = route[route.Count - 1];
-            var length = JsMath.Hypot(last.X - first.X, last.Z - first.Z);
+            var length = Maths.Hypot(last.X - first.X, last.Z - first.Z);
             var step = length / (route.Count - 1);
             double u = (last.X - first.X) / length, v = (last.Z - first.Z) / length;
             line.Length = length;
@@ -245,7 +245,7 @@ namespace Ski.Sim.Paint
             line.Chair = ChairGeometry(Jitter, Choose);
             line.Chair.NoShadow = true;
             var total = path[path.Count - 1].D;
-            line.Chairs = (int)JsMath.Round(total / 0.72);
+            line.Chairs = (int)Maths.Round(total / 0.72);
             line.Period = total / Speed;
             return line;
         }
@@ -273,7 +273,7 @@ namespace Ski.Sim.Paint
             return chair;
         }
 
-        // three's Quaternion.setFromUnitVectors and applyQuaternion.
+        // Quaternion.setFromUnitVectors and applyQuaternion.
         static (double x, double y, double z, double w) FromUnitVectors(V from, V to)
         {
             var r = from.X * to.X + from.Y * to.Y + from.Z * to.Z + 1;

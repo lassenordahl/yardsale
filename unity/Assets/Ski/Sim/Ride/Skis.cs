@@ -2,13 +2,13 @@ using System.Collections.Generic;
 
 namespace Ski.Sim.Ride
 {
-    /// <summary>skis.mjs ride: multipliers on the feel numbers. Absent ones in the JS (<c>?? 1</c>) are 1 here.</summary>
+    /// <summary>Multipliers on the feel numbers. 1 changes nothing.</summary>
     public sealed class SkiRide
     {
         public double Grip = 1, GroomGrip = 1, GroomDrive = 1, EdgeMax = 1, EdgeQuick = 1, Stability = 1, Pivot = 1, Swing = 1,
             Float = 1, Pop = 1, Spin = 1;
         public bool SwitchOk;
-        /// <summary>Not in skis.mjs (playtest 2, applied only under <see cref="RideTuning.RaceHook"/>): how much of the
+        /// <summary>(Playtest 2, applied only under <see cref="RideTuning.RaceHook"/>): how much of the
         /// carve's turn is held back once the skis are coming round past the fall line (0 none), and how much quicker
         /// the edge is let go at the end of a turn.</summary>
         public double Hook, Release = 1;
@@ -19,7 +19,7 @@ namespace Ski.Sim.Ride
         public double Clean = 1;
     }
 
-    /// <summary>skis.mjs: a pair as the rider sees it. Shape numbers come from the geometry preset (ski/presets.mjs).</summary>
+    /// <summary>A pair as the rider sees it. Shape numbers come from the geometry preset.</summary>
     public sealed class SkiDef
     {
         public string Id, Preset, Name, Model;
@@ -30,8 +30,7 @@ namespace Ski.Sim.Ride
         public int Carve, Float, Stability, Playful, Pop;
     }
 
-    /// <summary>skis.mjs SKIS. The preset numbers (length, widths, sidecut, mount, tail rise) are copied from
-    /// ski/presets.mjs; the full presets come across with the painted skis.</summary>
+    /// <summary>The skis. The preset numbers (length, widths, sidecut, mount, tail rise) are the ski meshes' own.</summary>
     public static class Skis
     {
         public const string DefaultSki = "allMountain";

@@ -1,8 +1,7 @@
-/* The game's shell, from /tools/ski/index.html's styles and /tools/_ld/ld.css (lassenordahl.com be4e7b3).
-   ld.css: black ground, white type, one monospace face, 11px UI, 1px white rules, square chips.
+/* The desktop shell: black ground, white type, one monospace face, 11px UI, 1px white rules, square chips.
    Overlays on the picture: rgba(12,18,28,.72) boxes. Text-transform has no USS: the code upper-cases.
-   UI Toolkit blends in linear space, so a box the web draws at .72 over snow would read far lighter here: each
-   overlay's alpha is the one that gives the web's sRGB result over white (.45 → .70, .62 → .865, .72 → .92,
+   UI Toolkit blends in linear space, so a box meant to be .72 over snow would read far lighter here: each
+   overlay's alpha is the one that gives the sRGB result meant over white (.45 → .70, .62 → .865, .72 → .92,
    .8 → .955, .86 → .975, .9 → .985). */
 
 .unity-label { padding: 0; margin: 0; }
@@ -108,12 +107,12 @@
 .feel-row .range { margin: 0; }
 .feel-about { opacity: 0.5; font-size: 10.5px; white-space: normal; }
 
-/* The web blurs what is under the panel (backdrop-filter); UI Toolkit has none, so what it covers is put away. */
+/* UI Toolkit cannot blur what is under the panel, so what it covers is put away. */
 .feel-open .skis, .feel-open .guide.right { display: none; }
 
 .hidden { display: none; }
 
-/* Beyond the web game: the time trial's clock (HudRace), under the HUD line. */
+/* The time trial's clock (HudRace), under the HUD line. */
 .race { position: absolute; top: 44px; left: 12px; padding: 6px 12px 7px 12px; min-width: 120px; }
 .race .course { font-size: 10px; letter-spacing: 1.2px; opacity: 0.8; }
 .race .time { font-size: 24px; -unity-font-style: bold; letter-spacing: 0.5px; }
@@ -128,8 +127,8 @@
 .top-left .hud { position: relative; top: 0; left: 0; }
 .top-left .race { position: relative; top: 0; left: 0; margin-top: 6px; }
 
-/* Beyond the web game: the phone layout (MobileTier.Phone), held upright, units of about 0.18 mm (HudScale). Where the
-   web's pieces go on it; the phone's own shell, and all its paint, are Yardsale.uss and Paintwork. */
+/* The phone layout (MobileTier.Phone), held upright, units of about 0.18 mm (HudScale). Where the
+   shared pieces go on it; the phone's own shell, and all its paint, are Yardsale.uss and Paintwork. */
 .phone .hud { max-width: 100%; white-space: normal; }
 .phone .skis { display: none; }
 .phone .touch-hint { display: none; }

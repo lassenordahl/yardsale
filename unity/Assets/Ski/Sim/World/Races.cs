@@ -71,7 +71,7 @@ namespace Ski.Sim.World
                                 if (from < takenFrom && from + Long(gates + 1) > takenFrom - 2) break;
                                 if (Fall(from + RaceCourse.Start + gates * spacing) > Steepest(t.Race) || Fall(from + RaceCourse.Start + (gates + .5) * spacing) > Steepest(t.Race)) break;
                                 if (On(t, from + Long(gates + 1), u, half).Y < Country.Bottom + .25) break; // over before the valley is
-                                if (towers.Exists(p => JsMath.Hypot(p.X - at.X, p.Z - at.Z) < half + .5 * spacing)) break;
+                                if (towers.Exists(p => Maths.Hypot(p.X - at.X, p.Z - at.Z) < half + .5 * spacing)) break;
                             }
                             if (gates > best.gates) best = (gates, from, side);
                         }
@@ -94,7 +94,7 @@ namespace Ski.Sim.World
             while (k > 0 && line[k].S > s) k--;
             while (k < line.Length - 2 && line[k + 1].S < s) k++;
             var (a, b) = (line[k], line[k + 1]);
-            double f = Math.Min(1, Math.Max(0, (s - a.S) / (b.S - a.S))), dx = a.Dx + (b.Dx - a.Dx) * f, dz = a.Dz + (b.Dz - a.Dz) * f, l = JsMath.Hypot(dx, dz);
+            double f = Math.Min(1, Math.Max(0, (s - a.S) / (b.S - a.S))), dx = a.Dx + (b.Dx - a.Dx) * f, dz = a.Dz + (b.Dz - a.Dz) * f, l = Maths.Hypot(dx, dz);
             dx /= l; dz /= l;
             return new RunAt { X = a.X + (b.X - a.X) * f + dz * u, Z = a.Z + (b.Z - a.Z) * f - dx * u, Dx = dx, Dz = dz, HalfWidth = half, Weight = 1, S = s, Y = a.Y + (b.Y - a.Y) * f };
         }

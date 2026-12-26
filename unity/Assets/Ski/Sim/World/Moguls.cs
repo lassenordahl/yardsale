@@ -3,14 +3,14 @@ using System.Collections.Generic;
 
 namespace Ski.Sim.World
 {
-    /// <summary>moguls.mjs: an 84 m bump field down run 2, refined into the core mesh.</summary>
+    /// <summary>An 84 m bump field down run 2, refined into the core mesh.</summary>
     public static class Moguls
     {
         const double Metre = .03, FieldMetres = 84, Length = FieldMetres * Metre;
 
         static double Ease(double t)
         {
-            t = JsMath.Min(1, JsMath.Max(0, t));
+            t = Maths.Min(1, Maths.Max(0, t));
             return t * t * (3 - 2 * t);
         }
 
@@ -31,7 +31,7 @@ namespace Ski.Sim.World
                 {
                     var grade = (heights[j] - heights[j + 1]) / step;
                     if (!(grade > .12 && grade < .95)) { score = double.PositiveInfinity; break; }
-                    score += JsMath.Pow(grade - .48, 2);
+                    score += Maths.Pow(grade - .48, 2);
                 }
                 if (score < best) { best = score; start = (i - 14) * step; }
             }
@@ -41,7 +41,7 @@ namespace Ski.Sim.World
         /// <summary>Metres down and across the piste.</summary>
         public static double Relief(double d, double x)
         {
-            var ends = Ease((JsMath.Min(d, FieldMetres - d) - 1.5 + .8 * Math.Sin(.93 * x)) / 12);
+            var ends = Ease((Maths.Min(d, FieldMetres - d) - 1.5 + .8 * Math.Sin(.93 * x)) / 12);
             var sides = Ease((10 - Math.Abs(x) + .45 * Math.Sin(.38 * d)) / 3);
             if (ends == 0 || sides == 0) return 0;
             var phase = Math.PI * (d + .52 * Math.Sin(.42 * x + .21 * d) + .36 * Math.Sin(.67 * d - .3 * x)) / 3.65;

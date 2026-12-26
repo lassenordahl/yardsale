@@ -6,8 +6,8 @@ using static Ski.Sim.Ride.Strips;
 namespace Ski.Tests.Sim
 {
     /// <summary>
-    /// Flatter bare rock is skidded down with little steering; steep rock still throws the skier as on the web
-    /// (<see cref="RockSkid"/>, the owner's ask beyond the web game).
+    /// Flatter bare rock is skidded down with little steering; steep rock still throws the skier as in the baseline
+    /// (<see cref="RockSkid"/>, the owner's ask).
     /// </summary>
     public sealed class RockSkidTests
     {
@@ -26,7 +26,7 @@ namespace Ski.Tests.Sim
                 var a = RockSkid.Amount(Math.Cos(deg * DEG));
                 Assert.That(a <= last + 1e-12, $"not rising with the pitch at {deg}°");
                 if (deg <= RockSkid.SkidUpToDeg) Assert.AreEqual(1, a, 1e-12, $"{deg}° is skidded whole");
-                if (deg >= RockSkid.CrashFromDeg) Assert.AreEqual(0, a, 1e-12, $"{deg}° is the web's crash");
+                if (deg >= RockSkid.CrashFromDeg) Assert.AreEqual(0, a, 1e-12, $"{deg}° is the baseline's crash");
                 last = a;
             }
             Assert.AreEqual(RockSkid.SteerLeft, RockSkid.Steering(1), 1e-12);
@@ -46,7 +46,7 @@ namespace Ski.Tests.Sim
         }
 
         [Test]
-        public void SteepRockStillThrowsAsOnTheWeb()
+        public void SteepRockStillThrowsAsOnTheBaseline()
         {
             foreach (var deg in new[] { 42.0, 50 })
             {

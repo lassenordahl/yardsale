@@ -3,7 +3,7 @@ using System;
 namespace Ski.Sim.Mountain
 {
     /// <summary>
-    /// powder.mjs bakePowder: how deep the loose snow is, everywhere on the core, in one baked grid that both the rider
+    /// How deep the loose snow is, everywhere on the core, in one baked grid that both the rider
     /// and the ground shader read. Broad drifts from smooth noise; hollows fill, ridges and steeps are scoured.
     /// </summary>
     public sealed class Powder
@@ -17,7 +17,7 @@ namespace Ski.Sim.Mountain
         static double Hash(int ix, int iz, int seed)
         {
             var h = unchecked(ix * 374761393 + iz * 668265263 + (int)(seed * 2246822519L));
-            h = JsMath.Imul(h ^ (int)((uint)h >> 13), 1274126177);
+            h = Maths.Imul(h ^ (int)((uint)h >> 13), 1274126177);
             return (uint)(h ^ (int)((uint)h >> 16)) / 4294967295.0;
         }
 
@@ -52,11 +52,11 @@ namespace Ski.Sim.Mountain
                     var h = surface(x, z);
                     double hx0 = surface(x - e, z), hx1 = surface(x + e, z), hz0 = surface(x, z - e), hz1 = surface(x, z + e);
                     var hollow = (hx0 + hx1 + hz0 + hz1 - 4 * h) / (e * e); // + in a dip
-                    var steep = JsMath.Hypot(hx1 - hx0, hz1 - hz0) / (2 * e);
+                    var steep = Maths.Hypot(hx1 - hx0, hz1 - hz0) / (2 * e);
                     var depth = 0.12 + 0.62 * Fade(Math.Min(1, Math.Max(0, (drift - 0.28) / 0.5)));
                     depth += Math.Max(-0.2, Math.Min(0.25, hollow * 0.045));
                     depth *= 1 - 0.55 * Fade(Math.Min(1, Math.Max(0, (steep - 0.75) / 0.6))); // sloughs off the steepest faces
-                    Data[j * Size + i] = (byte)JsMath.Round(255 * Math.Min(1, Math.Max(0.06, depth / PowderMax)));
+                    Data[j * Size + i] = (byte)Maths.Round(255 * Math.Min(1, Math.Max(0.06, depth / PowderMax)));
                 }
             }
         }

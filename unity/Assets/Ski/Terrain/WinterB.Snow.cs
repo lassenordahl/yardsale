@@ -33,7 +33,7 @@ namespace Ski.BurstTerrain
             for (var j = Math.Floor(v) - 1; j <= Math.Floor(v) + 1; j++)
                 for (var i = Math.Floor(u) - 1; i <= Math.Floor(u) + 1; i++)
                 {
-                    int ii = Js.ToInt32(i), jj = Js.ToInt32(j);
+                    int ii = MathsB.ToInt32(i), jj = MathsB.ToInt32(j);
                     var a = u - i - .06 - .88 * Noise(ii, jj, seedOffset);
                     var b = v - j - .06 - .88 * Noise(ii, jj, seedOffset + 1);
                     var r = a * a + b * b;
@@ -54,13 +54,13 @@ namespace Ski.BurstTerrain
             if (belt == 0) return 0;
             var block = Joint(2.4 * u - 1.04 * v + .44 * fold, 1.51 * v + .53 * u, 55);
             var chip = Joint(12 * q + 3 * v + fold, 8.3 * d - 2 * u, 59);
-            var mass = Js.Min(.26, .31 * seam + .065);
+            var mass = MathsB.Min(.26, .31 * seam + .065);
             return belt * mass * (.17 + .53 * Ease(block / .39) + .20 * chip + .37 * bend + .13 * Fbm(q * 11, d * 7));
         }
 
         static void Kernel(double s, double* k)
         {
-            k[0] = Js.Cube(1 - s) / 6;
+            k[0] = MathsB.Cube(1 - s) / 6;
             k[1] = (4 - 6 * s * s + 3 * s * s * s) / 6;
             k[2] = (1 + 3 * s + 3 * s * s - 3 * s * s * s) / 6;
             k[3] = s * s * s / 6;
@@ -68,8 +68,8 @@ namespace Ski.BurstTerrain
 
         static void Weights(double t, double* w)
         {
-            var t3 = Js.Cube(t);
-            w[0] = Js.Cube(1 - t) / 6;
+            var t3 = MathsB.Cube(t);
+            w[0] = MathsB.Cube(1 - t) / 6;
             w[1] = (4 - 6 * t * t + 3 * t3) / 6;
             w[2] = (1 + 3 * t + 3 * t * t - 3 * t3) / 6;
             w[3] = t3 / 6;
@@ -113,11 +113,11 @@ namespace Ski.BurstTerrain
                 double x = (u - cx + .19 * fault) / w, y = (t - cy + tilt * (u - cx) + .24 * fault + .05 * Fbm(u * 7, t * 6)) / r;
                 if (Math.Abs(x) > 1.55 || Math.Abs(y) > 1.5) continue;
                 var top = rise + .13 * x - .22 * y - .14 * Math.Abs(x + .43 * y);
-                var cut = Js.Min(Js.Min(Js.Min(Js.Min(top, 2.75 * (.65 - y - .16 * x)), 1.82 * (.98 + y)),
+                var cut = MathsB.Min(MathsB.Min(MathsB.Min(MathsB.Min(top, 2.75 * (.65 - y - .16 * x)), 1.82 * (.98 + y)),
                     2.33 * (1 - Math.Abs(x + .28 * y))), 2.28 * (1.04 - Math.Abs(.77 * x - .93 * y)));
                 var slab = FoundationSample(site, FoundationKey(site, ShelfMark + s, 0), cy, cx, ref cache) + site.Size * (cut - .28 + .17 * fault + .11 * split);
                 var margin = Ease((1.55 - Math.Abs(x)) / .52) * Ease((1.5 - Math.Abs(y)) / .57);
-                h += margin * Js.Max(0, slab - h);
+                h += margin * MathsB.Max(0, slab - h);
             }
             return h;
         }
@@ -125,7 +125,7 @@ namespace Ski.BurstTerrain
         /// <summary>rock(x, z, locals, base).</summary>
         double Rock(double x, double z, LocalB* locals, int n, double @base, ref WinterCache cache)
         {
-            var amount = Ease((Js.Hypot(x, z) - 3.5) / 3);
+            var amount = Ease((MathsB.Hypot(x, z) - 3.5) / 3);
             if (landCount > 0) amount *= Massif.Rise(@base);
             if (amount == 0) return @base;
             double d = S67 * x + C67 * z, q = C67 * x - S67 * z;
@@ -144,8 +144,8 @@ namespace Ski.BurstTerrain
                     if (l > 0) @base += l * (Foundation(local->Site, t, u, ref cache) - @base);
                     factor = 1 - .25 * l;
                 }
-                if (id == 8) factor = Ease((Math.Abs(u + .23 * t - .13 * Js.Sin(.92 * t)) - .76) / 1.34);
-                if (id == 3) factor = Ease((Math.Abs(u - .42 * Js.Sin(.91 * t)) - .38) / .78);
+                if (id == 8) factor = Ease((Math.Abs(u + .23 * t - .13 * MathsB.Sin(.92 * t)) - .76) / 1.34);
+                if (id == 3) factor = Ease((Math.Abs(u - .42 * MathsB.Sin(.91 * t)) - .38) / .78);
                 if (id == 6) factor = Ease(Math.Abs(u) / 1.65);
                 if (id == 2 || id == 11) factor = .26;
                 strength += w * (factor - strength);
@@ -176,7 +176,7 @@ namespace Ski.BurstTerrain
             double* a = stackalloc double[4], b = stackalloc double[4];
             Weights(u - fi, a);
             Weights(v - fj, b);
-            int i = Js.ToInt32(fi), j = Js.ToInt32(fj);
+            int i = MathsB.ToInt32(fi), j = MathsB.ToInt32(fj);
             double h = 0;
             for (var l = 0; l < 4; l++)
                 for (var k = 0; k < 4; k++)
@@ -210,13 +210,13 @@ namespace Ski.BurstTerrain
             for (var i = 0; i < list.Count; i++)
             {
                 double u = (q - list.A[i]) / list.Width[i], v = (d - list.B[i] + list.Tilt[i] * (q - list.A[i])) / list.Length[i];
-                var radius = Js.Square(u + .16 * v) + v * v;
+                var radius = MathsB.Square(u + .16 * v) + v * v;
                 if (radius >= 1.6) continue;
                 var edge = radius + .27 * Fbm(q * 3, d * 4);
                 var crown = list.Y[i] - .38 * (d - list.B[i]) + .035 * u + list.Load[i] - .086 * edge;
-                var supported = crown - .04 * Js.Log1p(Js.Exp((crown - h - .19) / .04));
+                var supported = crown - .04 * MathsB.Log1p(MathsB.Exp((crown - h - .19) / .04));
                 var weight = Ease((1.44 - edge) / 1.07) * Ease((1.6 - radius) / .4);
-                cap = Js.Max(cap, snow + weight * (supported - snow));
+                cap = MathsB.Max(cap, snow + weight * (supported - snow));
             }
             return cap;
         }
@@ -226,21 +226,21 @@ namespace Ski.BurstTerrain
             1 => .69, 3 => .83, 4 => .58, 5 => 1, 6 => .69, 14 => .94, _ => 0,
         };
 
-        static double Bell(double v) => Js.Exp(-v * v);
+        static double Bell(double v) => MathsB.Exp(-v * v);
 
         static double Accumulation(int id, double t, double q) => id switch
         {
             1 => -.11 * Bell(q) + .055 * Bell(q - 1.2),
             6 => -.06 + .14 * Bell(q) * Ease((t + 1) / 2),
             11 => .12 * Bell(t + .55 + .28 * q) - .07 * Bell(t - .4 + .28 * q),
-            3 => -.08 + .20 * Bell((q - .42 * Js.Sin(.91 * t)) / .8) + .06 * Ease(t / 3),
-            7 => .12 * Bell(q - .96 * Js.Sin(t * .88)),
+            3 => -.08 + .20 * Bell((q - .42 * MathsB.Sin(.91 * t)) / .8) + .06 * Ease(t / 3),
+            7 => .12 * Bell(q - .96 * MathsB.Sin(t * .88)),
             5 => -.14 * Bell(t / .6) + .08 * Bell(t - 1.4),
-            14 => -.064 + .033 * Js.Cos(t * 5 + q),
-            4 => .075 + .035 * Js.Cos(q * 3 + t),
+            14 => -.064 + .033 * MathsB.Cos(t * 5 + q),
+            4 => .075 + .035 * MathsB.Cos(q * 3 + t),
             8 => .16 * Bell((q + .23 * t) / 2.3),
             2 => .14,
-            12 => .054 + .044 * Js.Cos(q * 2 - .6 * t),
+            12 => .054 + .044 * MathsB.Cos(q * 2 - .6 * t),
             _ => double.NaN,
         };
 
@@ -287,7 +287,7 @@ namespace Ski.BurstTerrain
                 if (local->Site.Id != 2 || HasPowder == 0 || local->Site.Seed != Powder.Seed) continue;
                 var w = PowderWeight(local->T, local->Q) * Ease(local->Climate / .12) * Ease((sample.Depth - .025) / .12);
                 if (w == 0) continue;
-                var target = Js.Max(.025, PowderHeight(local->Site, local->T, local->Q, ref cache) - sample.Bed);
+                var target = MathsB.Max(.025, PowderHeight(local->Site, local->T, local->Q, ref cache) - sample.Bed);
                 sample.Depth += .98 * w * (target - sample.Depth);
             }
             return sample;
@@ -312,13 +312,13 @@ namespace Ski.BurstTerrain
         {
             var @base = Grade(x, z, locals, n);
             var bed = Rock(x, z, locals, n, @base, ref cache);
-            var amount = Ease((Js.Hypot(x, z) - core) / 1.6);
+            var amount = Ease((MathsB.Hypot(x, z) - core) / 1.6);
             if (amount == 0) return new Layers(bed, 0, 1);
             double h = Envelope(x, z, ref cache);
             const double r = .135;
             double east = Envelope(x + r, z, ref cache), west = Envelope(x - r, z, ref cache);
             double north = Envelope(x, z + r, ref cache), south = Envelope(x, z - r, ref cache);
-            var slope = Js.Hypot(east - west, north - south) / (2 * r);
+            var slope = MathsB.Hypot(east - west, north - south) / (2 * r);
             double d = x * S67 + z * C67, q = x * C67 - z * S67;
             double dry = 0;
             for (var k = 0; k < n; k++)
@@ -327,9 +327,9 @@ namespace Ski.BurstTerrain
                 var id = local->Site.Id;
                 if (id == 14) dry += local->W * .57;
                 if (id == 4) dry += local->W * .4;
-                if (id == 3) dry += local->W * .96 * Ease((Math.Abs(local->Q - .42 * Js.Sin(.91 * local->T)) - .4) / .52);
+                if (id == 3) dry += local->W * .96 * Ease((Math.Abs(local->Q - .42 * MathsB.Sin(.91 * local->T)) - .4) / .52);
             }
-            dry = Js.Min(1, dry);
+            dry = MathsB.Min(1, dry);
             var scour = Ease((slope - .62 + .24 * dry) / (.92 - .27 * dry));
             var lee = (west - east) * C67 + (north - south) * S67;
             var pocket = (east + west + north + south) * .25 - h;
@@ -354,7 +354,7 @@ namespace Ski.BurstTerrain
                 if (id == 14 || id == 4) snow += exposure * (CapHeight(local->Site, sq, sd, h, snow, ref cache) - snow);
                 if (id == 3)
                 {
-                    var axis = local->Site.U + local->Site.Size * (local->Site.Tilt * local->T + .42 * Js.Sin(.91 * local->T));
+                    var axis = local->Site.U + local->Site.Size * (local->Site.Tilt * local->T + .42 * MathsB.Sin(.91 * local->T));
                     double cross = sq - axis, side = cross < 0 ? -1 : 1;
                     var floor = Envelope(S * sd + C * axis, C * sd - S * axis, ref cache);
                     var drift = Noise(sd * 1.65 + side * .28, side * 13, 57);
@@ -362,7 +362,7 @@ namespace Ski.BurstTerrain
                     var fan = bank * (.36 * drift - .09 + .1 * Fbm(sq * 2, sd * 3));
                     var fill = floor + .15 + fan + .028 * Fbm(sq * 1.3, sd * .9);
                     var blend = Ease((1 - Math.Abs(cross)) / .46) * exposure;
-                    snow += blend * (Js.Max(fill, snow - .14 * bank) - snow);
+                    snow += blend * (MathsB.Max(fill, snow - .14 * bank) - snow);
                 }
             }
             {
@@ -384,7 +384,7 @@ namespace Ski.BurstTerrain
                 var stripping = (.17 * windward + .15 * crest + .055 * gradeLoss) * (1 - .72 * basin);
                 var protectedToe = Ease((above - h - .19) / .31);
                 blanket -= stripping * .75 * (1 - .70 * protectedToe);
-                snow = Js.Max(snow, blanket);
+                snow = MathsB.Max(snow, blanket);
             }
             {
                 var region = Noise(x * .18, z * .18, 113);
@@ -397,14 +397,14 @@ namespace Ski.BurstTerrain
                     weight += local->Climate;
                     scarp += local->Climate * StrippingByBiome(local->Site.Id);
                 }
-                drift /= Js.Max(1, weight);
+                drift /= MathsB.Max(1, weight);
                 var hold = Ease((up - .35 + .19 * (region - .5) + .07 * Ease(pocket / .08) + drift) / .32);
                 var winterLoad = .175 + .16 * region + .075 * Ease((lee + .15) / .3) + drift;
-                snow = Js.Max(snow, h + winterLoad * hold - .095 * (1 - hold));
+                snow = MathsB.Max(snow, h + winterLoad * hold - .095 * (1 - hold));
                 var exposure = Ease((slope - .83 + .32 * (Noise(x * 2, z * 2, 86) - .5)) / .83);
-                snow -= .45 * exposure * Js.Min(1, scarp) * (1 - .74 * Ease(pocket / .06));
+                snow -= .45 * exposure * MathsB.Min(1, scarp) * (1 - .74 * Ease(pocket / .06));
             }
-            var depth = amount * Js.Max(0, snow - bed);
+            var depth = amount * MathsB.Max(0, snow - bed);
             var tone = 1 + amount * (-.87 + 1.10 * Ease(depth / .025));
             return new Layers(bed, depth, tone);
         }

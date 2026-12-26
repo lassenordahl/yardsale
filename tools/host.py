@@ -1,6 +1,6 @@
 """The dev host's platform layer: Unity, caches, locks, processes, and the player layout.
 
-Ported from derailed's tools/host.py. macOS and Windows are supported (Host keeps the POSIX basics a Linux box
+macOS and Windows are supported (Host keeps the POSIX basics a Linux box
 would share).
 """
 import json

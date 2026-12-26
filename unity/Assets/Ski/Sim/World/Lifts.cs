@@ -3,7 +3,7 @@ using System.Collections.Generic;
 
 namespace Ski.Sim.World
 {
-    /// <summary>lifts.mjs planning: where chairlifts go, how high their towers stand, and the haul-rope circuit.</summary>
+    /// <summary>Where chairlifts go, how high their towers stand, and the haul-rope circuit.</summary>
     public static class Lifts
     {
         public const double Gauge = 0.088; // half spacing; one metre is about .03 scene units
@@ -17,8 +17,8 @@ namespace Ski.Sim.World
         /// <summary>Search only two separated sectors of the visible face, not every spine.</summary>
         public static List<List<LiftPoint>> PlanRoutes(Func<double, double, double> heightAt, double seedIn, Func<double, double, double, bool> blocked)
         {
-            var seed = JsMath.ToInt32(seedIn);
-            double Random() => (uint)(seed = JsMath.Imul(1664525, seed) + 1013904223) / 4294967296.0;
+            var seed = Maths.ToInt32(seedIn);
+            double Random() => (uint)(seed = Maths.Imul(1664525, seed) + 1013904223) / 4294967296.0;
             var routes = new List<List<LiftPoint>>();
             foreach (var side in new[] { -1, 1 })
             {
@@ -32,7 +32,7 @@ namespace Ski.Sim.World
                     var radius = 7 + Random() * 3.7;
                     double x0 = radius * Math.Sin(angle), z0 = radius * Math.Cos(angle);
                     var spans = 4 + (int)Math.Floor(3 * Random());
-                    var step = JsMath.Min(1.5, (radius - 2) / spans);
+                    var step = Maths.Min(1.5, (radius - 2) / spans);
                     double H(double s, double w = 0) => heightAt(x0 - s * u - w * v, z0 - s * v + w * u);
                     var route = new List<LiftPoint>();
                     for (var i = 0; i <= spans; i++) route.Add(new LiftPoint(x0 - i * step * u, H(i * step), z0 - i * step * v));
@@ -42,13 +42,13 @@ namespace Ski.Sim.World
                     for (var i = 0; i <= spans; i++)
                     {
                         double y = route[i].Y, s = i * step;
-                        var flank = JsMath.Max(H(s, -0.85), H(s, 0.85));
-                        score += JsMath.Min(0.45, y - flank) / (spans + 1);
+                        var flank = Maths.Max(H(s, -0.85), H(s, 0.85));
+                        score += Maths.Min(0.45, y - flank) / (spans + 1);
                         if (i == 0 || i == spans)
                         {
                             double uneven = 0;
                             foreach (var w in new[] { -0.13, 0.13 })
-                                foreach (var d in new[] { -0.18, 0.18 }) uneven = JsMath.Max(uneven, Math.Abs(H(s + d, w) - y));
+                                foreach (var d in new[] { -0.18, 0.18 }) uneven = Maths.Max(uneven, Math.Abs(H(s + d, w) - y));
                             score -= uneven;
                             if (uneven > 0.19) score = double.NegativeInfinity;
                         }
@@ -80,8 +80,8 @@ namespace Ski.Sim.World
         public static List<List<LiftPoint>> ExtraRoutes(Func<double, double, double> heightAt, double seed, Func<double, double, double, bool> closed,
             List<List<LiftPoint>> standing, int most = 3, double reach = 26.5)
         {
-            var s = (uint)(JsMath.ToInt32(seed) ^ 0x11f7);
-            double Random() => (s = (uint)(JsMath.Imul(1664525, (int)s) + 1013904223)) / 4294967296.0;
+            var s = (uint)(Maths.ToInt32(seed) ^ 0x11f7);
+            double Random() => (s = (uint)(Maths.Imul(1664525, (int)s) + 1013904223)) / 4294967296.0;
             var found = new List<(List<LiftPoint> route, double score)>();
             for (var trial = 0; trial < 6000; trial++)
             {
@@ -96,7 +96,7 @@ namespace Ski.Sim.World
                 for (var i = 0; i <= spans; i++) route.Add(new LiftPoint(x0 - i * step * u, H(i * step), z0 - i * step * v));
                 var outside = false;
                 foreach (var p in route)
-                    if (JsMath.Max(Math.Abs(p.X), Math.Abs(p.Z)) > reach || JsMath.Hypot(p.X, p.Z) < 5) { outside = true; break; }
+                    if (Maths.Max(Math.Abs(p.X), Math.Abs(p.Z)) > reach || Maths.Hypot(p.X, p.Z) < 5) { outside = true; break; }
                 if (outside) continue;
                 if (!(route[spans].Y - route[0].Y > 3)) continue;
                 double score = 0;
@@ -108,7 +108,7 @@ namespace Ski.Sim.World
                     {
                         double uneven = 0;
                         foreach (var w in new[] { -0.13, 0.13 })
-                            foreach (var e in new[] { -0.18, 0.18 }) uneven = JsMath.Max(uneven, Math.Abs(H(d + e, w) - route[i].Y));
+                            foreach (var e in new[] { -0.18, 0.18 }) uneven = Maths.Max(uneven, Math.Abs(H(d + e, w) - route[i].Y));
                         if (uneven > 0.19) ok = false;
                         score -= uneven;
                     }
@@ -125,12 +125,12 @@ namespace Ski.Sim.World
                 if (!ok || RequiredExtension(route, heightAt) > 0.3) continue;
                 found.Add((route, score + 0.02 * spans));
             }
-            JsArray.Sort(found, (a, b) => b.score - a.score);
+            Sorting.Sort(found, (a, b) => b.score - a.score);
             static bool Apart(List<LiftPoint> a, List<LiftPoint> b, double gap)
             {
                 foreach (var p in a)
                     foreach (var q in b)
-                        if (!(JsMath.Hypot(p.X - q.X, p.Z - q.Z) > gap)) return false;
+                        if (!(Maths.Hypot(p.X - q.X, p.Z - q.Z) > gap)) return false;
                 return true;
             }
             var routes = new List<List<LiftPoint>>();
@@ -155,7 +155,7 @@ namespace Ski.Sim.World
             var points = new List<CircuitPoint>();
             void Add(double x, double y, double z, double yaw)
             {
-                var d = points.Count > 0 ? points[points.Count - 1].D + JsMath.Hypot(x - points[points.Count - 1].X, y - points[points.Count - 1].Y, z - points[points.Count - 1].Z) : 0;
+                var d = points.Count > 0 ? points[points.Count - 1].D + Maths.Hypot(x - points[points.Count - 1].X, y - points[points.Count - 1].Y, z - points[points.Count - 1].Z) : 0;
                 points.Add(new CircuitPoint { X = x, Y = y, Z = z, Yaw = yaw, D = d });
             }
             var step = length / (route.Count - 1);
@@ -189,7 +189,7 @@ namespace Ski.Sim.World
         {
             var first = route[0];
             var last = route[route.Count - 1];
-            var length = JsMath.Hypot(last.X - first.X, last.Z - first.Z);
+            var length = Maths.Hypot(last.X - first.X, last.Z - first.Z);
             double u = (last.X - first.X) / length, v = (last.Z - first.Z) / length;
             var path = Circuit(route, length);
             double extension = 0;
@@ -207,7 +207,7 @@ namespace Ski.Sim.World
                         var x = a.X + t * (b.X - a.X) + offset;
                         var z = a.Z + t * (b.Z - a.Z);
                         var ground = heightAt(first.X + z * u + x * v, first.Z + z * v - x * u);
-                        extension = JsMath.Max(extension, ground + 0.15 - y);
+                        extension = Maths.Max(extension, ground + 0.15 - y);
                     }
                 }
             }

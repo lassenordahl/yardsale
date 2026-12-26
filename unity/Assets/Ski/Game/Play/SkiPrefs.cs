@@ -7,7 +7,7 @@ using UnityEngine;
 
 namespace Ski.Game
 {
-    /// <summary>What the web game keeps in localStorage, as JSON in persistentDataPath: the camera sliders, the beacon
+    /// <summary>What is kept between sessions, as JSON in persistentDataPath: the camera sliders, the beacon
     /// per seed, the Mountain size and the feel panel (ski-feel-v2).</summary>
     public static class SkiPrefs
     {
@@ -37,7 +37,7 @@ namespace Ski.Game
         /// camera closer): what an install saved under the old key held the old defaults, so it is left behind.</summary>
         static string CameraStore => MobileTier.Phone ? "ski-camera-phone-v3" : "ski-camera-v2"; // v3: playtest 3 came closer
 
-        /// <summary>The camera nobody has touched. view.js SKI_DISTANCE holds a phone twice as close as a desktop (5.5, not
+        /// <summary>The camera nobody has touched. SKI_DISTANCE holds a phone twice as close as a desktop (5.5, not
         /// 11); playtest 3 brought it closer still (<see cref="CameraSettings.PhoneMid"/>).</summary>
         public static CameraSettings DefaultCamera()
         {
@@ -70,7 +70,7 @@ namespace Ski.Game
             ["tilt"] = cam.Tilt, ["orbit"] = cam.Orbit, ["lens"] = cam.Lens, ["high"] = cam.High, ["distance"] = cam.Distance,
         });
 
-        /// <summary>view.js 'ski-time': the hour last chosen, or the fallback.</summary>
+        /// <summary>The hour last chosen, or the fallback.</summary>
         public static double LoadTime(double fallback)
         {
             var kept = Read("ski-time");
@@ -121,7 +121,7 @@ namespace Ski.Game
         /// <summary>Off for captures and play tests: what they change is not kept.</summary>
         public static bool Keep = true;
 
-        /// <summary>The feel numbers and the ski (feel-panel.js ski-feel-v2), laid over the defaults. Returns the ski.</summary>
+        /// <summary>The feel numbers and the ski, laid over the defaults. Returns the ski.</summary>
         public static string LoadFeel(Feel into) => ShellFeel.Load(Read(ShellFeel.Store), into);
 
         public static void SaveFeel(Feel feel, string ski)
@@ -129,7 +129,7 @@ namespace Ski.Game
             if (Keep) Write(ShellFeel.Store, ShellFeel.Save(feel, ski, System.DateTimeOffset.UtcNow.ToUnixTimeMilliseconds()));
         }
 
-        /// <summary>view.js ski-size: the Mountain slider, 25 to 300 percent.</summary>
+        /// <summary>The Mountain slider, 25 to 300 percent.</summary>
         public static double LoadSize()
         {
             var kept = Read("ski-size");

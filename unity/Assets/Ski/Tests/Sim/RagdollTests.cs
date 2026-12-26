@@ -11,7 +11,7 @@ namespace Ski.Tests.Sim
     {
         static V3[] Posed(string key)
         {
-            var lib = PoseParityTests.Library();
+            var lib = PoseGoldenTests.Library();
             var pose = lib.Poses[key];
             var scratch = new Vec[Skeleton.JointCount];
             var j = new Vec[Skeleton.JointCount];
@@ -24,7 +24,7 @@ namespace Ski.Tests.Sim
         [Test]
         public void TheSeededBodyDrawsThePoseItCameFrom()
         {
-            var lib = PoseParityTests.Library();
+            var lib = PoseGoldenTests.Library();
             var bodies = new Ragdoll.BodyState[Ragdoll.Count];
             var back = new V3[Skeleton.JointCount];
             double worst = 0;

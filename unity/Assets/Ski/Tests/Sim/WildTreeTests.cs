@@ -29,7 +29,7 @@ namespace Ski.Tests.Sim
                     {
                         low = Math.Min(low, near.Pos[3 * i + 1]);
                         high = Math.Max(high, near.Pos[3 * i + 1]);
-                        reach = Math.Max(reach, JsMath.Hypot(near.Pos[3 * i], near.Pos[3 * i + 2]));
+                        reach = Math.Max(reach, Maths.Hypot(near.Pos[3 * i], near.Pos[3 * i + 2]));
                     }
                     var what = $"{form} {v}: {near.Idx.Count / 3} triangles ({even.Idx.Count / 3}), far {far.Idx.Count / 3} ({evenFar.Idx.Count / 3}); {low:0.00} to {high:0.00}, {reach:0.00} across";
                     Console.WriteLine(what);
@@ -63,7 +63,7 @@ namespace Ski.Tests.Sim
                     double x = s.Pos[3 * i], y = s.Pos[3 * i + 1], z = s.Pos[3 * i + 2];
                     if ((int)Math.Floor((y - .15) / .11) != band) continue;
                     var k = (int)((Math.Atan2(z, x) + Math.PI) / (2 * Math.PI) * 11.999);
-                    reach[k] = Math.Max(reach[k], JsMath.Hypot(x, z));
+                    reach[k] = Math.Max(reach[k], Maths.Hypot(x, z));
                 }
                 var mean = reach.Average();
                 sum += Math.Sqrt(reach.Average(r => (r - mean) * (r - mean))) / mean / 6;

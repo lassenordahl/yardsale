@@ -10,12 +10,12 @@ namespace Ski.Tests.Sim
     /// <summary>
     /// The game loop makes no garbage (it has to run on a phone): the rider, the ground under it, the controls, the
     /// chase camera and a whole session frame, on the core and out on the analytic outer mountain. Winter memoizes
-    /// what it samples (as winter.mjs does), so new ground grows its caches once; the same ground again is free.
+    /// what it samples, so new ground grows its caches once; the same ground again is free.
     /// </summary>
     public sealed class AllocationTests
     {
         static SkierGround ground;
-        static SkierGround Ground => ground ??= new SkierGround(CoreGrid.FromBytes(System.IO.File.ReadAllBytes(Goldens.Web("static/tools/ski/winter.bin"))));
+        static SkierGround Ground => ground ??= new SkierGround(CoreGrid.FromBytes(System.IO.File.ReadAllBytes(Goldens.Shipped("winter.bin"))));
 
         static long Allocated(Action a, int times)
         {
@@ -41,12 +41,12 @@ namespace Ski.Tests.Sim
         public void ASessionFrameOnTheFurnishedMountainAllocatesNothing()
         {
             // The played ground: seed 178's world, its trees and structures solid, the gates folding.
-            var world = WorldParityTests.Build(178, out _);
-            var axis = CoreGrid.FromBytes(System.IO.File.ReadAllBytes(Goldens.Web("static/tools/ski/winter.bin"))).AxisCopy();
+            var world = WorldGoldenTests.Build(178, out _);
+            var axis = CoreGrid.FromBytes(System.IO.File.ReadAllBytes(Goldens.Shipped("winter.bin"))).AxisCopy();
             var g = new SkierGround(world, axis);
             g.RebuildSolids();
             var session = new SkiSession(g);
-            session.Body = new SkierBody(session, PoseParityTests.Library(), SkiMeshes.Parse(System.IO.File.ReadAllText(Goldens.Path_("ski-meshes.json"))));
+            session.Body = new SkierBody(session, PoseGoldenTests.Library(), SkiMeshes.Parse(System.IO.File.ReadAllText(Goldens.Path_("ski-meshes.json"))));
             session.Spray = new Ski.Sim.Look.SkierSpray(Ski.Sim.Units.Metre, 5) { Surface = g.SurfaceY };
             var chase = new ChaseCam(new CameraSettings());
             var frame = 0;
@@ -87,7 +87,7 @@ namespace Ski.Tests.Sim
         public void ASessionFrameAllocatesNothing()
         {
             var session = new SkiSession(Ground);
-            session.Body = new SkierBody(session, PoseParityTests.Library(), SkiMeshes.Parse(System.IO.File.ReadAllText(Goldens.Path_("ski-meshes.json"))));
+            session.Body = new SkierBody(session, PoseGoldenTests.Library(), SkiMeshes.Parse(System.IO.File.ReadAllText(Goldens.Path_("ski-meshes.json"))));
             // The snow in the air too (EffectsView hangs one on every played session).
             session.Spray = new Ski.Sim.Look.SkierSpray(Ski.Sim.Units.Metre, 5) { Surface = Ground.SurfaceY };
             var chase = new ChaseCam(new CameraSettings());
@@ -104,9 +104,9 @@ namespace Ski.Tests.Sim
             // Forty seconds down from the summit, out past the core, then the same run again from the same drop: the
             // second time over the same ground nothing is allocated but the name of each trick landed (a few strings, once a landing).
             for (var i = 0; i < 2400; i++) Step();
-            Console.WriteLine($"reached r = {Ski.Sim.JsMath.Hypot(session.WorldPosition().X, session.WorldPosition().Z):0.0} units");
+            Console.WriteLine($"reached r = {Ski.Sim.Maths.Hypot(session.WorldPosition().X, session.WorldPosition().Z):0.0} units");
             session.Drop("Summit");
-            // The tracks are a cache of their own (snowfield tiles, 64 KB each, kept up to the web's 2500): cleared, the
+            // The tracks are a cache of their own (snowfield tiles, 64 KB each, kept up to the baseline's 2500): cleared, the
             // replay lays the same tiles again from the pool, and rides the same line it did with no tracks down.
             session.Snowfield.Clear();
             chase.Snap(session.WorldPosition());

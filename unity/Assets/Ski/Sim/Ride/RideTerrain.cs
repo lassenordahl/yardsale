@@ -1,6 +1,6 @@
 namespace Ski.Sim.Ride
 {
-    /// <summary>rider.mjs terrain.snow(x, z): loose depth (m), firm 0..1 groomed, ice 0|1, rough 0..1 old ruts, rock 0..1.</summary>
+    /// <summary>Loose depth (m), firm 0..1 groomed, ice 0|1, rough 0..1 old ruts, rock 0..1.</summary>
     public struct SnowAt
     {
         public double Depth, Firm, Ice, Rough, Rock;
@@ -10,7 +10,7 @@ namespace Ski.Sim.Ride
         }
     }
 
-    /// <summary>rider.mjs terrain.collide(p, r): something solid. Soft ones are skied through, keeping Keep of the speed.</summary>
+    /// <summary>Something solid. Soft ones are skied through, keeping Keep of the speed.</summary>
     public struct SolidHit
     {
         public string Kind;
@@ -22,7 +22,7 @@ namespace Ski.Sim.Ride
         public double Top;
     }
 
-    /// <summary>The rider's terrain interface (rider.mjs header). Metres, +y up, the mountain's x and z.</summary>
+    /// <summary>The rider's terrain interface. Metres, +y up, the mountain's x and z.</summary>
     public interface IRideTerrain
     {
         double Height(double x, double z);

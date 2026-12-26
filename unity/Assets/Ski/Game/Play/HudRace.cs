@@ -5,7 +5,7 @@ using UnityEngine.UIElements;
 namespace Ski.Game
 {
     /// <summary>
-    /// The time trial's clock on the HUD (beyond the web game): the course, the time (tenths while running, hundredths
+    /// The time trial's clock on the HUD: the course, the time (tenths while running, hundredths
     /// once over the line), the session's best or a new best, and the restart key. Retained: labels change only when
     /// what they say does, and each time's text is made once (a frame makes no garbage once a time has been shown).
     /// </summary>

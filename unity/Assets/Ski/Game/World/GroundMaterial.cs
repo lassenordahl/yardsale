@@ -5,8 +5,8 @@ namespace Ski.Game
 {
     /// <summary>
     /// The one ground material (Resources/Shaders/Ground.shader), shared by the core chunks and the tiles, and the
-    /// globals it reads (world.mjs build's uniforms). Until <see cref="GroundShading"/> has baked them, each is set to
-    /// what the web starts with: nothing in shadow, no cover map, no powder, windrow, gates or tracks.
+    /// globals it reads. Until <see cref="GroundShading"/> has baked them, each is set to
+    /// nothing in shadow, no cover map, no powder, windrow, gates or tracks.
     /// </summary>
     public static class GroundMaterial
     {
@@ -45,7 +45,7 @@ namespace Ski.Game
             }
         }
 
-        /// <summary>A 1×1 R8 texture of one value (the web's empty DataTextures).</summary>
+        /// <summary>A 1×1 R8 texture of one value.</summary>
         public static Texture2D Single(byte value, string name)
         {
             var t = new Texture2D(1, 1, GraphicsFormat.R8_UNorm, TextureCreationFlags.None) { name = name, filterMode = FilterMode.Point, wrapMode = TextureWrapMode.Clamp };
@@ -69,7 +69,7 @@ namespace Ski.Game
             }
         }
 
-        /// <summary>world.mjs build's starting uniforms.</summary>
+        /// <summary>The starting uniforms.</summary>
         public static void Defaults()
         {
             var zero = Single(0, "Ground empty");
@@ -108,7 +108,7 @@ namespace Ski.Game
             Shader.SetGlobalFloat(CourseCount, 0);
             Shader.SetGlobalVector(Rider, Vector4.zero);
             Shader.SetGlobalFloat(RiderTime, 0);
-            // snowfield.mjs: untouched snow until the skier attaches its field.
+            // Untouched snow until the skier attaches its field.
             if (Shader.GetGlobalTexture(TrackMap) == null)
             {
                 Shader.SetGlobalTexture(TrackMap, Single(128, "Ground untouched"));

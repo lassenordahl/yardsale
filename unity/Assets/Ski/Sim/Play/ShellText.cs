@@ -4,20 +4,20 @@ using System.Text;
 
 namespace Ski.Sim.Play
 {
-    /// <summary>The shell's words: view.js's help line and hints, feel-panel.js's names and number format, skis.mjs's
-    /// blurbs. Kept engine-free so the tests can hold them to the web's text.</summary>
+    /// <summary>The shell's words: the help line and hints, the feel panel's names and number format, the skis'
+    /// blurbs. Engine-free, so the tests can hold them.</summary>
     public static class ShellText
     {
-        /// <summary>view.js updateModeUI, the ski help line.</summary>
+        /// <summary>The ski help line.</summary>
         public const string Help =
             "←/→ turn toward that side of the screen · Shift or ↓ with them to slide and check speed · ↓ alone when slow: pole push · ↑ tuck; from a standstill hold ↑ to hike up the hill (←/→ aim) · hold Space, let go to pop · in the air ←/→ spin, ↑/↓ flip · 1 2 3 skis · B plant a beacon, R restart there (Shift+B removes it) · T summit · F feel · N night and back · M sound.";
 
-        /// <summary>view.js updateHud's hike line, keyboard and phone.</summary>
+        /// <summary>The hike line, keyboard and phone.</summary>
         public static string Hike(bool hiking, bool phone) => hiking
             ? phone ? "Hiking · hold a side to aim · let go to stop" : "Hiking · ←/→ aim · let go of ↑ to stop"
             : phone ? "Push a thumb up and hold to hike uphill" : "Hold ↑ to hike uphill";
 
-        /// <summary>view.js's phone how-to card, line by line (bold part, rest).</summary>
+        /// <summary>The phone's how-to card, line by line (bold part, rest).</summary>
         public static readonly (string bold, string rest)[] HowTo =
         {
             ("Hold a side", " to turn that way"), ("Drag down", " to slide and check speed"),
@@ -25,7 +25,7 @@ namespace Ski.Sim.Play
             ("Push a thumb up", " when stopped: hike uphill"), ("", "In the air: press a side to spin, drag to flip"),
         };
 
-        /// <summary>The phone's first-run card (beyond the web game): the web's how-to, plus the two-thumb crouch and where
+        /// <summary>The phone's first-run card: the how-to, plus the two-thumb crouch and where
         /// the menu is, for a phone held upright with nothing else on the screen.</summary>
         public static readonly (string bold, string rest)[] PhoneHowTo =
         {
@@ -36,7 +36,7 @@ namespace Ski.Sim.Play
             ("Top right:", " the beacon marks your spot, the skis swap skis"), ("Signs at the bottom:", " tap one to go there"),
         };
 
-        /// <summary>What planting, not planting and removing a beacon say: the web's keys, or the phone's buttons.</summary>
+        /// <summary>What planting, not planting and removing a beacon say: the keys, or the phone's buttons.</summary>
         public static string BeaconPlanted(bool phone) => phone ? "Beacon left here" : "Beacon planted · R restarts here · Shift+B removes it";
         public static string BeaconNeedsSnow(bool phone) => phone ? "Land first, then leave a beacon" : "Plant a beacon while standing on snow";
         public static string BeaconRemoved(bool phone) => phone ? "Beacon removed" : "Beacon removed · R restarts at the last landmark";
@@ -64,7 +64,7 @@ namespace Ski.Sim.Play
             _ => "",
         };
 
-        /// <summary>skis.mjs blurbs (SkiDef has no blurb: the card is the shell's).</summary>
+        /// <summary>What each pair is like, for its card.</summary>
         public static string Blurb(string skiId) => skiId switch
         {
             "race" => "Short, narrow, full camber. A 12 m sidecut laid right over: quick, tight arcs that grip groomed snow hardest of all. Sinks in anything soft.",
@@ -73,7 +73,7 @@ namespace Ski.Sim.Play
             _ => "",
         };
 
-        /// <summary>feel-panel.js words: <c>key.replace(/([A-Z])/g, ' $1').replace(/ Deg$/, ' °').toLowerCase()</c>.</summary>
+        /// <summary>A key as words: "edgeDeg" is "edge °".</summary>
         public static string Words(string key)
         {
             var b = new StringBuilder(key.Length + 6);
@@ -87,10 +87,10 @@ namespace Ski.Sim.Play
             return s.ToLowerInvariant();
         }
 
-        /// <summary>feel-panel.js fmt: <c>v.toFixed(max(0, min(4, -floor(log10(step)))))</c>.</summary>
+        /// <summary>A number to as many places as its step has (at most 4).</summary>
         public static string Fmt(double v, double step)
         {
-            // JS toFixed rounds a tie away from zero (12.25 → "12.3"); .NET's "F" rounds it to even.
+            // A tie rounds away from zero (12.25 → "12.3"); .NET's "F" rounds it to even.
             var digits = Decimals(step);
             var rounded = Math.Round((decimal)v, digits, MidpointRounding.AwayFromZero);
             return rounded.ToString("F" + digits.ToString(CultureInfo.InvariantCulture), CultureInfo.InvariantCulture);
@@ -98,14 +98,14 @@ namespace Ski.Sim.Play
 
         public static int Decimals(double step) => Math.Max(0, Math.Min(4, -(int)Math.Floor(Math.Log10(step))));
 
-        /// <summary>view.js showSize: "100% · 1.3 km".</summary>
+        /// <summary>The size: "100% · 1.3 km".</summary>
         public static string Size(double pct, double baseRadiusFull) =>
-            $"{JsMath.Round(pct)}% · {(baseRadiusFull * pct / 100 / Units.Metre / 1000).ToString("F1", CultureInfo.InvariantCulture)} km";
+            $"{Maths.Round(pct)}% · {(baseRadiusFull * pct / 100 / Units.Metre / 1000).ToString("F1", CultureInfo.InvariantCulture)} km";
 
-        /// <summary>view.js showCamera: degrees for tilt, orbit and lens; two places for height.</summary>
+        /// <summary>Degrees for tilt, orbit and lens; two places for height.</summary>
         public static string Camera(string key, double v) => key == "high"
             ? v.ToString("F2", CultureInfo.InvariantCulture)
-            : JsMath.Round(v).ToString(CultureInfo.InvariantCulture) + "°";
+            : Maths.Round(v).ToString(CultureInfo.InvariantCulture) + "°";
 
         public static string Upper(string s) => s?.ToUpperInvariant();
     }

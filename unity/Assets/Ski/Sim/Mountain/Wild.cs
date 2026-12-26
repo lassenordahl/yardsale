@@ -4,7 +4,7 @@ using System.Collections.Generic;
 namespace Ski.Sim.Mountain
 {
     /// <summary>
-    /// wild.mjs: things to ski in the open snow of the outer mountain (knolls, wind-lip drops, natural kickers, rollers
+    /// Things to ski in the open snow of the outer mountain (knolls, wind-lip drops, natural kickers, rollers
     /// and pillow fields), one per hashed 4.6-unit cell where the pitch is even. Each is a smooth lift added to the
     /// height function, so tiles, the skier and the signposts all get the same ground. Nothing here touches the core.
     /// </summary>
@@ -26,7 +26,7 @@ namespace Ski.Sim.Mountain
         readonly Func<double, double, Layers> layers;
         readonly Dictionary<long, Feature> cells = new();
 
-        static double Clamp(double v, double a = 0, double b = 1) => JsMath.Max(a, JsMath.Min(b, v));
+        static double Clamp(double v, double a = 0, double b = 1) => Maths.Max(a, Maths.Min(b, v));
         static double Ease(double t) { t = Clamp(t); return t * t * (3 - 2 * t); }
 
         public static double Hash(int i, int j, int k)
@@ -63,20 +63,20 @@ namespace Ski.Sim.Mountain
                 case "Knoll":
                 {
                     // A real hill in the hill: its uphill face climbs, its far side falls away under the skis.
-                    double L = 1.1 * k, H = JsMath.Min(.42, L * (g + .22) / 1.5);
-                    return H * Ease(1 - JsMath.Hypot(s / (s < 0 ? L : 1.25 * k), q / (1.2 * k)));
+                    double L = 1.1 * k, H = Maths.Min(.42, L * (g + .22) / 1.5);
+                    return H * Ease(1 - Maths.Hypot(s / (s < 0 ? L : 1.25 * k), q / (1.2 * k)));
                 }
                 case "Kicker":
                 {
-                    double L = 1.3 * k, H = JsMath.Min(.4, L * (g + .25) * .5), W = .62 * k;
+                    double L = 1.3 * k, H = Maths.Min(.4, L * (g + .25) * .5), W = .62 * k;
                     var side = Ease((W - Math.Abs(q)) / .3);
                     if (s <= -L || s >= .5) return 0;
-                    return side * H * (s < 0 ? JsMath.Pow(1 + s / L, 2) : 1 - Ease(s / .5));
+                    return side * H * (s < 0 ? Maths.Pow(1 + s / L, 2) : 1 - Ease(s / .5));
                 }
                 case "Drop":
                 {
                     // Snow built out level over the slope, ending in a step.
-                    double L = 2.2 * k, H = JsMath.Min(.36, .6 * g * L), W = 1.3 * k;
+                    double L = 2.2 * k, H = Maths.Min(.36, .6 * g * L), W = 1.3 * k;
                     var side = Ease((W - Math.Abs(q)) / .5);
                     if (s <= -L || s >= .55) return 0;
                     return side * H * (s < 0 ? Ease(1 + s / L) : 1 - Ease(s / .55));
@@ -85,7 +85,7 @@ namespace Ski.Sim.Mountain
                 {
                     double L = 3.3, e = (s + L / 2) / L;
                     if (e <= 0 || e >= 1) return 0;
-                    return .11 * k * .5 * (1 - JsMath.Cos(6 * Math.PI * e)) * Ease((1.05 - Math.Abs(q)) / .4);
+                    return .11 * k * .5 * (1 - Maths.Cos(6 * Math.PI * e)) * Ease((1.05 - Math.Abs(q)) / .4);
                 }
             }
             // Pillows: a handful of small rounded drifts.
@@ -93,7 +93,7 @@ namespace Ski.Sim.Mountain
             for (var n = 0; n < 6; n++)
             {
                 double a = 6.2832 * Hash(f.I, f.J, 10 + n), r = .35 + 1.2 * Hash(f.I, f.J, 20 + n);
-                y = JsMath.Max(y, (.1 + .06 * Hash(f.I, f.J, 30 + n)) * Ease(1 - JsMath.Hypot(s - r * JsMath.Cos(a), q - r * JsMath.Sin(a)) / .5));
+                y = Maths.Max(y, (.1 + .06 * Hash(f.I, f.J, 30 + n)) * Ease(1 - Maths.Hypot(s - r * Maths.Cos(a), q - r * Maths.Sin(a)) / .5));
             }
             return y;
         }
@@ -118,11 +118,11 @@ namespace Ski.Sim.Mountain
         {
             if (Hash(i, j, 0) > .9) return null;
             double x = (i + .25 + .5 * Hash(i, j, 1)) * CELL, z = (j + .25 + .5 * Hash(i, j, 2)) * CELL;
-            if (JsMath.Max(Math.Abs(x), Math.Abs(z)) < CORE) return null;
+            if (Maths.Max(Math.Abs(x), Math.Abs(z)) < CORE) return null;
             // The refined ledge on the north face keeps its own ground.
             if (z < -27 && z > -42 && x > -2.5 && x < 11.5) return null;
             const double e = .8;
-            double gx = h(x - e, z) - h(x + e, z), gz = h(x, z - e) - h(x, z + e), d = JsMath.Hypot(gx, gz), grade = d / (2 * e);
+            double gx = h(x - e, z) - h(x + e, z), gz = h(x, z - e) - h(x, z + e), d = Maths.Hypot(gx, gz), grade = d / (2 * e);
             if (grade < .16 || grade > 1.15) return null;
             double dx = gx / d, dz = gz / d, y0 = h(x, z);
             // An even pitch above and below, or it is half buried in one place and hung in the air in another.
@@ -141,7 +141,7 @@ namespace Ski.Sim.Mountain
             };
         }
 
-        static bool Inside(double x, double z) => JsMath.Max(Math.Abs(x), Math.Abs(z)) < CORE - REACH;
+        static bool Inside(double x, double z) => Maths.Max(Math.Abs(x), Math.Abs(z)) < CORE - REACH;
 
         /// <summary>How far the ground is raised at (x, z).</summary>
         public double Lift(double x, double z)
@@ -201,7 +201,7 @@ namespace Ski.Sim.Mountain
                 for (var j = (int)Math.Floor((z - r) / CELL); j <= Math.Floor((z + r) / CELL); j++)
                 {
                     var f = Cell(i, j);
-                    if (f != null && JsMath.Pow(f.X - x, 2) + JsMath.Pow(f.Z - z, 2) < r * r) output.Add(f);
+                    if (f != null && Maths.Pow(f.X - x, 2) + Maths.Pow(f.Z - z, 2) < r * r) output.Add(f);
                 }
             return output;
         }

@@ -16,7 +16,7 @@ using TouchPhase = UnityEngine.InputSystem.TouchPhase;
 namespace Ski.Tests
 {
     /// <summary>
-    /// The iPhone port, checked without an iPhone: scripted touches on an Input System touch screen through
+    /// The iPhone's shell, checked without an iPhone: scripted touches on an Input System touch screen through
     /// the input adapter (the picture's gestures ski, the shell's fingers never steer); every shader of ours
     /// compiled for Metal; the iOS player settings (portrait) and the mobile quality tier as committed.
     /// </summary>
@@ -62,9 +62,9 @@ namespace Ski.Tests
             k = input.Held();
             Assert.IsTrue(k.Space && !k.Left && !k.Right, "both thumbs: the crouch (let go to pop)");
 
-            // The left thumb dragged down half way: the analogue slide (49 CSS px).
+            // The left thumb dragged down half way: the analogue slide (49 points).
             Finger(2, TouchPhase.Ended, new Vector2(W * .85f, H * .35f));
-            Finger(1, TouchPhase.Moved, new Vector2(W * .15f, H * .35f - 49 * (float)input.Touch.Touch.PixelsPerCss));
+            Finger(1, TouchPhase.Moved, new Vector2(W * .15f, H * .35f - 49 * (float)input.Touch.Touch.PixelsPerPoint));
             Frame();
             k = input.Held();
             Assert.IsTrue(k.Left, "still turning");

@@ -4,7 +4,7 @@ using Ski.Sim.World;
 
 namespace Ski.Sim.Paint
 {
-    /// <summary>A gate pole's foot (race.mjs feet): what folds when it is hit.</summary>
+    /// <summary>A gate pole's foot: what folds when it is hit.</summary>
     public sealed class GateFoot
     {
         public double X, Y, Z, H;
@@ -25,7 +25,7 @@ namespace Ski.Sim.Paint
         public List<(List<((double, double) foot, (double, double) tip)> poles, List<(double, double)> cloth)> Shadows = new();
     }
 
-    /// <summary>race.mjs raceCourse: a giant slalom or slalom course down a race piste, its gates and their fold data.</summary>
+    /// <summary>A giant slalom or slalom course down a race piste, its gates and their fold data.</summary>
     public sealed class RaceCourse
     {
         public const double Start = 1.24;
@@ -53,10 +53,10 @@ namespace Ski.Sim.Paint
             if (run.Race is { } set) return (kind, set.Spacing, set.Ladder, set.Swing, .02);
             var (spacing, _, turn, gate) = Course(kind);
             var narrow = double.PositiveInfinity;
-            for (var s = Start; s <= Start + Math.Max(0, Count(run) - 1) * spacing + .01; s += .04) narrow = JsMath.Min(narrow, run.At(s).HalfWidth);
+            for (var s = Start; s <= Start + Math.Max(0, Count(run) - 1) * spacing + .01; s += .04) narrow = Maths.Min(narrow, run.At(s).HalfWidth);
             if (kind == "slalom")
             {
-                var l = JsMath.Min(gate, narrow - .03 - turn) / 2;
+                var l = Maths.Min(gate, narrow - .03 - turn) / 2;
                 return (kind, spacing, l, turn + l, 0);
             }
             var ladder = narrow / 2;
@@ -89,8 +89,8 @@ namespace Ski.Sim.Paint
                 var b = bb ?? a;
                 while (c.BindA.Count < pos.Count / 3) { c.BindA.Add((short)a); c.BindB.Add((short)b); c.BindT.Add((float)t); }
             }
-            var seed = JsMath.ToInt32(178 + run.Id);
-            double Jitter(double a) => a * ((uint)(seed = JsMath.Imul(seed, 1664525) + 1013904223) / 2147483648.0 - 1);
+            var seed = Maths.ToInt32(178 + run.Id);
+            double Jitter(double a) => a * ((uint)(seed = Maths.Imul(seed, 1664525) + 1013904223) / 2147483648.0 - 1);
             var brush = new Brush(Jitter, pos, rgb, indices);
             var (kind, spacing, ladder, swing, inset) = Layout(run);
             c.Kind = kind; c.Spacing = spacing; c.Swing = swing; c.Ladder = ladder;
@@ -181,7 +181,7 @@ namespace Ski.Sim.Paint
             return c;
         }
 
-        /// <summary>race.mjs rolls: the two strongest separated convex rolls, for the dye's transverse marks.</summary>
+        /// <summary>The two strongest separated convex rolls, for the dye's transverse marks.</summary>
         public static (double first, double second) Rolls(Run run, Func<double, double, double> heightAt, double end)
         {
             double Elevation(double s) { var p = run.At(s); return heightAt(p.X, p.Z); }
@@ -191,7 +191,7 @@ namespace Ski.Sim.Paint
                 var drop = 2 * Elevation(s) - Elevation(s - .18) - Elevation(s + .18);
                 if (drop > .006) candidates.Add((s, drop));
             }
-            JsArray.Sort(candidates, (a, b) => b.drop - a.drop);
+            Sorting.Sort(candidates, (a, b) => b.drop - a.drop);
             var first = candidates.Count > 0 ? candidates[0].s : -1;
             var second = candidates.Find(p => Math.Abs(p.s - first) > 1.3);
             return (first, second == default ? -1 : second.s);
@@ -221,7 +221,7 @@ namespace Ski.Sim.Paint
             {
                 if (i < 0 || j < 0 || i >= w || j >= h || v <= 0) return;
                 var k = j * w + i;
-                pixels[k] = (byte)Math.Max(pixels[k], JsMath.Round(255 * Math.Min(1, v)));
+                pixels[k] = (byte)Math.Max(pixels[k], Maths.Round(255 * Math.Min(1, v)));
             }
             static double Smooth(double e0, double e1, double v) { var t = Math.Max(0, Math.Min(1, (v - e0) / (e1 - e0))); return t * t * (3 - 2 * t); }
             void Box(double xa, double xb, double za, double zb, double pad, Func<double, double, double> fn)
@@ -240,7 +240,7 @@ namespace Ski.Sim.Paint
                 Box(ax, bx, az, bz, width + .008, (px, pz) =>
                 {
                     var t = Math.Max(0, Math.Min(1, ((px - ax) * ex + (pz - az) * ez) / len));
-                    var d = JsMath.Hypot(px - ax - t * ex, pz - az - t * ez);
+                    var d = Maths.Hypot(px - ax - t * ex, pz - az - t * ez);
                     var soft = .0015 + .004 * t;
                     return strength * (1 - Smooth(width - soft, width + soft, d)) * (1 - .3 * t);
                 });
@@ -260,7 +260,7 @@ namespace Ski.Sim.Paint
                     {
                         var (ax, az) = q[k];
                         var (bx, bz) = q[(k + 1) % 4];
-                        double ex = bx - ax, ez = bz - az, l = JsMath.Hypot(ex, ez);
+                        double ex = bx - ax, ez = bz - az, l = Maths.Hypot(ex, ez);
                         if (l == 0) l = 1;
                         d = Math.Max(d, wind * ((px - ax) * ez - (pz - az) * ex) / l);
                     }

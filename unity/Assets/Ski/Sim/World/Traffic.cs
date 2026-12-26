@@ -54,7 +54,7 @@ namespace Ski.Sim.World
         void Add(List<(double x, double y, double z)> at, bool loop)
         {
             var w = new Way { At = at.ToArray(), S = new double[at.Count], Loop = loop };
-            for (var k = 1; k < at.Count; k++) w.S[k] = w.S[k - 1] + JsMath.Hypot(at[k].x - at[k - 1].x, at[k].z - at[k - 1].z);
+            for (var k = 1; k < at.Count; k++) w.S[k] = w.S[k - 1] + Maths.Hypot(at[k].x - at[k - 1].x, at[k].z - at[k - 1].z);
             ways.Add(w);
         }
 
@@ -86,7 +86,7 @@ namespace Ski.Sim.World
             double l = way.S[hi] - way.S[lo], u = l > 0 ? (d - way.S[lo]) / l : 0;
             // Turning between one stretch and the next, not at the corner.
             var (p, q) = (way.At[Math.Max(0, lo - 1)], way.At[Math.Min(way.At.Length - 1, hi + 1)]);
-            double dx = (b.x - p.x) * (1 - u) + (q.x - a.x) * u, dz = (b.z - p.z) * (1 - u) + (q.z - a.z) * u, n = Math.Max(1e-9, JsMath.Hypot(dx, dz)), turn = car.Back ? -1 : 1;
+            double dx = (b.x - p.x) * (1 - u) + (q.x - a.x) * u, dz = (b.z - p.z) * (1 - u) + (q.z - a.z) * u, n = Math.Max(1e-9, Maths.Hypot(dx, dz)), turn = car.Back ? -1 : 1;
             dx *= turn / n; dz *= turn / n;
             // On the right.
             const double lane = 1.9 * M;

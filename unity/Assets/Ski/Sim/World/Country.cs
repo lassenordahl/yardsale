@@ -89,8 +89,8 @@ namespace Ski.Sim.World
     }
 
     /// <summary>
-    /// Beyond the web game, asked for by the owner ("once I get below the summit line all the biomes and activities and
-    /// things disappear"): the mountain below the resort. The web's stops at 400 m of the 1300 to the bottom; past it is
+    /// Asked for by the owner ("once I get below the summit line all the biomes and activities and
+    /// things disappear"): the mountain below the resort. It stopped at 400 m of the 1300 to the bottom; past it is
     /// one long slope with small bumps and the odd groomed run. This lays places over all of the rest: rock peaks and
     /// spines like the summit's, cliff bands, lakes, villages, canyons, jump lines, moguls, powder, boulders and woods, each kind
     /// spread evenly round and down the mountain, and chairlifts between them. All of it comes from the seed.
@@ -173,7 +173,7 @@ namespace Ski.Sim.World
         public static Country Plan(Func<double, double, double> h, double seed, Massif land)
         {
             var c = new Country(seed, land);
-            var s = (uint)(JsMath.ToInt32(seed) ^ 0x5c1f);
+            var s = (uint)(Maths.ToInt32(seed) ^ 0x5c1f);
             double Rand() => (s = 1664525u * s + 1013904223u) / 4294967296.0;
             // As a resort is: villages where the valleys come out, a road between them, lifts up from each, trails back down, and then all the rest.
             var watch = System.Diagnostics.Stopwatch.StartNew();
@@ -217,13 +217,13 @@ namespace Ski.Sim.World
                                 if (near[j * squares + i] is not { } list) continue;
                                 foreach (var p in list)
                                 {
-                                    var d = JsMath.Hypot(p.X - x, p.Z - z);
+                                    var d = Maths.Hypot(p.X - x, p.Z - z);
                                     empty = Math.Min(empty, d - p.Reach - reach);
                                     if (d < p.Reach + reach + (small ? .1 : .3) || (p.Kind == kind && d < apart)) { free = false; break; }
                                 }
                             }
                         if (!free) continue;
-                        foreach (var b in c.Bases) if (JsMath.Hypot(b.X - x, b.Z - z) < b.Reach + reach + .3) free = false;
+                        foreach (var b in c.Bases) if (Maths.Hypot(b.X - x, b.Z - z) < b.Reach + reach + .3) free = false;
                         if (!free || c.NearLift(x, z, reach * (small ? 1 : .9)) || c.NearTrail(x, z, reach)) continue;
                         found++;
                         var (dx, dz, grade) = Pitch(land.At, x, z); // the lie of the land; its bumps are dear to ask for
@@ -262,7 +262,7 @@ namespace Ski.Sim.World
                     for (var j = Math.Max(0, cj - 8); j < Math.Min(2 * Wide, cj + 9); j++)
                         for (var i = Math.Max(0, ci - 8); i < Math.Min(2 * Wide, ci + 9); i++)
                         {
-                            var d = (float)(JsMath.Hypot(i - Wide + .5 - a.X, j - Wide + .5 - a.Z) - t.Half);
+                            var d = (float)(Maths.Hypot(i - Wide + .5 - a.X, j - Wide + .5 - a.Z) - t.Half);
                             if (d < clear[2 * Wide * j + i]) clear[2 * Wide * j + i] = d;
                         }
                 }
@@ -363,7 +363,7 @@ namespace Ski.Sim.World
             for (var k = 0; k < road.Line.Length; k++)
                 foreach (var b in Bases)
                 {
-                    var w = 1 - Smooth((JsMath.Hypot(road.Line[k].X - b.X, road.Line[k].Z - b.Z) / M - 175) / 70);
+                    var w = 1 - Smooth((Maths.Hypot(road.Line[k].X - b.X, road.Line[k].Z - b.Z) / M - 175) / 70);
                     if (w > 0) road.Line[k].Y = Mix(road.Line[k].Y, b.Y, w);
                 }
             Trails.List.Add(road);
@@ -455,10 +455,10 @@ namespace Ski.Sim.World
                     var way = router.From(starts[k].x, starts[k].z, out var price);
                     if (way == null) continue;
                     // The fairest line, and the longer of two as fair; the top of one of its own lifts before any. Not the long way round the mountain.
-                    double straight = JsMath.Hypot(starts[k].x - into.x, starts[k].z - into.z), run = 0;
-                    for (var i = 1; i < way.Count; i++) run += JsMath.Hypot(way[i].x - way[i - 1].x, way[i].z - way[i - 1].z);
+                    double straight = Maths.Hypot(starts[k].x - into.x, starts[k].z - into.z), run = 0;
+                    for (var i = 1; i < way.Count; i++) run += Maths.Hypot(way[i].x - way[i - 1].x, way[i].z - way[i - 1].z);
                     if (straight < (easy ? 18 : 26) || run > (easy ? 2.8 : 1.7) * straight || run > (easy ? 230 : 170)) continue;
-                    var own = k < Lifts.Count && JsMath.Hypot(Lifts[k][0].X - home.X, Lifts[k][0].Z - home.Z) < home.Reach + 2;
+                    var own = k < Lifts.Count && Maths.Hypot(Lifts[k][0].X - home.X, Lifts[k][0].Z - home.Z) < home.Reach + 2;
                     price = price - .02 * Math.Min(110, straight) - (own ? 1.2 : 0);
                     if (easy) price = 100 * Math.Max(Easy - .04, global::Ski.Sim.World.Trails.Steepest(global::Ski.Sim.World.Trails.Lay(way, Land.At, 11 * M))) + .1 * price;
                     if (price < least) { least = price; best = way; from = k; }
@@ -486,8 +486,8 @@ namespace Ski.Sim.World
         static (double dx, double dz, double grade) Pitch(Func<double, double, double> h, double x, double z)
         {
             const double e = 1.8;
-            double gx = h(x - e, z) - h(x + e, z), gz = h(x, z - e) - h(x, z + e), d = JsMath.Hypot(gx, gz);
-            var r = JsMath.Hypot(x, z);
+            double gx = h(x - e, z) - h(x + e, z), gz = h(x, z - e) - h(x, z + e), d = Maths.Hypot(gx, gz);
+            var r = Maths.Hypot(x, z);
             if (d < 1e-6) return (x / r, z / r, 0);
             return (gx / d, gz / d, d / (2 * e));
         }
@@ -699,7 +699,7 @@ namespace Ski.Sim.World
                 if (double.IsInfinity(router.Cost(top.X, top.Z)) || router.From(top.X, top.Z, out _) is not { Count: > 1 } way) return false;
                 for (var k = 0; k < feet.Count; k++)
                 {
-                    if (JsMath.Hypot(feet[k].x - way[^1].x, feet[k].z - way[^1].z) > 1.6) continue;
+                    if (Maths.Hypot(feet[k].x - way[^1].x, feet[k].z - way[^1].z) > 1.6) continue;
                     way[^1] = feet[k];
                     links.Add(way);
                     Climbs[me] = Joined[k];
@@ -724,7 +724,7 @@ namespace Ski.Sim.World
                 var spans = 9 + (int)(rand() * 18);
                 if (Route(Land.At, x, z, bearing, spans, 2.1, double.NaN) is not { } r) continue;
                 var on = router.Cost(r[^1].X, r[^1].Z);
-                drawn.Add(((double.IsInfinity(on) ? -200 : -.3 * on) + 1.2 * (r[^1].Y - top.Y) - .25 * JsMath.Hypot(x - top.X, z - top.Z), x, z, bearing, spans));
+                drawn.Add(((double.IsInfinity(on) ? -200 : -.3 * on) + 1.2 * (r[^1].Y - top.Y) - .25 * Maths.Hypot(x - top.X, z - top.Z), x, z, bearing, spans));
             }
             drawn.Sort((l, r) => r.score.CompareTo(l.score));
             for (var k = 0; k < drawn.Count && k < 80; k++)
@@ -755,7 +755,7 @@ namespace Ski.Sim.World
                 for (var trial = 0; trial < 1500; trial++)
                 {
                     double a = (side + (Rand() - .5) * 56) * Math.PI / 180, r1 = SummitTop + 2.2 * Rand(), r0 = Core * 1.42 + 3 + 9 * Rand(), b = a + (Rand() - .5) * .5;
-                    double x1 = r1 * Math.Cos(b), z1 = r1 * Math.Sin(b), x0 = r0 * Math.Cos(a), z0 = r0 * Math.Sin(a), far = JsMath.Hypot(x1 - x0, z1 - z0);
+                    double x1 = r1 * Math.Cos(b), z1 = r1 * Math.Sin(b), x0 = r0 * Math.Cos(a), z0 = r0 * Math.Sin(a), far = Maths.Hypot(x1 - x0, z1 - z0);
                     var spans = (int)Math.Round(far / 2.1);
                     var bearing = Math.Atan2(x1 - x0, z1 - z0);
                     if (plan.Route(land.At, x0, z0, bearing, spans, far / spans, double.NaN, true) is not { } r) continue;
@@ -784,7 +784,7 @@ namespace Ski.Sim.World
             var village = !double.IsNaN(level);
             foreach (var line in Lifts)
                 if (Apart(x0, z0, x1, z1, line[0].X, line[0].Z, line[^1].X, line[^1].Z) < (village ? 2.2 : 5)) return null;
-            foreach (var b in Bases) if (!village && JsMath.Hypot(b.X - x0, b.Z - z0) < b.Reach + 4) return null;
+            foreach (var b in Bases) if (!village && Maths.Hypot(b.X - x0, b.Z - z0) < b.Reach + 4) return null;
             var route = new List<LiftPoint>();
             for (var i = 0; i <= spans; i++)
             {
@@ -813,7 +813,7 @@ namespace Ski.Sim.World
             static double To(double x, double z, double ax, double az, double bx, double bz)
             {
                 double ux = bx - ax, uz = bz - az, t = Math.Min(1, Math.Max(0, ((x - ax) * ux + (z - az) * uz) / (ux * ux + uz * uz)));
-                return JsMath.Hypot(x - ax - t * ux, z - az - t * uz);
+                return Maths.Hypot(x - ax - t * ux, z - az - t * uz);
             }
             return Math.Min(Math.Min(To(ax, az, cx, cz, dx, dz), To(bx, bz, cx, cz, dx, dz)), Math.Min(To(cx, cz, ax, az, bx, bz), To(dx, dz, ax, az, bx, bz)));
         }
@@ -867,7 +867,7 @@ namespace Ski.Sim.World
                 var a = line[0];
                 var b = line[line.Count - 1];
                 double dx = b.X - a.X, dz = b.Z - a.Z, t = Math.Min(1, Math.Max(0, ((x - a.X) * dx + (z - a.Z) * dz) / (dx * dx + dz * dz)));
-                if (JsMath.Hypot(x - a.X - t * dx, z - a.Z - t * dz) < pad + .3) return true;
+                if (Maths.Hypot(x - a.X - t * dx, z - a.Z - t * dz) < pad + .3) return true;
             }
             return false;
         }
@@ -1103,7 +1103,7 @@ namespace Ski.Sim.World
         }
 
         /// <summary>
-        /// Shapes a streamed tile (after groom.mjs gradeTile) and fills in <paramref name="rim"/>, its border's normals, from
+        /// Shapes a streamed tile and fills in <paramref name="rim"/>, its border's normals, from
         /// <paramref name="before"/>, the ground without the country; <paramref name="own"/> is 1 where a place is. True when any of it is in a place.
         /// </summary>
         public bool ShapeTile(float[] pos, float[] snow, float[] groom, float[] rim, float[] own, Func<double, double, double> before)
@@ -1125,7 +1125,7 @@ namespace Ski.Sim.World
                     groom[4 * i] = (float)g.Across;
                     groom[4 * i + 1] = (float)g.Along;
                     groom[4 * i + 2] = (float)g.Pack;
-                    groom[4 * i + 3] = PlaceAt(x, z)?.Kind == PlaceKind.Moguls ? 2 : 4; // moguls keep their own normals, as the web's run 2 does
+                    groom[4 * i + 3] = PlaceAt(x, z)?.Kind == PlaceKind.Moguls ? 2 : 4; // moguls keep their own normals, as the baseline's run 2 does
                 }
                 else groom[4 * i + 2] = (float)kept;
                 if (rim[3 * i] == 0 && rim[3 * i + 1] == 0 && rim[3 * i + 2] == 0) continue;
@@ -1205,7 +1205,7 @@ namespace Ski.Sim.World
                 case PlaceKind.Log: return Math.Abs(q) < 13;
                 case PlaceKind.Tower: return Math.Abs(q - 9) < 4;
                 case PlaceKind.Fences: return true;
-                case PlaceKind.Hut or PlaceKind.Yurts or PlaceKind.Patrol or PlaceKind.Igloos or PlaceKind.Camp or PlaceKind.Snowmen: return JsMath.Hypot(s, q) < .72 * p.Radius;
+                case PlaceKind.Hut or PlaceKind.Yurts or PlaceKind.Patrol or PlaceKind.Igloos or PlaceKind.Camp or PlaceKind.Snowmen: return Maths.Hypot(s, q) < .72 * p.Radius;
                 case PlaceKind.Jumps:
                 case PlaceKind.Moguls: return Math.Abs(q) < p.Lane + 4;
                 case PlaceKind.Village: return Math.Abs(q) < 40 && Math.Abs(s) < 38;
@@ -1213,8 +1213,8 @@ namespace Ski.Sim.World
                 case PlaceKind.Canyon: return Math.Abs(q - p.Way(s)) < 22;
                 case PlaceKind.Cliffs: return Math.Abs(q) < 40 && s > -34 && s < 40;
                 case PlaceKind.Boulders: return Math.Abs(q - p.Way(s)) < 7;
-                case PlaceKind.Powder: return JsMath.Hypot(s, q) < 34;
-                default: return JsMath.Hypot(s, q) < .8 * p.Radius && Shape(p, x, z, 0).Y > .5 * M;
+                case PlaceKind.Powder: return Maths.Hypot(s, q) < 34;
+                default: return Maths.Hypot(s, q) < .8 * p.Radius && Shape(p, x, z, 0).Y > .5 * M;
             }
         }
 
@@ -1232,7 +1232,7 @@ namespace Ski.Sim.World
                 {
                     if (p.Kind != kind) continue;
                     // On the side of the main village: that is the side the trail map is painted from.
-                    double u = Bases[0].X, v = Bases[0].Z, cost = 40 * Math.Abs(Math.Atan2(p.X * v - p.Z * u, p.X * u + p.Z * v)) + JsMath.Hypot(p.X, p.Z);
+                    double u = Bases[0].X, v = Bases[0].Z, cost = 40 * Math.Abs(Math.Atan2(p.X * v - p.Z * u, p.X * u + p.Z * v)) + Maths.Hypot(p.X, p.Z);
                     // And one that goes somewhere from the start: a fall of one in three over the first sixty metres.
                     cost += 600 * Math.Max(0, .33 - p.Away);
                     if (cost < least) { least = cost; best = p; }
@@ -1244,7 +1244,7 @@ namespace Ski.Sim.World
         }
 
         /// <summary>
-        /// The web's own start at (x, z) for this land: the nearest snow to it whose fall line stays out of the lakes for the
+        /// The baseline's own start at (x, z) for this land: the nearest snow to it whose fall line stays out of the lakes for the
         /// first 90 m, with room to either side.
         /// </summary>
         static void Dry(WorldResult w, string name, double x, double z)
@@ -1255,7 +1255,7 @@ namespace Ski.Sim.World
             {
                 for (var s = 0; s < 45; s++)
                 {
-                    foreach (var q in w.Ponds.List) if (JsMath.Hypot(px - q.X, pz - q.Z) < 1.6 * q.R + 12 * M) return false;
+                    foreach (var q in w.Ponds.List) if (Maths.Hypot(px - q.X, pz - q.Z) < 1.6 * q.R + 12 * M) return false;
                     var (dx, dz) = KeepClear.FallLine(w.Surface, px, pz);
                     px += 2 * M * dx;
                     pz += 2 * M * dz;
@@ -1301,7 +1301,7 @@ namespace Ski.Sim.World
                     foreach (var piece in crag.Pieces) { piece.X += ax - x; piece.Z += az - z; }
                     (crag.X, crag.Z) = (x, z) = (ax, az);
                 }
-                if (p.Crags.Exists(o => JsMath.Hypot(o.X - x, o.Z - z) < o.Radius + crag.Radius + .25)) return;
+                if (p.Crags.Exists(o => Maths.Hypot(o.X - x, o.Z - z) < o.Radius + crag.Radius + .25)) return;
                 p.Crags.Add(crag);
             }
             void Tree(double s, double q, double high, TreeForm form) { var (x, z) = p.At(s, q); p.Trees.Add((x, z, high, form)); }

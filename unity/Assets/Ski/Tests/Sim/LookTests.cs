@@ -10,8 +10,8 @@ using Ski.Sim.Ride;
 namespace Ski.Tests.Sim
 {
     /// <summary>
-    /// The light through a day and snow in the air against the web (reference/scripts/golden-spray.mjs, which runs
-    /// spray.mjs and skier.mjs's own "snow in the air" code with the same seeded random numbers), and the rules of the
+    /// The light through a day and snow in the air against their goldens (recorded with the same seeded
+    /// random numbers), and the rules of the
     /// time of day, the skier's shadow and the chevrons.
     /// </summary>
     public sealed class LookTests
@@ -35,8 +35,8 @@ namespace Ski.Tests.Sim
 
         static float[] Floats(object o) => Json.Arr(o).Select(v => (float)Json.Num(v)).ToArray();
 
-        /// <summary>Every slot of a pool as the web left it. Float32 storage: the same numbers bit for bit unless an ulp of
-        /// sin/cos between V8 and .NET rounds a float the other way, so 1e-6 of a unit (a 75th of a micron... per unit) is allowed.</summary>
+        /// <summary>Every slot of a pool as the baseline left it. Float32 storage: the same numbers bit for bit unless an ulp of
+        /// sin/cos between maths libraries rounds a float the other way, so 1e-6 of a unit (a 75th of a micron... per unit) is allowed.</summary>
         static void SamePool(Spray got, Dictionary<string, object> want, string what)
         {
             Assert.AreEqual((int)Json.Num(want, "live"), got.Count, $"{what}: live puffs");
@@ -57,7 +57,7 @@ namespace Ski.Tests.Sim
         }
 
         [Test]
-        public void KindsOfSprayFlyAsOnTheWeb()
+        public void KindsOfSprayFlyAsOnTheBaseline()
         {
             var want = Json.Obj(Golden["kinds"]);
             var random = new SprayRandom(178);
@@ -95,7 +95,7 @@ namespace Ski.Tests.Sim
         static IEnumerable<string> ScenarioNames => Scenarios.Select(s => s.name);
 
         [TestCaseSource(nameof(ScenarioNames))]
-        public void RideThrowsTheWebsSnow(string name)
+        public void RideThrowsTheBaselinesSnow(string name)
         {
             var k = Array.FindIndex(Scenarios, s => s.name == name);
             var sc = Scenarios[k];
@@ -160,9 +160,9 @@ namespace Ski.Tests.Sim
         [Test]
         public void ARunThrowsSnowThroughTheHookWithoutGarbage()
         {
-            var ground = new Ski.Sim.Mountain.SkierGround(Ski.Sim.Mountain.CoreGrid.FromBytes(System.IO.File.ReadAllBytes(Goldens.Web("static/tools/ski/winter.bin"))));
+            var ground = new Ski.Sim.Mountain.SkierGround(Ski.Sim.Mountain.CoreGrid.FromBytes(System.IO.File.ReadAllBytes(Goldens.Shipped("winter.bin"))));
             var session = new Ski.Sim.Play.SkiSession(ground);
-            session.Body = new Ski.Sim.Play.SkierBody(session, PoseParityTests.Library(), Ski.Sim.Pose.SkiMeshes.Parse(System.IO.File.ReadAllText(Goldens.Path_("ski-meshes.json"))));
+            session.Body = new Ski.Sim.Play.SkierBody(session, PoseGoldenTests.Library(), Ski.Sim.Pose.SkiMeshes.Parse(System.IO.File.ReadAllText(Goldens.Path_("ski-meshes.json"))));
             session.Spray = new SkierSpray(M, 5) { Surface = ground.SurfaceY };
             session.Drop("Summit");
             var most = 0;

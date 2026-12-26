@@ -23,7 +23,7 @@ namespace Ski.Tests.Sim
             Assert.AreEqual(Portrait.MaxLift, Portrait.Lift(aspect), 1e-12);
             Assert.That(Portrait.Lift(750 / 1334.0), Is.InRange(.2, Portrait.MaxLift), "an SE, less tall");
 
-            var cam = new ChaseCam(new CameraSettings { Lens = CameraSettings.WebLens, High = 0, Distance = 5.5 });
+            var cam = new ChaseCam(new CameraSettings { Lens = CameraSettings.BaselineLens, High = 0, Distance = 5.5 });
             cam.Update(new V3(3, 1, 4), 16, 16 / 9.0);
             Assert.AreEqual(32, cam.Fov, 1e-12);
             Assert.AreEqual(0, cam.PitchDown, 1e-12, "the desktop's camera unchanged");
@@ -32,7 +32,7 @@ namespace Ski.Tests.Sim
             Assert.AreEqual(fov, cam.Fov, 1e-12);
             // The skier is drawn a third of the way from the centre to the top.
             Assert.AreEqual(Portrait.MaxLift, Math.Tan(cam.PitchDown) / Math.Tan(fov * Math.PI / 360), 1e-9);
-            // Upright, the slope seen ahead and behind stays within the tiles streamed (the web's rule on a narrow screen).
+            // Upright, the slope seen ahead and behind stays within the tiles streamed (the baseline's rule on a narrow screen).
             Assert.That(cam.StreamRadius, Is.GreaterThanOrEqualTo(.87 * cam.Distance));
             Assert.That(cam.StreamRadius, Is.LessThanOrEqualTo(wide));
         }

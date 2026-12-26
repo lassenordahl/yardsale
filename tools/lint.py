@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
-"""Repo rules for the ski port: tests on game time, seeded randomness, an engine-free Ski.Sim, .meta parity, no [Ignore],
-bounded test polling, and the AGENTS.md line budget. A trimmed port of derailed's tools/lint.py.
+"""Repo rules: tests on game time, seeded randomness, an engine-free Ski.Sim, .meta files, no [Ignore],
+bounded test polling, and the AGENTS.md line budget.
 
 Pre-existing violations can be ratcheted in tools/lint-baseline.json (counts may only go down).
 Suppress one line with a reason:
@@ -56,7 +56,7 @@ RULES = (
          "Use the game's seeded hashes (h32) or System.Random(seed) so runs are deterministic."),
     Rule("sim-no-unity-using", "Keep Ski.Sim engine-free (no UnityEngine/UnityEditor usings)",
          "Remove UnityEngine/UnityEditor from Sim/ so tools/dev check fast runs it without Unity."),
-    Rule("unity-meta-parity", "Every file/folder under unity/Assets/Ski/ needs a .meta, and no orphan .meta files",
+    Rule("unity-meta-files", "Every file/folder under unity/Assets/Ski/ needs a .meta, and no orphan .meta files",
          "Commit every Unity asset and directory with its .meta file, and delete orphan .meta files."),
     Rule("bounded-test-polling", "Require a deadline when a test polls for readiness",
          "Use GameClock.Until(predicate, description, timeout) so an unmet condition fails the case."),
@@ -141,8 +141,8 @@ def check_cs(rel: str, text: str) -> list[Hit]:
     return hits
 
 
-def meta_parity(files: list[str]) -> list[Hit]:
-    hint = RULE_BY_ID["unity-meta-parity"].hint
+def meta_files(files: list[str]) -> list[Hit]:
+    hint = RULE_BY_ID["unity-meta-files"].hint
     present = set(files)
     hits = []
     dirs = set()
@@ -155,14 +155,14 @@ def meta_parity(files: list[str]) -> list[Hit]:
         if rel.endswith(".meta"):
             target = rel[:-5]
             if target not in present and not (ROOT / target).is_dir():
-                hits.append(Hit("unity-meta-parity", rel, 1, rel, f"Orphan .meta file. {hint}"))
+                hits.append(Hit("unity-meta-files", rel, 1, rel, f"Orphan .meta file. {hint}"))
         elif rel + ".meta" not in present:
-            hits.append(Hit("unity-meta-parity", rel, 1, rel, f"Missing {Path(rel).name}.meta. {hint}"))
+            hits.append(Hit("unity-meta-files", rel, 1, rel, f"Missing {Path(rel).name}.meta. {hint}"))
     for folder in sorted(dirs):
         if folder + ".meta" not in present:
-            hits.append(Hit("unity-meta-parity", folder, 1, folder, f"Missing directory .meta. {hint}"))
+            hits.append(Hit("unity-meta-files", folder, 1, folder, f"Missing directory .meta. {hint}"))
     if (ASSETS_PREFIX.rstrip("/") + ".meta") not in present and any(f.startswith(ASSETS_PREFIX) for f in files):
-        hits.append(Hit("unity-meta-parity", ASSETS_PREFIX, 1, ASSETS_PREFIX, f"Missing directory .meta. {hint}"))
+        hits.append(Hit("unity-meta-files", ASSETS_PREFIX, 1, ASSETS_PREFIX, f"Missing directory .meta. {hint}"))
     return hits
 
 
@@ -184,7 +184,7 @@ def collect() -> list[Hit]:
             path = ROOT / rel
             if path.is_file():
                 hits += check_cs(rel, path.read_text(encoding="utf-8-sig", errors="replace"))
-    return hits + meta_parity([f for f in files if (ROOT / f).exists()]) + agents_size()
+    return hits + meta_files([f for f in files if (ROOT / f).exists()]) + agents_size()
 
 
 def load_baseline() -> dict[str, dict[str, int]]:

@@ -7,7 +7,7 @@ namespace Ski.Sim.Play
     public enum Tap { Tick, Soft, Rigid, Heavy }
 
     /// <summary>
-    /// What the hand feels of the ride (beyond the web game): the edge biting as a turn sets, the pushes of a skid and the
+    /// What the hand feels of the ride: the edge biting as a turn sets, the pushes of a skid and the
     /// knocks of rock for as long as they last, the charge filling, the launch, the landing, a branch, a gate, a pole
     /// plant, and the tumble of a crash. Gliding straight is quiet, so the rest is noticed. Allocation-free.
     /// </summary>

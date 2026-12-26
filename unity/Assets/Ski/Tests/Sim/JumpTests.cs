@@ -54,7 +54,7 @@ namespace Ski.Tests.Sim
             }
             var flick = Jump(0, true);
             var full = Jump(.7);
-            Console.WriteLine($"flick alone {flick.height:0.00} m, {flick.air:0.00} s; full charge {full.height:0.00} m, {full.air:0.00} s; web's {Jump(.7, false, RideTuning.Web).height:0.00} m");
+            Console.WriteLine($"flick alone {flick.height:0.00} m, {flick.air:0.00} s; full charge {full.height:0.00} m, {full.air:0.00} s; baseline's {Jump(.7, false, RideTuning.Baseline).height:0.00} m");
             Assert.That(full.height, Is.GreaterThan(flick.height * 1.6), "a charge beats a flick");
             Assert.AreEqual(1, full.charge, 1e-9);
             Assert.That(full.spring, Is.GreaterThan(.8));
@@ -68,9 +68,9 @@ namespace Ski.Tests.Sim
         }
 
         [Test]
-        public void TheWebsRiderShowsNoCharge()
+        public void TheBaselinesRiderShowsNoCharge()
         {
-            var j = Jump(.7, false, RideTuning.Web);
+            var j = Jump(.7, false, RideTuning.Baseline);
             Assert.AreEqual(0, j.charge);
             Assert.AreEqual(0, j.spring);
         }

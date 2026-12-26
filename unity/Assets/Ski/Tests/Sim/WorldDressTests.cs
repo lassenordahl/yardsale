@@ -11,7 +11,7 @@ using Ski.Sim.World;
 namespace Ski.Tests.Sim
 {
     /// <summary>
-    /// Beyond the web game: the rock outcrops (crags), the lift terminals' loading areas and fences, and cabins drifted
+    /// The rock outcrops (crags), the lift terminals' loading areas and fences, and cabins drifted
     /// under the snow. Where each goes, that it keeps off everything it must, that it is the same for a seed, and how the
     /// skier meets it.
     /// </summary>
@@ -19,7 +19,7 @@ namespace Ski.Tests.Sim
     {
         const double M = Units.Metre;
 
-        static float[] Axis() => CoreGrid.FromBytes(File.ReadAllBytes(Goldens.Web("static/tools/ski/winter.bin"))).AxisCopy();
+        static float[] Axis() => CoreGrid.FromBytes(File.ReadAllBytes(Goldens.Shipped("winter.bin"))).AxisCopy();
 
         static Func<double, double, double> Cover(WorldResult w)
         {
@@ -30,7 +30,7 @@ namespace Ski.Tests.Sim
 
         static WorldResult WithCrags(double seed)
         {
-            var w = WorldParityTests.Build(seed, out _);
+            var w = WorldGoldenTests.Build(seed, out _);
             if (w.Crags == null) World.PlaceCrags(w, Cover(w));
             return w;
         }
@@ -65,7 +65,7 @@ namespace Ski.Tests.Sim
                         Assert.That(w.Excluded(x, z, .02), Is.False, where + " on a run or catwalk");
                         Assert.That(w.NearLift(x, z, .02), Is.False, where + " under a lift");
                         Assert.That(LiftAreas.Covers(w.LiftAreas, x, z), Is.False, where + " in a lift area");
-                        Assert.That(w.LiftAreas.Exists(la => JsMath.Hypot(x - la.X, z - la.Z) < World.Spare), Is.False, where + " on a terminal's loading snow");
+                        Assert.That(w.LiftAreas.Exists(la => Maths.Hypot(x - la.X, z - la.Z) < World.Spare), Is.False, where + " on a terminal's loading snow");
                         Assert.That(w.Pipe != null && w.Pipe.Covers(x, z), Is.False, where + " in the pipe");
                         Assert.That(w.Ponds.Inside(x, z, 0) || World.OnDeck(w, x, z) || Chute.InIce(x, z, w.Chute), Is.False, where + " on water, a kicker or ice");
                         Assert.That(w.Cliffy(x, z, 0), Is.False, where + " on a cliff jump");
@@ -81,7 +81,7 @@ namespace Ski.Tests.Sim
             Assert.That(types.Count, Is.GreaterThanOrEqualTo(3), $"seed {seed}: several rock types");
             for (var i = 0; i < w.Crags.Count; i++)
                 for (var j = i + 1; j < w.Crags.Count; j++)
-                    Assert.That(JsMath.Hypot(w.Crags[i].X - w.Crags[j].X, w.Crags[i].Z - w.Crags[j].Z), Is.GreaterThan(w.Crags[i].Radius + w.Crags[j].Radius),
+                    Assert.That(Maths.Hypot(w.Crags[i].X - w.Crags[j].X, w.Crags[i].Z - w.Crags[j].Z), Is.GreaterThan(w.Crags[i].Radius + w.Crags[j].Radius),
                         $"seed {seed}: crags {i} and {j} overlap");
         }
 
@@ -167,7 +167,7 @@ namespace Ski.Tests.Sim
         [TestCase(42)]
         public void EveryLiftHasALoadingAreaAtTheBottomAndFencesAtTheTop(double seed)
         {
-            var w = WorldParityTests.Build(seed, out _);
+            var w = WorldGoldenTests.Build(seed, out _);
             Assert.AreEqual(2 * w.Routes.Count, w.LiftAreas.Count, "a bottom and a top per lift");
             var withMaze = 0;
             var withRail = 0;
@@ -203,7 +203,7 @@ namespace Ski.Tests.Sim
         [TestCase(42)]
         public void TheLoadingPadIsFlatAndTheSkierStandsOnIt(double seed)
         {
-            var w = WorldParityTests.Build(seed, out _);
+            var w = WorldGoldenTests.Build(seed, out _);
             var pads = w.LiftAreas.FindAll(a => a.Bottom && a.Pieces.Exists(p => p.Kind == LiftAreas.Kind.Pad));
             Assert.That(pads.Count, Is.GreaterThanOrEqualTo(1), $"seed {seed}: some bottoms have room for a graded pad");
             foreach (var a in pads)
@@ -229,7 +229,7 @@ namespace Ski.Tests.Sim
         {
             // The pad's corduroy and the load line are strokes laid on the snow. They once took "up" as their across
             // direction, which stands a brush's width on edge: white slabs 0.4 m tall all through the maze.
-            var w = WorldParityTests.Build(seed, out _);
+            var w = WorldGoldenTests.Build(seed, out _);
             var flat = new List<LiftAreas.Area>();
             foreach (var a in w.LiftAreas)
             {
@@ -256,7 +256,7 @@ namespace Ski.Tests.Sim
         {
             // A solid snow fence below the summit's top station caught the HUD shot's skier (linked turns from the
             // summit): they are lath, drawn and skied through, never a wall.
-            var w = WorldParityTests.Build(178, out _);
+            var w = WorldGoldenTests.Build(178, out _);
             Assert.That(w.LiftPaint.Fence.Mesh.Count, Is.GreaterThan(0), "seed 178 has snow fences");
             var grid = SolidGrid.Build(new List<(Painted, bool)> { (w.LiftPaint.Fence.Mesh, true) }, w.Surface, .4 * M, 1.7 * M);
             foreach (var a in w.LiftAreas)
@@ -279,14 +279,14 @@ namespace Ski.Tests.Sim
             var b = line[line.Count - 1];
             double dx = b.X - a.X, dz = b.Z - a.Z;
             var t = Math.Max(0, Math.Min(1, ((x - a.X) * dx + (z - a.Z) * dz) / (dx * dx + dz * dz)));
-            return JsMath.Hypot(x - a.X - t * dx, z - a.Z - t * dz);
+            return Maths.Hypot(x - a.X - t * dx, z - a.Z - t * dz);
         }
 
         [TestCase(178)]
         [TestCase(42)]
         public void SomeCabinsAreDriftedInAndTheDriftIsSnowToSkiOver(double seed)
         {
-            var w = WorldParityTests.Build(seed, out _);
+            var w = WorldGoldenTests.Build(seed, out _);
             if (w.Cabins.Count < 3) Assert.Inconclusive($"seed {seed} has {w.Cabins.Count} cabins");
             Assert.That(w.Burials.Count, Is.GreaterThanOrEqualTo(1), $"seed {seed}: some cabins are buried");
             Assert.That(w.Burials.Count, Is.LessThan(w.Cabins.Count), $"seed {seed}: and some still stand");
@@ -327,7 +327,7 @@ namespace Ski.Tests.Sim
         [Test]
         public void AnUnderCabinShowsItsChimneyAndTheSkierRidesOverIt()
         {
-            var w = WorldParityTests.Build(178, out _);
+            var w = WorldGoldenTests.Build(178, out _);
             var under = w.Burials.Find(b => b.Level == BuriedCabins.Level.Under);
             if (under == null) Assert.Inconclusive("seed 178 has no cabin all under");
             var chimney = BuriedCabins.Chimney(under, w.Surface);

@@ -3,7 +3,7 @@ using System;
 namespace Ski.Sim.Mountain
 {
     /// <summary>
-    /// world.mjs sampler(g): the height of the core mesh at (x, z), read off the cell's four faces as the mesh draws
+    /// The height of the core mesh at (x, z), read off the cell's four faces as the mesh draws
     /// them (corner a, its row neighbour b, the far corner c, the column neighbour d, and the centre m). The world's
     /// shaping (moguls, ponds, the chute, the parks) writes into the grid's heights, and this reads them as they stand.
     /// </summary>

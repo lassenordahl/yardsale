@@ -15,8 +15,8 @@ namespace Ski.Tests
 {
     /// <summary>
     /// The Burst-compiled terrain (<see cref="WinterB"/> in <see cref="TileGroundJob"/>, <see cref="RegenerateJob"/> and a
-    /// sampling job) against the managed <see cref="Winter"/> it was ported from and the JS goldens. The plain C# port is
-    /// bit-exact (<see cref="WinterBParityTests"/>); here Burst's own transcendentals may differ from Mono's by an ulp,
+    /// sampling job) against the managed <see cref="Winter"/> it mirrors and the goldens. As plain C# it is
+    /// bit-exact (<see cref="WinterBGoldenTests"/>); here Burst's own transcendentals may differ from Mono's by an ulp,
     /// so each test reports how many values moved and by how much, and holds them to what the goldens already allow.
     /// </summary>
     public sealed class BurstTerrainTests
@@ -81,7 +81,7 @@ namespace Ski.Tests
         [TestCase(178, true)]
         public void SamplesMatchTheManagedWinter(int seed, bool ridges)
         {
-            var points = WinterBParityTests.Points(seed, ridges ? 2500 : 20000, ridges ? 165 : 70);
+            var points = WinterBGoldenTests.Points(seed, ridges ? 2500 : 20000, ridges ? 165 : 70);
             var clock = Stopwatch.StartNew();
             var mine = Sample(seed, points, out var burst, ridges);
             var burstMs = clock.Elapsed.TotalMilliseconds;
@@ -142,11 +142,11 @@ namespace Ski.Tests
                 double[] b = { mine[7 * k + 5], mine[7 * k + 3], mine[7 * k + 4], mine[7 * k], mine[7 * k + 1] };
                 for (var m = 0; m < js.Length; m++) worst = Math.Max(worst, Math.Abs(js[m] - b[m]));
             }
-            UnityEngine.Debug.Log($"seed {seed}: {count} JS samples, worst {worst:E2}");
-            Assert.Less(worst, 1e-6, "as TerrainParityTests allows the managed Winter");
+            UnityEngine.Debug.Log($"seed {seed}: {count} golden samples, worst {worst:E2}");
+            Assert.Less(worst, 1e-6, "as TerrainGoldenTests allows the managed Winter");
         }
 
-        static float[] Axis() => CoreGrid.FromBytes(System.IO.File.ReadAllBytes(Goldens.Web("static/tools/ski/winter.bin"))).AxisCopy();
+        static float[] Axis() => CoreGrid.FromBytes(System.IO.File.ReadAllBytes(Goldens.Shipped("winter.bin"))).AxisCopy();
 
         [Test]
         public void TilesMatchTheWorker()
@@ -178,7 +178,7 @@ namespace Ski.Tests
                         if (d > 1e-12) differ++;
                         worst = Math.Max(worst, d);
                     }
-                    UnityEngine.Debug.Log($"tile {pair.Key}: {differ} of {2 * size} floats differ from the JS worker, worst {worst:E2}");
+                    UnityEngine.Debug.Log($"tile {pair.Key}: {differ} of {2 * size} floats differ from the golden, worst {worst:E2}");
                     // A float32 ulp where an ulp of a transcendental rounds a height the other way.
                     Assert.Less(worst, 1e-5, $"tile {pair.Key}");
                     Assert.LessOrEqual(differ, size / 100, $"tile {pair.Key}");
@@ -206,7 +206,7 @@ namespace Ski.Tests
         [Test]
         public void Seed178RegeneratesWinterBin()
         {
-            var cached = CoreGrid.FromBytes(System.IO.File.ReadAllBytes(Goldens.Web("static/tools/ski/winter.bin")));
+            var cached = CoreGrid.FromBytes(System.IO.File.ReadAllBytes(Goldens.Shipped("winter.bin")));
             var data = Regenerate(178, out var ms);
             int differ = 0;
             double worst = 0;

@@ -1,10 +1,10 @@
-// The ground: world.mjs build()'s ground ShaderMaterial, ported line for line (GLSL names kept: coverAt, rockFace,
-// corduroy, catTurn, raceDye, groundGradient, ...). Everything is worked in the web's mountain frame (units, z as the
-// web has it): p = (x, y, -z) · METRE of the scene position, n likewise. The web writes its colour straight to an sRGB
-// canvas, so the finished colour is decoded to linear once, at the end.
+// The ground (coverAt, rockFace, corduroy, catTurn, raceDye, groundGradient, ...).
+// Everything is worked in the mountain's frame (units, z
+// south): p = (x, y, -z) · METRE of the scene position, n likewise. The colours are worked in sRGB
+// and the finished one is decoded to linear once, at the end.
 //
 // Vertex data (GroundMeshes): uv0 = (snow depth, glacier, shelter, own cover), uv1 = groom (across, along, pack, run id).
-// "Own cover" is the web's coverOn = 0 (the outcrops): their per-vertex cover instead of the core's cover map.
+// "Own cover" is for the outcrops: their per-vertex cover instead of the core's cover map.
 // Bakes and windows are globals set by GroundShading (Game/World/GroundShading.cs) and SnowfieldView.
 Shader "Ski/Ground"
 {
@@ -42,7 +42,7 @@ Shader "Ski/Ground"
                     contact = baked.r; terrainShade = baked.g; coverBaked = baked.b * COVER_SCALE;
                 }
                 else staticShade(p, contact, terrainShade);
-                // The core's trees on the core; past its edge, the streamed tiles' (stream.mjs gives each tile its own).
+                // The core's trees on the core; past its edge, the streamed tiles'.
                 bool onCore = all(p.xz >= _GroundHorizonFrame.x) && all(p.xz <= _GroundHorizonFrame.y);
                 float2 rq = (p.xz - _GroundRootFrame.xy) / _GroundRootFrame.z + .5;
                 float2 wq = (p.xz - _GroundTileRootFrame.xy) / _GroundTileRootFrame.z + .5;
@@ -58,7 +58,7 @@ Shader "Ski/Ground"
                 float3 shade = lerp(float3(.24, .36, .56), float3(.61, .73, .88), .31 + .69 * N.y);
                 float3 base = lerp(shade, float3(1.022, .993, .931), bright);
                 float3 rockN = N;
-                float amount = 1.; // the web keeps its cone white at the top; the ridge there (SummitRidge) shows its rock
+                float amount = 1.; // the ridge at the top (SummitRidge) shows its rock
                 float snowCover = coverOn > .5 ? (coverBaked >= 0. ? coverBaked : lerp(coverAt(p.xz), cover, own)) : cover;
                 float rim = .012 * (noise2(p.xz * 23.) - .5) + .005 * (noise2(p.xz * 61.) - .5);
                 // Snow clings to benches and slides off faces: steep ground sheds it first.
@@ -66,7 +66,7 @@ Shader "Ski/Ground"
                 // Ground a skier can stand on holds its snow: thin cover there is still snow, so bare rock is left to
                 // faces, cliffs and outcrops and is not a flat patch to trip over.
                 float c = snowCover + rim - .01 * steep + .03 * smoothstep(.6, .78, N.y);
-                float bare = amount * (1. - smoothstep(.0075, .0105, c)); // a painted edge (the web's, .004 to .014, is a blur)
+                float bare = amount * (1. - smoothstep(.0075, .0105, c)); // a painted edge (.004 to .014 is a blur)
                 // Snow has thickness. Its rounded lip, just outside the rock, is lit or shaded by the way it faces;
                 // where the sun is behind it, it shades the band of rock just under it.
                 float2 toSnow = groundGradient(c, p);
@@ -98,7 +98,7 @@ Shader "Ski/Ground"
                 if (frost > 0.)
                 {
                     float3 iceN = normalize(lerp(normalize(lerp(N, faceN, .44)), n, .83));
-// Painted (RockPaint.hlsl); the web's strata of noise repeated all down the chute.
+// Painted (RockPaint.hlsl).
                     float3 ice = paintIce(p.xz / .075, rockDx, rockDy, normalize(N.xz + float2(.02, .012)), iceN, Ld, 1. - .6 * terrainShade);
                     base = lerp(base, ice, frost * (1. - smoothstep(.15, .67, iceN.y)));
                     base += frost * float3(.92, 1., 1.1) * (.06 - .30 * hollow);
@@ -111,7 +111,7 @@ Shader "Ski/Ground"
                 float4 turn = catTurn(p.xz);
                 float managed = max(smoothstep(.02, .96, piste.z + .18 * (noise2(p.xz * 31.) - .5) * (1. - piste.z) * piste.z * 4.), turn.z);
                 root *= 1. - smoothstep(.0, .23, max(piste.z, turn.z));
-                // How deep the loose snow lies (powder.mjs). Deep snow is smooth, bright and pillowed, lit on the sun
+                // How deep the loose snow lies. Deep snow is smooth, bright and pillowed, lit on the sun
                 // side of each drift; thin snow is duller and wind-rippled. Groomed runs, rock and ice are left alone.
                 if (_GroundPowderFrame.z > 0.)
                 {
@@ -131,7 +131,7 @@ Shader "Ski/Ground"
                     base += open * (.35 + .65 * soft) * pillow * float3(.075, .07, .055);
                     fleck *= 1. - .8 * open * soft;
                 }
-                // The snow the skier has moved (snowfield.mjs): the surface's offset in metres, how packed and how disturbed it is.
+                // The snow the skier has moved: the surface's offset in metres, how packed and how disturbed it is.
                 float th = 0., tPack = 0., tRough = 0.;
                 float2 tSlope = 0.;
                 float tw = 1. - smoothstep(_TrackFrame.z - .6, _TrackFrame.z - .1, max(abs(p.x - _TrackFrame.x), abs(p.z - _TrackFrame.y)));
@@ -148,7 +148,7 @@ Shader "Ski/Ground"
                     tSlope = float2(hE - hW, hS - hN) * tk / (2. * _TrackFrame.w * _TrackInfo.y) * tw * fine;
                     tPack = tc.g * tw; tRough = tc.b * tw;
                 }
-                // The snowcat's windrow along each run (berms.mjs) is snow that has been moved, like a ski's pile: its
+                // The snowcat's windrow along each run is snow that has been moved, like a ski's pile: its
                 // slope joins the track's, so the one piece of code lights both and it stays part of the snow.
                 float bermH = 0.;
                 if (_GroundBermFrame.z > 0.)
@@ -190,7 +190,7 @@ Shader "Ski/Ground"
                     // Packed snow is a little bluer and duller; the floor of a deep trench sees less sky.
                     float sunk = smoothstep(0., .3, -th);
                     snowT = lerp(snowT, snowT * float3(.79, .865, .97), min(1., .42 * tPack + .45 * sunk));
-                    // Playtest 14: the marks are lighter than the web's: a line in the snow, not a dark one on it.
+                    // Playtest 14: the marks are light: a line in the snow, not a dark one on it.
                     // But a carve's (packed and not churned) are two clean blue lines.
                     float carved = smoothstep(.45, .8, tPack) * (1. - smoothstep(.15, .5, tRough));
                     snowT = lerp(snowT, max(base, snowT), .45 * (1. - carved));
@@ -231,7 +231,7 @@ Shader "Ski/Ground"
                 // the surface hid the skier's legs in turns.
                 float4 cs = TransformWorldToHClip(i.positionWS + float3(0, min(th, 0) * (th < -.003), 0));
                 depth = cs.z / cs.w;
-                // The web writes these straight to an sRGB canvas: decode them to the linear colour here.
+                // These are sRGB: decode them to the linear colour here.
                 return half4(SRGBToLinear(max(col, 0.)), 1);
             }
             ENDHLSL

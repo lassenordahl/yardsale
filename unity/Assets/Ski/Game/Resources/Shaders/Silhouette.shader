@@ -1,4 +1,4 @@
-// skier-shadow.mjs: what the sun's camera sees of the skier, flat white (the web's override MeshBasicMaterial).
+// What the sun's camera sees of the skier, flat white.
 Shader "Ski/Silhouette"
 {
     SubShader

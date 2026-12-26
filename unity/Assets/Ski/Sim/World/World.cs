@@ -5,13 +5,13 @@ using Ski.Sim.Paint;
 
 namespace Ski.Sim.World
 {
-    /// <summary>Everything world.mjs prepareWorld returns that the game and the skier read.</summary>
+    /// <summary>Everything about the prepared mountain that the game and the skier read.</summary>
     public sealed class WorldResult
     {
         public double Seed;
         public bool Original;
-        /// <summary>Beyond the web game: on the ridges of <see cref="Massif"/> and not the web's cone.</summary>
-        /// <summary>The ridges under it all, or null on the web's mountain.</summary>
+        /// <summary>On the ridges of <see cref="Massif"/> and not the baseline's cone.</summary>
+        /// <summary>The ridges under it all, or null on the baseline's mountain.</summary>
         public Massif Land;
         public bool Ridges;
         /// <summary>The core mesh before incision (g): what ramps and outcrops sample.</summary>
@@ -42,47 +42,47 @@ namespace Ski.Sim.World
         public Painter Edging, Roping;
         public List<Rope> Ropes;
         public List<ParkPaint> ParkPaints;
-        /// <summary>Beyond the web game: the made-up sponsor's logos, flags and cans (playtest 11).</summary>
+        /// <summary>The made-up sponsor's logos, flags and cans (playtest 11).</summary>
         public SponsorPaint Sponsor;
-        /// <summary>The snowcat's windrow along the runs (berms.mjs), built in <see cref="World.Furnish"/>.</summary>
+        /// <summary>The snowcat's windrow along the runs, built in <see cref="World.Furnish"/>.</summary>
         public Berms Berms;
-        /// <summary>What the summit's ridge moved (<see cref="SummitRidge"/>), once furnished: the web's summit is under it.</summary>
+        /// <summary>What the summit's ridge moved (<see cref="SummitRidge"/>), once furnished: the baseline's summit is under it.</summary>
         public BuriedCabins.Drifts Ridge;
         public AnimalTracks Tracks;
         public Dictionary<string, (double x, double z)?> Landmarks;
         /// <summary>The park's entry, for the landmark drop: where and which way.</summary>
         public (double x, double z, double heading)? ParkEntry;
-        /// <summary>The superpipe (beyond the web game), or null where it does not fit.</summary>
+        /// <summary>The superpipe, or null where it does not fit.</summary>
         public Superpipe Pipe;
-        /// <summary>Beyond the web game: the loading areas and fences at the lift terminals (<see cref="World.LiftAreas"/>).</summary>
+        /// <summary>The loading areas and fences at the lift terminals (<see cref="World.LiftAreas"/>).</summary>
         public List<LiftAreas.Area> LiftAreas;
         /// <summary>The lift areas painted (solid, soft and flat), and their maze ropes among <see cref="Ropes"/>.</summary>
         public LiftAreaPaint LiftPaint;
-        /// <summary>Beyond the web game: cabins drifted in to the eaves or under (<see cref="BuriedCabins"/>).</summary>
+        /// <summary>Cabins drifted in to the eaves or under (<see cref="BuriedCabins"/>).</summary>
         public List<BuriedCabins.Burial> Burials;
         /// <summary>The core's ground before the drifts over buried cabins: what the cabins themselves stand on.</summary>
         public Func<double, double, double> Unburied;
-        /// <summary>What the drifts and the lift pads moved on <see cref="Mesh"/> (to see the web's ground again), or null.</summary>
+        /// <summary>What the drifts and the lift pads moved on <see cref="Mesh"/> (to see the baseline's ground again), or null.</summary>
         public BuriedCabins.Drifts Drifts;
-        /// <summary>Beyond the web game: the rock outcrops (<see cref="World.PlaceCrags"/>), or null until placed.</summary>
+        /// <summary>The rock outcrops (<see cref="World.PlaceCrags"/>), or null until placed.</summary>
         public List<Crag> Crags;
-        /// <summary>Beyond the web game: the race pistes (<see cref="KeepClear.OnCourse"/>), kept as one list for the station index.</summary>
+        /// <summary>The race pistes (<see cref="KeepClear.OnCourse"/>), kept as one list for the station index.</summary>
         public List<Run> CourseRuns;
-        /// <summary>Beyond the web game: named drops with their heading and speed (homemade jumps, cornices, gullies, the creek, the ski jumps).</summary>
+        /// <summary>Named drops with their heading and speed (homemade jumps, cornices, gullies, the creek, the ski jumps).</summary>
         public Dictionary<string, Drop> Drops = new();
-        /// <summary>Beyond the web game: the places on the mountain below the resort, or null (the web's outer mountain).</summary>
+        /// <summary>The places on the mountain below the resort, or null (the baseline's outer mountain).</summary>
         public Country Country;
         public Placements.Blocked Blocked, Excluded, NearLift, NearAdded, Cliffy, Reserved, Structures, Occupied;
     }
 
-    /// <summary>A drop the world names: where the skier comes in (units), which way (radians, atan2(dx, dz)) and how fast (as view.js drops, ×1.6 m/s).</summary>
+    /// <summary>A drop the world names: where the skier comes in (units), which way (radians, atan2(dx, dz)) and how fast (as drops, ×1.6 m/s).</summary>
     public readonly struct Drop
     {
         public readonly double X, Z, Heading, Speed;
         public Drop(double x, double z, double heading, double speed) { X = x; Z = z; Heading = heading; Speed = speed; }
     }
 
-    /// <summary>world.mjs prepareWorld: shape the core mesh and place everything on it, in the web game's order.</summary>
+    /// <summary>Shape the core mesh and place everything on it in a fixed order.</summary>
     public static class World
     {
         public static readonly List<GuardSite> OriginalGuards = new()
@@ -127,8 +127,8 @@ namespace Ski.Sim.World
                 var a = line[0];
                 var b = line[line.Count - 1];
                 double dx = b.X - a.X, dz = b.Z - a.Z;
-                var t = JsMath.Max(0, JsMath.Min(1, ((x - a.X) * dx + (z - a.Z) * dz) / (dx * dx + dz * dz)));
-                if (JsMath.Hypot(x - a.X - t * dx, z - a.Z - t * dz) < pad + .3) return true;
+                var t = Maths.Max(0, Maths.Min(1, ((x - a.X) * dx + (z - a.Z) * dz) / (dx * dx + dz * dz)));
+                if (Maths.Hypot(x - a.X - t * dx, z - a.Z - t * dz) < pad + .3) return true;
             }
             return false;
         }
@@ -157,7 +157,7 @@ namespace Ski.Sim.World
             var hs = new Sampler(g);
             Func<double, double, double> h = hs.At;
             w.H = h;
-            // The authored lines are drawn on the web's cone. On the game's own land everything is laid out by what the ground is, as for any other seed.
+            // The authored lines are drawn on the baseline's cone. On the game's own land everything is laid out by what the ground is, as for any other seed.
             var original = seed == 178 && !ridges;
             w.Original = original;
             var winter = new Winter(seed, ridges);
@@ -202,11 +202,11 @@ namespace Ski.Sim.World
             w.PowderSite = sunk;
             bool Kept(List<(double x, double z)> list, double x, double z, double r)
             {
-                foreach (var (u, v) in list) if (JsMath.Hypot(x - u, z - v) < r) return true;
+                foreach (var (u, v) in list) if (Maths.Hypot(x - u, z - v) < r) return true;
                 return false;
             }
             var added = Lifts.ExtraRoutes(h, seed, (x, z, pad) => blocked(x, z, pad) || Groom.OnRun(surveyed, x, z, pad + .3) || World.Ice(x, z, chute) ||
-                Kept(keepClear, x, z, 1.4 + pad) || (sunk != null && JsMath.Hypot(x - sunk.X, z - sunk.Z) < 4.6 + pad) || JsMath.Hypot(x - lip.X, z - lip.Z) < 5, routes);
+                Kept(keepClear, x, z, 1.4 + pad) || (sunk != null && Maths.Hypot(x - sunk.X, z - sunk.Z) < 4.6 + pad) || Maths.Hypot(x - lip.X, z - lip.Z) < 5, routes);
             Benches.Settle(g, h, added);
             stage?.Invoke("settleAdded", g);
             foreach (var route in added) foreach (var p in route) p.Y = h(p.X, p.Z);
@@ -220,20 +220,20 @@ namespace Ski.Sim.World
             var keepOut = keepClear; // the same list, built the same way
             var powder = sunk;
             var cliffs = Cliffs.Sites(h, seed, (x, z, pad) => blocked(x, z, pad) || Groom.OnRun(surveyed, x, z, pad + .6) || nearLift(x, z, pad + .4) || World.Ice(x, z, chute) ||
-                Kept(keepOut, x, z, 1.6 + pad) || (powder != null && JsMath.Hypot(x - powder.X, z - powder.Z) < 4.6 + pad) || JsMath.Hypot(x - lip.X, z - lip.Z) < 5);
+                Kept(keepOut, x, z, 1.6 + pad) || (powder != null && Maths.Hypot(x - powder.X, z - powder.Z) < 4.6 + pad) || Maths.Hypot(x - lip.X, z - lip.Z) < 5);
             Cliffs.Shape(g, cliffs);
             stage?.Invoke("cliffs", g);
             w.Cliffs = cliffs;
             Placements.Blocked cliffy = (x, z, pad) => Cliffs.OnCliff(cliffs, x, z, pad);
             w.Cliffy = cliffy;
             var baseRuns = LowerRuns.Plan(h, surveyed, (x, z, pad) => blocked(x, z, pad) || cliffy(x, z, pad + .3) || nearLift(x, z, pad + .3) || World.Ice(x, z, chute) ||
-                Kept(keepOut, x, z, 1.1 + pad) || (powder != null && JsMath.Hypot(x - powder.X, z - powder.Z) < 4.6 + pad) || z < -27.5);
+                Kept(keepOut, x, z, 1.1 + pad) || (powder != null && Maths.Hypot(x - powder.X, z - powder.Z) < 4.6 + pad) || z < -27.5);
             w.BaseRuns = baseRuns; mark?.Invoke("lowerRuns");
             var parkRuns = new List<Run>();
             for (var k = 0; k < 4; k++)
             {
                 var run = Park.Plan(h, seed, (x, z, pad) => blocked(x, z, pad) || cliffy(x, z, pad) || Groom.OnRun(baseRuns, x, z, pad) || nearLift(x, z, pad) ||
-                    (powder != null && JsMath.Hypot(x - powder.X, z - powder.Z) < 4 + pad) || Groom.OnRun(parkRuns, x, z, pad + 6), keepOut, k > 0 ? 26.5 : 20.5);
+                    (powder != null && Maths.Hypot(x - powder.X, z - powder.Z) < 4 + pad) || Groom.OnRun(parkRuns, x, z, pad + 6), keepOut, k > 0 ? 26.5 : 20.5);
                 if (run == null) break;
                 parkRuns.Add(run);
             }
@@ -248,7 +248,7 @@ namespace Ski.Sim.World
             w.Links = links;
             Placements.Blocked excluded = (x, z, pad) => OnRuns(runs, links, x, z, pad);
             w.Excluded = excluded;
-            var ponds = new Ponds(Ponds.Sites(h, seed, (x, z, pad) => ridges && (JsMath.Hypot(x, z) < 9 + pad || Knoll(h, x, z)) || blocked(x, z, pad) || cliffy(x, z, pad) || excluded(x, z, pad) || nearLift(x, z, pad), keepOut));
+            var ponds = new Ponds(Ponds.Sites(h, seed, (x, z, pad) => ridges && (Maths.Hypot(x, z) < 9 + pad || Knoll(h, x, z)) || blocked(x, z, pad) || cliffy(x, z, pad) || excluded(x, z, pad) || nearLift(x, z, pad), keepOut));
             Ponds.Shape(g, ponds.List);
             stage?.Invoke("ponds", g);
             w.Ponds = ponds;
@@ -269,11 +269,11 @@ namespace Ski.Sim.World
             w.Reserved = reserved;
             var cabins = huts ?? SeedCabins.Plan(surface, routes, seed, reserved);
             w.Cabins = cabins; mark?.Invoke("cabins");
-            Placements.Blocked structures = (x, z, pad) => reserved(x, z, pad) || cabins.Exists(c => JsMath.Hypot(x - c[0], z - c[1]) < .34 + pad);
+            Placements.Blocked structures = (x, z, pad) => reserved(x, z, pad) || cabins.Exists(c => Maths.Hypot(x - c[0], z - c[1]) < .34 + pad);
             w.Structures = structures;
             var guards = original ? OriginalGuards : Placements.GuardSites(surface, seed, structures);
             w.Guards = guards; mark?.Invoke("guards");
-            Placements.Blocked occupied = (x, z, pad) => structures(x, z, pad) || guards.Exists(gd => JsMath.Hypot(x - gd.X, z - gd.Z) < .52 + pad);
+            Placements.Blocked occupied = (x, z, pad) => structures(x, z, pad) || guards.Exists(gd => Maths.Hypot(x - gd.X, z - gd.Z) < .52 + pad);
             w.Occupied = occupied;
             List<TreeSite> candidates;
             if (original)
@@ -286,7 +286,7 @@ namespace Ski.Sim.World
             w.Trees = Trees.PlantCore(candidates, surface, (x, z, pad) => excluded(x, z, pad) || nearAdded(x, z, pad + .1) || cliffy(x, z, pad) || ponds.Inside(x, z, pad - .1), chute);
             if (ridges)
             {
-                // Beyond the web game: the woods run through the resort as they do below it, not in a ring round it.
+                // The woods run through the resort as they do below it, not in a ring round it.
                 w.Trees = Woods.PlantCore(surface, (x, z) => Chute.InIce(x, z, chute) || occupied(x, z, .14) || cliffy(x, z, .14) || nearLift(x, z, .14), 30.05);
                 foreach (var t in w.Trees) candidates.Add(new TreeSite { X = t.X, Y = t.Y, Z = t.Z, Scale = t.H, Yaw = t.Yaw, Light = t.Light });
             }
@@ -296,8 +296,8 @@ namespace Ski.Sim.World
             foreach (var run in runs)
                 for (var i = 0; i < 40; i++) beside.Add(run.At(i * run.Length / 39));
             var ramps = Ramps.CoreRamps(g, candidates, routes, cabins,
-                (x, z) => ponds.Inside(x, z, .4) || cliffy(x, z, .3) || (!original && (blocked(x, z, .22) || cabins.Exists(c => JsMath.Hypot(x - c[0], z - c[1]) < .56) ||
-                    guards.Exists(gd => JsMath.Hypot(x - gd.X, z - gd.Z) < .74))),
+                (x, z) => ponds.Inside(x, z, .4) || cliffy(x, z, .3) || (!original && (blocked(x, z, .22) || cabins.Exists(c => Maths.Hypot(x - c[0], z - c[1]) < .56) ||
+                    guards.Exists(gd => Maths.Hypot(x - gd.X, z - gd.Z) < .74))),
                 (lip.X, lip.Z), chute, guards, beside, (x, z) => excluded(x, z, .22));
             if (parks != null) foreach (var p in parks.List) ramps.AddRange(p.Ramps);
             w.Ramps = ramps; mark?.Invoke("ramps");
@@ -308,11 +308,11 @@ namespace Ski.Sim.World
     
         /// <summary>
         /// The rest of prepareWorld after the ramps: race courses, lamps and netting, rope lines round open
-        /// water, the animal tracks and the landmarks. Painted in the web game's order, so every jitter matches.
+        /// water, the animal tracks and the landmarks. Painted in a fixed order, so every jitter matches.
         /// </summary>
         public static void Furnish(WorldResult w, Action<string> mark = null)
         {
-            // Beyond the web game: a rocky ridge for a summit, before anything is painted on the snow.
+            // A rocky ridge for a summit, before anything is painted on the snow.
             w.Ridge = w.Ridges ? SummitCrags.Shape(w, w.Land) : SummitRidge.Shape(w); // the game's own land has its crest
             var surface = w.Surface;
             var runs = w.Runs;
@@ -334,7 +334,7 @@ namespace Ski.Sim.World
                 lamps.AddRange(Lights.LightMasts(edging, surface, new[] { run }, 2.3,
                     blocked: (x, z, pad) => offPiste(x, z, pad) || Groom.OnRun(others, x, z, pad + .05) || ponds.Inside(x, z, pad + .1)));
             }
-            bool Lit(double x, double z) => !w.Excluded(x, z, .1) && !w.NearLift(x, z, .15) && !ponds.Inside(x, z, .15) && JsMath.Max(Math.Abs(x), Math.Abs(z)) < 28.5;
+            bool Lit(double x, double z) => !w.Excluded(x, z, .1) && !w.NearLift(x, z, .15) && !ponds.Inside(x, z, .15) && Maths.Max(Math.Abs(x), Math.Abs(z)) < 28.5;
             foreach (var r in w.Ramps)
             {
                 var u = Ramps.Width / 2 + .22;
@@ -382,12 +382,12 @@ namespace Ski.Sim.World
                 foreach (var k in new[] { 3, 12, 21 })
                 {
                     var (x, z) = Ponds.ShoreRing(tarn, 1.36)[k];
-                    if (JsMath.Hypot(x - gap.x, z - gap.z) > .4) Fences.CrossedPoles(roping, surface, x, z, k);
+                    if (Maths.Hypot(x - gap.x, z - gap.z) > .4) Fences.CrossedPoles(roping, surface, x, z, k);
                 }
             }
             w.Lamps = lamps;
             w.Ropes = new List<Rope>(roping.Ropes);
-            // park.mjs buildPark's drawing (its own painters), and its rope lines among the ones to duck.
+            // The park's drawing (its own painters), and its rope lines among the ones to duck.
             mark?.Invoke("lamps");
             w.ParkPaints = new List<ParkPaint>();
             if (w.Parks != null)
@@ -398,11 +398,11 @@ namespace Ski.Sim.World
                     w.Ropes.AddRange(paint.Soft.Ropes);
                 }
             mark?.Invoke("parks painted");
-            Placements.Blocked wild = (x, z, pad) => w.Excluded(x, z, pad + .05) || ponds.Inside(x, z, pad) || w.Cabins.Exists(c => JsMath.Hypot(x - c[0], z - c[1]) < .3 + pad);
+            Placements.Blocked wild = (x, z, pad) => w.Excluded(x, z, pad + .05) || ponds.Inside(x, z, pad) || w.Cabins.Exists(c => Maths.Hypot(x - c[0], z - c[1]) < .3 + pad);
             w.Tracks = AnimalTracks.Build(surface, w.Trees, wild, w.Seed);
             mark?.Invoke("animal tracks");
             RampSite nearest = null;
-            foreach (var r in w.Ramps) if (nearest == null || JsMath.Hypot(r.X, r.Z) < JsMath.Hypot(nearest.X, nearest.Z)) nearest = r;
+            foreach (var r in w.Ramps) if (nearest == null || Maths.Hypot(r.X, r.Z) < Maths.Hypot(nearest.X, nearest.Z)) nearest = r;
             (double, double)? Of(RunAt? a) => a == null ? null : (a.Value.X, a.Value.Z);
             w.ParkEntry = w.Parks?.Entry;
             w.Landmarks = new Dictionary<string, (double x, double z)?>
@@ -420,7 +420,7 @@ namespace Ski.Sim.World
                 ["ParkEntry"] = w.ParkEntry == null ? null : (w.ParkEntry.Value.x, w.ParkEntry.Value.z),
                 ["Pond"] = ponds.List.Count > 0 ? (ponds.List[0].X, ponds.List[0].Z) : null,
             };
-            // Beyond the web game: a superpipe on the open slope that suits one best, dropped into from just above its top.
+            // A superpipe on the open slope that suits one best, dropped into from just above its top.
             mark?.Invoke("landmarks");
             w.Pipe = Superpipe.Place(w);
             mark?.Invoke("pipe placed");
@@ -430,9 +430,9 @@ namespace Ski.Sim.World
                 w.Pipe.Carve(w.Mesh);
                 w.Landmarks["Pipe"] = w.Pipe.World(0, 3);
             }
-            // Beyond the web game: every kicker bigger, and the parks' sponsor on all of it.
+            // Every kicker bigger, and the parks' sponsor on all of it.
             foreach (var r in w.Ramps) global::Ski.Sim.World.Ramps.Built(r);
-            // Beyond the web game: loading areas and fences at the lift terminals, then cabins drifted in.
+            // Loading areas and fences at the lift terminals, then cabins drifted in.
             mark?.Invoke("pipe carved");
             w.LiftAreas = global::Ski.Sim.World.LiftAreas.Plan(w.Routes, (route, x, z, pad) => Built(w, x, z, pad) || NearOtherLift(w.Routes, route, x, z, pad), w.Trees, surface);
             // The bottom pads graded flat into both meshes (the drawn one and the bare one the surface reads), then painted.
@@ -445,18 +445,18 @@ namespace Ski.Sim.World
             w.Unburied = surface;
             w.Burials = BuriedCabins.Plan(w.Cabins, surface, w.Seed, (cabin, x, z, pad) =>
                 Built(w, x, z, pad, cabin) || w.NearLift(x, z, pad + .1) || global::Ski.Sim.World.LiftAreas.Covers(w.LiftAreas, x, z, pad + .05) ||
-                w.Lamps.Exists(l => !l.Dim && JsMath.Hypot(x - l.X, z - l.Z) < .08 + pad));
+                w.Lamps.Exists(l => !l.Dim && Maths.Hypot(x - l.X, z - l.Z) < .08 + pad));
             if (w.Burials.Count > 0)
             {
                 // Keep the ground as it was for the cabins to stand on, then raise the drifts.
                 w.Unburied = BuriedCabins.Before(surface, w.Burials);
-                // Both meshes: the drawn one, and the bare one the world's surface is read from (chute.mjs keeps it).
+                // Both meshes: the drawn one, and the bare one the world's surface is read from.
                 BuriedCabins.Shape(w.Mesh, w.Burials, w.Drifts);
                 if (w.Bare != w.Mesh) BuriedCabins.Shape(w.Bare, w.Burials);
             }
             mark?.Invoke("burials");
             w.Sponsor = SponsorPaint.Paint(w, surface);
-            // world.mjs build: the windrow along each groomed run but the mogul run, never across another run or a kicker's in-run.
+            // The windrow along each groomed run but the mogul run, never across another run or a kicker's in-run.
             mark?.Invoke("sponsor");
             var cut = w.Runs.FindAll(run => run.Id != 2);
             var besideRuns = new Dictionary<Run, List<Run>>();
@@ -466,7 +466,7 @@ namespace Ski.Sim.World
         }
 
         /// <summary>
-        /// Beyond the web game: anything built, groomed or wet at (x, z) within pad (units): runs and catwalks (with their
+        /// Anything built, groomed or wet at (x, z) within pad (units): runs and catwalks (with their
         /// netting), water, ice, kickers, the pipe, cabins (but <paramref name="exceptCabin"/>), guards, cliff jumps.
         /// </summary>
         public static bool Built(WorldResult w, double x, double z, double pad, int exceptCabin = -1)
@@ -475,8 +475,8 @@ namespace Ski.Sim.World
             if (w.Pipe != null && w.Pipe.Covers(x, z, pad + .05)) return true;
             if (OnDeck(w, x, z)) return true;
             for (var i = 0; i < w.Cabins.Count; i++)
-                if (i != exceptCabin && JsMath.Hypot(x - w.Cabins[i][0], z - w.Cabins[i][1]) < .3 + pad) return true;
-            foreach (var g in w.Guards) if (JsMath.Hypot(x - g.X, z - g.Z) < .5 + pad) return true;
+                if (i != exceptCabin && Maths.Hypot(x - w.Cabins[i][0], z - w.Cabins[i][1]) < .3 + pad) return true;
+            foreach (var g in w.Guards) if (Maths.Hypot(x - g.X, z - g.Z) < .5 + pad) return true;
             return false;
         }
 
@@ -492,12 +492,12 @@ namespace Ski.Sim.World
         public const double Spare = 1.2;
 
         /// <summary>
-        /// Beyond the web game: the rock outcrops, where the ground already shows rock (<paramref name="cover"/> is
+        /// The rock outcrops, where the ground already shows rock (<paramref name="cover"/> is
         /// coverAtJS), clear of everything built, the lift areas and the drifts, the stages, lamps and trees.
         /// </summary>
         public static List<Crag> PlaceCrags(WorldResult w, Func<double, double, double> cover, IEnumerable<(string name, double x, double z)> views = null)
         {
-            var starts = KeepClear.Starts(w, views ?? KeepClear.WebViews(w.Ridges ? double.NaN : w.Seed));
+            var starts = KeepClear.Starts(w, views ?? KeepClear.BaselineViews(w.Ridges ? double.NaN : w.Seed));
             bool Closed(double x, double z, double pad)
             {
                 // The race courses and the first seconds of every drop stay open snow.
@@ -505,21 +505,21 @@ namespace Ski.Sim.World
                 if (Built(w, x, z, pad) || w.NearLift(x, z, pad + .15) || LiftAreas.Covers(w.LiftAreas, x, z, pad + .1)) return true;
                 // The open snow round each terminal, where skiers load and unload, stays clear (Spare units).
                 if (w.LiftAreas != null)
-                    foreach (var a in w.LiftAreas) if (JsMath.Hypot(x - a.X, z - a.Z) < Spare + pad) return true;
+                    foreach (var a in w.LiftAreas) if (Maths.Hypot(x - a.X, z - a.Z) < Spare + pad) return true;
                 if (w.Burials != null)
                     foreach (var b in w.Burials)
-                        if (JsMath.Hypot(x - b.X, z - b.Z) < Math.Max(b.HalfX, b.HalfZ) + BuriedCabins.Flat + b.Reach + pad) return true;
+                        if (Maths.Hypot(x - b.X, z - b.Z) < Math.Max(b.HalfX, b.HalfZ) + BuriedCabins.Flat + b.Reach + pad) return true;
                 if (w.Lamps != null)
-                    foreach (var l in w.Lamps) if (JsMath.Hypot(x - l.X, z - l.Z) < .1 + pad) return true;
+                    foreach (var l in w.Lamps) if (Maths.Hypot(x - l.X, z - l.Z) < .1 + pad) return true;
                 if (w.Landmarks != null)
-                    foreach (var m in w.Landmarks.Values) if (m != null && JsMath.Hypot(x - m.Value.x, z - m.Value.z) < .8 + pad) return true;
+                    foreach (var m in w.Landmarks.Values) if (m != null && Maths.Hypot(x - m.Value.x, z - m.Value.z) < .8 + pad) return true;
                 return false;
             }
             w.Crags = Crags.Plan(w.Surface, cover, Closed, w.Trees, w.Seed);
             return w.Crags;
         }
 
-        /// <summary>world.mjs: on a kicker's deck or in-run.</summary>
+        /// <summary>On a kicker's deck or in-run.</summary>
         public static bool OnDeck(WorldResult w, double x, double z)
         {
             foreach (var site in w.Ramps)
@@ -530,7 +530,7 @@ namespace Ski.Sim.World
             return false;
         }
 
-        /// <summary>world.mjs build: the debris in the open snow, kept off the runs, decks, ice, lakes, cabins, lift
+        /// <summary>The debris in the open snow, kept off the runs, decks, ice, lakes, cabins, lift
         /// posts and guards. <paramref name="cover"/> is coverAtJS.</summary>
         public static (List<Tree> tips, List<Debris.Item> items) Litter(WorldResult w, Func<double, double, double> cover, float[] axis)
         {
@@ -541,9 +541,9 @@ namespace Ski.Sim.World
                 if (OnRuns(w.Runs, w.Links, x, z, .14) || OnDeck(w, x, z) || Chute.InIce(x, z, w.Chute) || w.Ponds.Inside(x, z, .15)) return true;
                 if (w.Pipe != null && w.Pipe.Covers(x, z, .1)) return true;
                 if (Crags.Covers(w.Crags, x, z, .04) || LiftAreas.Covers(w.LiftAreas, x, z, .03)) return true;
-                foreach (var c in w.Cabins) if (JsMath.Hypot(x - c[0], z - c[1]) < .5) return true;
-                foreach (var p in posts) if (JsMath.Hypot(x - p.X, z - p.Z) < .3) return true;
-                foreach (var g in w.Guards) if (JsMath.Hypot(x - g.X, z - g.Z) < .6) return true;
+                foreach (var c in w.Cabins) if (Maths.Hypot(x - c[0], z - c[1]) < .5) return true;
+                foreach (var p in posts) if (Maths.Hypot(x - p.X, z - p.Z) < .3) return true;
+                foreach (var g in w.Guards) if (Maths.Hypot(x - g.X, z - g.Z) < .6) return true;
                 return false;
             }
             var reach = Math.Min(24, Math.Min(axis[axis.Length - 1] - 1, -axis[0] - 1));
@@ -559,8 +559,8 @@ namespace Ski.Sim.World
             bool Closed(double x, double z)
             {
                 if (OnRuns(w.Runs, w.Links, x, z, .1) || OnDeck(w, x, z) || Chute.InIce(x, z, w.Chute) || w.Ponds.Inside(x, z, .1)) return true;
-                foreach (var c in w.Cabins) if (JsMath.Hypot(x - c[0], z - c[1]) < .4) return true;
-                foreach (var p in posts) if (JsMath.Hypot(x - p.X, z - p.Z) < .2) return true;
+                foreach (var c in w.Cabins) if (Maths.Hypot(x - c[0], z - c[1]) < .4) return true;
+                foreach (var p in posts) if (Maths.Hypot(x - p.X, z - p.Z) < .2) return true;
                 return false;
             }
             var trees = new List<(double, double)>();

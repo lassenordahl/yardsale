@@ -12,7 +12,7 @@ namespace Ski.Sim.World
         public LiftPoint(double x, double y, double z) { X = x; Y = y; Z = z; }
     }
 
-    /// <summary>benches.mjs settle: level benches for the lift stations, in the existing mountain grid.</summary>
+    /// <summary>Level benches for the lift stations, in the existing mountain grid.</summary>
     public static class Benches
     {
         public static void Settle(GroundMesh g, Func<double, double, double> h, IReadOnlyList<List<LiftPoint>> routes)
@@ -29,7 +29,7 @@ namespace Ski.Sim.World
             foreach (var (x, z, y) in ends)
             {
                 double dx = h(x + 0.22, z) - h(x - 0.22, z), dz = h(x, z + 0.22) - h(x, z - 0.22);
-                var len = JsMath.Hypot(dx, dz);
+                var len = Maths.Hypot(dx, dz);
                 if (len == 0) len = 1;
                 for (var i = 0; i < p.Length; i += 3)
                 {
@@ -37,23 +37,23 @@ namespace Ski.Sim.World
                     if (Math.Abs(a) > 0.56 || Math.Abs(b) > 0.56) continue;
                     double uphill = (a * dx + b * dz) / len, across = (b * dx - a * dz) / len;
                     var seam = Math.Sin(28 * across + 5 * uphill) + 0.35 * Math.Sin(61 * across - 11 * uphill);
-                    var d = JsMath.Hypot(uphill, across * 0.82);
-                    var t = JsMath.Min(1, JsMath.Max(0, (d - 0.16) / (0.25 + 0.035 * seam)));
+                    var d = Maths.Hypot(uphill, across * 0.82);
+                    var t = Maths.Min(1, Maths.Max(0, (d - 0.16) / (0.25 + 0.035 * seam)));
                     var weight = 1 - t * t * (3 - 2 * t);
                     if (weight == 0) continue;
                     var bed = y + 0.105 * uphill + 0.009 * seam + 0.005 * Math.Sin(48 * uphill);
                     var change = weight * (bed - p[i + 1]);
-                    p[i + 1] = (float)(p[i + 1] + JsMath.Max(-0.092, JsMath.Min(0.105, change)));
+                    p[i + 1] = (float)(p[i + 1] + Maths.Max(-0.092, Maths.Min(0.105, change)));
                     var exposed = uphill < -0.138 + 0.035 * seam && change > 0.02;
                     var depth = exposed ? 0.003 : 0.04 + 0.009 * seam;
                     var k = i / 3;
-                    snow[k] = (float)(snow[k] + JsMath.Min(1, weight * 1.8) * (depth - snow[k]));
+                    snow[k] = (float)(snow[k] + Maths.Min(1, weight * 1.8) * (depth - snow[k]));
                 }
             }
             g.ComputeVertexNormals();
         }
     
-        /// <summary>benches.mjs outcrops: rock shelves either side of each lift station, as flat-shaded triangles with
+        /// <summary>Rock shelves either side of each lift station, as flat-shaded triangles with
         /// their snow depth (positions, depth per vertex; not indexed).</summary>
         public static (float[] pos, float[] depth) Outcrops(Func<double, double, double> h, List<List<LiftPoint>> routes)
         {
@@ -72,11 +72,11 @@ namespace Ski.Sim.World
                 {
                     double x = center.X, z = center.Z;
                     double dx = h(x + .21, z) - h(x - .21, z), dz = h(x, z + .21) - h(x, z - .21);
-                    var len = JsMath.Hypot(dx, dz);
+                    var len = Maths.Hypot(dx, dz);
                     if (len == 0) len = 1;
                     double u = dx / len, v = dz / len;
                     double[] Point(double a, double b, double y, double d) => new[] { x + a * u + b * v, y, z + a * v - b * u, d };
-                    var state = (uint)JsMath.ToInt32(JsMath.Round(1e6 * x));
+                    var state = (uint)Maths.ToInt32(Maths.Round(1e6 * x));
                     double Rand() => (state = 1664525u * state + 1013904223u) / 4294967296.0;
                     foreach (var side in new[] { -1, 1 })
                     {
@@ -87,7 +87,7 @@ namespace Ski.Sim.World
                             var cp = Point(a, b, 0, 0);
                             double cx = cp[0], cz = cp[2];
                             double along = path[1].X - path[0].X, forward = path[1].Z - path[0].Z;
-                            var reach = JsMath.Hypot(along, forward);
+                            var reach = Maths.Hypot(along, forward);
                             var cross = ((cx - x) * forward - (cz - z) * along) / reach;
                             if (Math.Abs(cross) < .17) continue;
                             var y = Math.Min(h(x, z) - .02, h(cx, cz) + .012 + .024 * Rand());

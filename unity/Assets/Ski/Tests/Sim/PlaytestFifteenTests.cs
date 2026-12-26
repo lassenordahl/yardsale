@@ -211,7 +211,7 @@ namespace Ski.Tests.Sim
                         steer = s.Steer;
                         seconds += Dt;
                         session.LieOfTheLand(out var x, out var z);
-                        if (JsMath.Hypot(x, z) < .15) continue;
+                        if (Maths.Hypot(x, z) < .15) continue;
                         var off = Math.Abs(Wrap(chase.Angle - Math.Atan2(x, z))) * 180 / Math.PI;
                         sum += off; worst = Math.Max(worst, off); if (off > 45) astray++; n++;
                     }
@@ -442,7 +442,7 @@ namespace Ski.Tests.Sim
                 tried++;
                 session.GoTo(place.GoX, place.GoZ, place.Heading);
                 var at = session.WorldPosition();
-                Assert.Less(JsMath.Hypot(at.X - place.X, at.Z - place.Z), 90 * M, signs.KindName(place.Kind));
+                Assert.Less(Maths.Hypot(at.X - place.X, at.Z - place.Z), 90 * M, signs.KindName(place.Kind));
                 for (var t = 0.0; t < 1.5; t += 1 / 60.0) session.Frame(1 / 60.0, new HeldKeys(), 0, 0);
                 if (session.WipedOut) bad.Add($"{signs.KindName(place.Kind)}: {session.S.CrashReason}");
             }

@@ -1,7 +1,7 @@
 namespace Ski.Sim.Look
 {
     /// <summary>
-    /// What a puff of snow in the air looks like and how it flies (spray.mjs emit's options; skier.mjs's kinds).
+    /// What a puff of snow in the air looks like and how it flies.
     /// Sizes are metres across, lives seconds, speeds m/s. Soft: 0 a painted dab, up to 1 a mist, below 0 a glinting
     /// grain. Shadow: how dark the shade it lays on the snow is (0 none).
     /// </summary>
@@ -9,7 +9,7 @@ namespace Ski.Sim.Look
     {
         public double SizeMin, SizeMax, LifeMin, LifeMax, Grow, Alpha, Weight, Drag, UpMin, UpMax, Jitter, Soft, VaryMin, VaryMax, Shadow;
 
-        /// <summary>spray.mjs emit's defaults.</summary>
+        /// <summary>Emit's defaults.</summary>
         public static SprayLook Default => new()
         {
             SizeMin = 0.3, SizeMax = 0.6, LifeMin = 0.34, LifeMax = 0.76, Grow = 1.2, Alpha = 0.8, Weight = 1, Drag = 1.6,
@@ -25,7 +25,7 @@ namespace Ski.Sim.Look
             return l;
         }
 
-        // skier.mjs: what each kind of snow in the air looks like.
+        // What each kind of snow in the air looks like.
         /// <summary>Fine, fast, off an edge.</summary>
         public static readonly SprayLook Edge = Make(0.14, 0.3, 0.25, 0.55, 1.4, 0.85, 0.6, 2.2, 0.3);
         /// <summary>Thrown from a turn in deep snow.</summary>

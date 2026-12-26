@@ -20,7 +20,7 @@ namespace Ski.Tests.Sim
         [SetUp]
         public void Riding()
         {
-            session = new SkiSession(new SkierGround(CoreGrid.FromBytes(System.IO.File.ReadAllBytes(Goldens.Web("static/tools/ski/winter.bin")))));
+            session = new SkiSession(new SkierGround(CoreGrid.FromBytes(System.IO.File.ReadAllBytes(Goldens.Shipped("winter.bin")))));
             session.Drop("Summit");
             felt = new();
             taps = new RideTaps { Send = (t, k) => felt.Add((t, k)) };

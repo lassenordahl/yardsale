@@ -4,7 +4,7 @@ using Ski.Sim.Mountain;
 namespace Ski.Sim.World
 {
     /// <summary>
-    /// The core mesh as world.mjs shapes it (core.mjs unpack's BufferGeometry): positions, the fan indices, the snow
+    /// The core mesh as it is shaped: positions, the fan indices, the snow
     /// depth per vertex, and once the runs are graded the groom attribute (across, s, pack, run id per vertex).
     /// Float32 like the attributes; every write rounds as a Float32Array store does.
     /// </summary>
@@ -15,7 +15,7 @@ namespace Ski.Sim.World
         public float[] Snow;
         public float[] Groom;
         public float[] Normal;
-        /// <summary>The chute's ice mask and how sheltered each vertex is (chute.mjs), once incised.</summary>
+        /// <summary>The chute's ice mask and how sheltered each vertex is, once incised.</summary>
         public float[] Glacier, Shelter;
         /// <summary>userData.moguls: the mogul field's landmark, when there is one.</summary>
         public RunAt? MogulField;
@@ -37,7 +37,7 @@ namespace Ski.Sim.World
             Glacier = (float[])Glacier?.Clone(), Shelter = (float[])Shelter?.Clone(),
         };
 
-        /// <summary>BufferGeometry.computeVertexNormals.</summary>
+        /// <summary>Area-weighted vertex normals.</summary>
         public void ComputeVertexNormals() => Normal = GroundNormals.Compute(Position, Index, Normal);
 
         public float X(int i) => Position[3 * i];
@@ -45,7 +45,7 @@ namespace Ski.Sim.World
         public float Z(int i) => Position[3 * i + 2];
     }
 
-    /// <summary>world.mjs sampler(g): the height of the core mesh, read live from its positions.</summary>
+    /// <summary>The height of the core mesh, read live from its positions.</summary>
     public sealed class Sampler
     {
         readonly GroundMesh g;
@@ -87,8 +87,8 @@ namespace Ski.Sim.World
             int a = 3 * idx[i], b = 3 * idx[i + 1], c = 3 * idx[i + 4], d = 3 * idx[i + 7], m = 3 * idx[i + 2];
             double u = (x - p[a]) / ((double)p[d] - p[a]), v = (z - p[a + 2]) / ((double)p[b + 2] - p[a + 2]);
             var baseY = u + v < 1 ? p[a + 1] * (1 - u - v) : p[c + 1] * (u + v - 1);
-            return baseY + JsMath.Max(v - u, 0) * p[b + 1] + JsMath.Max(u - v, 0) * p[d + 1] +
-                   2 * JsMath.Min(JsMath.Min(u, v), JsMath.Min(1 - u, 1 - v)) * p[m + 1];
+            return baseY + Maths.Max(v - u, 0) * p[b + 1] + Maths.Max(u - v, 0) * p[d + 1] +
+                   2 * Maths.Min(Maths.Min(u, v), Maths.Min(1 - u, 1 - v)) * p[m + 1];
         }
     }
 }

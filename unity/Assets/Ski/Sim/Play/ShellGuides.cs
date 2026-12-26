@@ -6,7 +6,7 @@ using Ski.Sim.World;
 
 namespace Ski.Sim.Play
 {
-    /// <summary>Where on the screen a mountain point is drawn (three's Vector3.project, in pixels, y down).</summary>
+    /// <summary>Where on the screen a mountain point is drawn (Vector3.project, in pixels, y down).</summary>
     public interface IGuideView
     {
         double Width { get; }
@@ -15,7 +15,7 @@ namespace Ski.Sim.Play
     }
 
     /// <summary>
-    /// view.js signposts: a marker at each side of the screen, pointing at the nearest kind of terrain that can be
+    /// A marker at each side of the screen, pointing at the nearest kind of terrain that can be
     /// reached from here by skiing down to it. Looks every 250 ms. Allocation-free once its kinds are known, given
     /// lists the caller fills (the outer mountain's surveyed runs and the wild features near the skier).
     /// </summary>
@@ -80,7 +80,7 @@ namespace Ski.Sim.Play
             if (k >= 0) Places.Add(new Place { Kind = k, X = x, Y = y, Z = z, GoX = goX, GoZ = goZ, Heading = heading });
         }
 
-        /// <summary>view.js places: what the prepared world has, in the web's order.</summary>
+        /// <summary>What the prepared world has, in the baseline's order.</summary>
         public void AddWorld(WorldResult w)
         {
             var surface = w.Surface;
@@ -117,7 +117,7 @@ namespace Ski.Sim.Play
                 }
         }
 
-        /// <summary>Beyond the web game: the places below the resort, pointed at from above them.</summary>
+        /// <summary>The places below the resort, pointed at from above them.</summary>
         public void AddCountry(Country country)
         {
             if (country == null) return;
@@ -140,7 +140,7 @@ namespace Ski.Sim.Play
         /// <param name="now">Seconds.</param>
         /// <param name="hide">Wiped out, or no skier: both sides hidden.</param>
         /// <param name="onGroomed">The skier is on groomed snow: groomed runs are not pointed at.</param>
-        /// <param name="surveyed">The outer mountain's surveyed run points and built marks (groom.mjs surveyedRuns).</param>
+        /// <param name="surveyed">The outer mountain's surveyed run points and built marks.</param>
         /// <param name="wild">The wild features within 42 units (wild.near), with the ground to stand them on.</param>
         public bool Update(double now, V3 wp, bool hide, bool onGroomed, double baseRadius, IGuideView view,
             List<BuiltMark> surveyed, List<Wild.Feature> wild, SkierGround ground)
@@ -162,8 +162,8 @@ namespace Ski.Sim.Play
             if (wild != null)
                 foreach (var f in wild)
                 {
-                    // Beyond the web game: below the resort a sign is for a place; a bump gets one only when it is close by, and out on its own.
-                    if (ground?.World?.Country is { } c && !ground.InCore(f.X, f.Z) && (JsMath.Hypot(f.X - wp.X, f.Z - wp.Z) > 5 || c.PlaceAt(f.X, f.Z) != null)) continue;
+                    // Below the resort a sign is for a place; a bump gets one only when it is close by, and out on its own.
+                    if (ground?.World?.Country is { } c && !ground.InCore(f.X, f.Z) && (Maths.Hypot(f.X - wp.X, f.Z - wp.Z) > 5 || c.PlaceAt(f.X, f.Z) != null)) continue;
                     Weigh(KindOf(f.Kind), f.X, double.IsNaN(f.Y) ? ground?.SurfaceY(f.X, f.Z) ?? wp.Y - 100 : f.Y, f.Z, f.X, f.Z, double.NaN, wp, mx, my, baseRadius, onGroomed, view);
                 }
 
@@ -182,7 +182,7 @@ namespace Ski.Sim.Play
                 Set(k, new Pick
                 {
                     Shown = true, Kind = kind, D = d, Sx = sx, Sy = sy, Top = y, Angle = Math.Atan2(sy, sx),
-                    Metres = (long)(JsMath.Round(d / Units.Metre / 10) * 10),
+                    Metres = (long)(Maths.Round(d / Units.Metre / 10) * 10),
                     GoX = bestGoX[k, kind], GoZ = bestGoZ[k, kind], Heading = bestHeading[k, kind],
                 });
             }
@@ -202,8 +202,8 @@ namespace Ski.Sim.Play
         void Weigh(int kind, double x, double y, double z, double goX, double goZ, double heading, V3 wp, double mx, double my, double cap, bool onGroomed, IGuideView view)
         {
             if (kind < 0) return;
-            double dx = x - wp.X, dz = z - wp.Z, d = JsMath.Hypot(dx, dz);
-            if (d < 2.2 || d > 42 || wp.Y - y < .13 * d || JsMath.Hypot(x, z) > cap) return;
+            double dx = x - wp.X, dz = z - wp.Z, d = Maths.Hypot(dx, dz);
+            if (d < 2.2 || d > 42 || wp.Y - y < .13 * d || Maths.Hypot(x, z) > cap) return;
             if (kind == groomed && onGroomed) return;
             view.Project(x, y, z, out var px, out var py);
             double sx = px - mx, sy = py - my;

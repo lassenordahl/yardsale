@@ -5,8 +5,8 @@ using System.Collections.Generic;
 namespace Ski.Sim.World
 {
     /// <summary>
-    /// three.js CatmullRomCurve3 (open, centripetal) with Curve's arc-length table (200 divisions), getPointAt and
-    /// getTangentAt, in doubles as three computes them. The runs are drawn on it, so they must match exactly.
+    /// An open, centripetal Catmull-Rom curve with an arc-length table (200 divisions), getPointAt and
+    /// getTangentAt, in doubles. The runs are drawn on it, so they must match exactly.
     /// </summary>
     public sealed class CatmullRom
     {

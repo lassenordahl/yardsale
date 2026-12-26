@@ -1,11 +1,11 @@
-// The forest (trees.mjs canopy over glade/sculpted.mjs spruceMaterial), drawn instanced from a structured buffer: one
+// The forest, drawn instanced from a structured buffer: one
 // draw per form and detail level. Each instance is (x, y, z, h) and (yaw, width, light, blend) in mountain units; the
-// near level morphs toward the far one by blend (low_* attributes in TEXCOORD1..3) before they switch, as the web does.
+// near level morphs toward the far one by blend (low_* attributes in TEXCOORD1..3) before they switch.
 // A tree between the camera and the skier (TreeFade) carries how much of its foliage is left on top of its blend: it is
 // drawn twice, its bark here as ever and its foliage by a second material (_Fading), see-through: first into depth alone,
 // so only the strokes nearest the eye show, then blended once.
-// Lighting is the web shader's, in the mountain's own frame. three writes a ShaderMaterial's colour straight to the
-// sRGB canvas, so it is converted to linear here for URP's sRGB target to turn back.
+// Lighting is in the mountain's own frame. The colours are
+// worked in sRGB and converted to linear here for URP's sRGB target to turn back.
 Shader "Ski/Canopy"
 {
     Properties { _Larch ("Larch", Float) = 0 _Painted ("Painted strokes", Float) = 0 _CullMode ("Cull", Float) = 2
@@ -17,7 +17,7 @@ Shader "Ski/Canopy"
         HLSLINCLUDE
         #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Core.hlsl"
         #include "Packages/com.unity.render-pipelines.core/ShaderLibrary/Color.hlsl"
-            float _FleckOff; // the web's per-pixel fleck: off on a phone, where upscaling turns it into diagonal lines (MobileTier)
+            float _FleckOff; // the per-pixel fleck: off on a phone, where upscaling turns it into diagonal lines (MobileTier)
         static const float Metre = 0.075;
         struct Tree { float4 a; float4 b; };
         StructuredBuffer<Tree> _Trees;
@@ -129,7 +129,7 @@ Shader "Ski/Canopy"
                 float stroke = sin(540. * p.x + 128. * p.y + 630. * p.z + 2. * sin(160. * p.y + 200. * p.z)) * sin(336. * p.x - 420. * p.z - 41. * p.y);
                 float fleck = (frac(52.982 * frac(dot(i.positionCS.xy, float2(.06711, .00584)))) - .5) * (1. - _FleckOff);
                 float light = smoothstep(-.30, .91, .59 * diffuse + .41 * key + stroke * .054 + fleck * .11);
-                // Beyond the web game (the owner's ask: trail-map paint): the firs' lit green moved from the web's cyan
+                // The firs' lit green moved from cyan
                 // (.055 .54 .54) toward the deep blue-green of Niehues's forests, and their shade a little deeper.
                 float3 dark = _Larch > .5 ? float3(.062, .079, .145) : float3(.03, .085, .15);
                 float3 bright = _Larch > .5 ? float3(.59, .32, .17) : float3(.15, .48, .4);

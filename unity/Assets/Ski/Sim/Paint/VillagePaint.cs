@@ -168,7 +168,7 @@ namespace Ski.Sim.Paint
         /// <summary>A ploughed bank of snow.</summary>
         static void Bank(Carpenter c, double s0, double q0, double s1, double q1)
         {
-            double l = JsMath.Hypot(s1 - s0, q1 - q0), us = (s1 - s0) / l, uq = (q1 - q0) / l;
+            double l = Maths.Hypot(s1 - s0, q1 - q0), us = (s1 - s0) / l, uq = (q1 - q0) / l;
             for (var t = 0.0; t < l; t += 3.4)
             {
                 double a = t - .8, b = Math.Min(l + .8, t + 4.4), up = .35 + .3 * c.R();

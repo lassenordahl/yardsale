@@ -96,7 +96,7 @@ namespace Ski.Game
                 if (near > most && near < 9) { most = near; best = t; }
             }
             if (most < 0) { Debug.LogError("[Ski] Tree fade shot: no tree."); yield break; }
-            double far = JsMath.Hypot(best.X, best.Z), ux = -best.X / far, uz = -best.Z / far;
+            double far = Maths.Hypot(best.X, best.Z), ux = -best.X / far, uz = -best.Z / far;
             void Stand(double up)
             {
                 double x = best.X + ux * up, z = best.Z + uz * up;
@@ -177,7 +177,7 @@ namespace Ski.Game
                     {
                         double x = i * cell - reach, z = j * cell - reach;
                         // A rough height (45 degrees down from the summit) is enough to know what is off to the side.
-                        var near = camera.WorldToViewportPoint(SceneUnits.Point(x, -JsMath.Hypot(x, z) + snow(0, 0), z));
+                        var near = camera.WorldToViewportPoint(SceneUnits.Point(x, -Maths.Hypot(x, z) + snow(0, 0), z));
                         var seen = near.z > 90 && near.x > -.2f && near.x < 1.2f;
                         var p = seen ? SceneUnits.Point(x, snow(x, z), z) : new Vector3(float.NaN, float.NaN, float.NaN);
                         file.Write(p.x); file.Write(p.y); file.Write(p.z);
@@ -230,7 +230,7 @@ namespace Ski.Game
                     for (var j = System.Threading.Interlocked.Increment(ref rows0) - 1; j < cells; j = System.Threading.Interlocked.Increment(ref rows0) - 1)
                         for (var i = 0; i < cells; i++)
                         {
-                            double x = i * 2 * reach / (cells - 1) - reach, z = j * 2 * reach / (cells - 1) - reach, r = JsMath.Hypot(x, z);
+                            double x = i * 2 * reach / (cells - 1) - reach, z = j * 2 * reach / (cells - 1) - reach, r = Maths.Hypot(x, z);
                             heights[j, i] = r < reach && x * tx + z * tz > .25 * r ? mine.Bare(x, z) : peak - .65 * r;
                         }
                 });
@@ -245,7 +245,7 @@ namespace Ski.Game
             double Snow(double x, double z) => !skied.InCore(x, z) ? Below(x, z) : w.Pipe != null && w.Pipe.Surface(x, z, out var y, out _, out _) ? y : w.Surface(x, z);
             List<object> At(double x, double z, double lift, bool seen = false)
             {
-                if (!skied.InCore(x, z) && x * tx + z * tz <= .25 * JsMath.Hypot(x, z)) return null; // round the back
+                if (!skied.InCore(x, z) && x * tx + z * tz <= .25 * Maths.Hypot(x, z)) return null; // round the back
                 var p = SceneUnits.Point(x, Snow(x, z), z) + Vector3.up * (float)lift;
                 var v = camera.WorldToViewportPoint(p);
                 if (v.z <= 0 || v.x < -.05f || v.x > 1.05f || v.y < -.05f || v.y > 1.05f) return null;

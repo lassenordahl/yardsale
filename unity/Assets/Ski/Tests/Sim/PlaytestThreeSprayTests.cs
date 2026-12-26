@@ -42,10 +42,10 @@ namespace Ski.Tests.Sim
         [Test]
         public void APlumeStringsOutBehindTheSkier()
         {
-            var web = Run(0);
+            var baseline = Run(0);
             var game = Run(1);
-            Console.WriteLine($"web {web}, game {game}");
-            Assert.That(game.count, Is.GreaterThan(web.count + 30));
+            Console.WriteLine($"baseline {baseline}, game {game}");
+            Assert.That(game.count, Is.GreaterThan(baseline.count + 30));
             Assert.That(game.behind, Is.InRange(8, 25), "metres of plume");
             Assert.That(game.ahead, Is.LessThan(2), "none of it runs ahead");
         }

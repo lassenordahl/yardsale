@@ -5,9 +5,9 @@ using System.Runtime.CompilerServices;
 namespace Ski.Sim.World
 {
     /// <summary>
-    /// groom.mjs onRun, sped up without changing its answer: the stations of a list of runs (and catwalks) bucketed
+    /// The stations of a list of runs (and catwalks) bucketed
     /// on a grid, so a query looks only at the stations near enough to count. A station counts when
-    /// (x - p.x)² + (z - p.z)² &lt; (p.halfWidth + pad)², exactly the JS test; the grid only skips stations that could
+    /// (x - p.x)² + (z - p.z)² &lt; (p.halfWidth + pad)², exactly; the grid only skips stations that could
     /// not pass it. Indexes are kept per list and rebuilt when the list's runs change (lists grow during planning).
     /// </summary>
     public sealed class StationIndex
@@ -46,7 +46,7 @@ namespace Ski.Sim.World
                 {
                     if (!cells.TryGetValue(Key(i, j), out var list)) continue;
                     foreach (var p in list)
-                        if (JsMath.Pow(x - p.X, 2) + JsMath.Pow(z - p.Z, 2) < JsMath.Pow(p.HalfWidth + pad, 2)) return true;
+                        if (Maths.Pow(x - p.X, 2) + Maths.Pow(z - p.Z, 2) < Maths.Pow(p.HalfWidth + pad, 2)) return true;
                 }
             return false;
         }

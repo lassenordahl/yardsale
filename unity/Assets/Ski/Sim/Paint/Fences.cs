@@ -4,7 +4,7 @@ using Ski.Sim.World;
 
 namespace Ski.Sim.Paint
 {
-    /// <summary>fences.mjs: orange netting, rope lines on bamboo poles, crossed closure poles.</summary>
+    /// <summary>Orange netting, rope lines on bamboo poles, crossed closure poles.</summary>
     public static class Fences
     {
         static readonly uint[] Orange = { 0xff6a22, 0xff7a2c, 0xf8591d }, Deep = { 0xe2481a, 0xd84317, 0xec5420 }, Bamboo = { 0xd8a13a, 0xcf9432, 0xe0ad4a };
@@ -19,14 +19,14 @@ namespace Ski.Sim.Paint
             {
                 var (ax, az) = pts[i - 1];
                 var (bx, bz) = pts[i];
-                var len = JsMath.Hypot(bx - ax, bz - az);
+                var len = Maths.Hypot(bx - ax, bz - az);
                 var t = step - carry;
                 for (; t <= len; t += step) output.Add((ax + (bx - ax) * t / len, az + (bz - az) * t / len));
                 carry = len - (t - step);
             }
             var last = pts[pts.Count - 1];
             var end = output[output.Count - 1];
-            if (JsMath.Hypot(last.x - end.Item1, last.z - end.Item2) > step * .35) output.Add(last);
+            if (Maths.Hypot(last.x - end.Item1, last.z - end.Item2) > step * .35) output.Add(last);
             return output;
         }
 
@@ -40,7 +40,7 @@ namespace Ski.Sim.Paint
             var piece = new List<(double, double)>();
             for (var i = 0; i < fine.Count; i++)
             {
-                if (i > 0) d += JsMath.Hypot(fine[i].x - fine[i - 1].x, fine[i].z - fine[i - 1].z);
+                if (i > 0) d += Maths.Hypot(fine[i].x - fine[i - 1].x, fine[i].z - fine[i - 1].z);
                 var k = ((d - first + width / 2) % every + every) % every;
                 if (d >= first - width / 2 && k < width)
                 {
@@ -63,10 +63,10 @@ namespace Ski.Sim.Paint
             turned.AddRange(fine.GetRange(0, top));
             var output = new List<(double, double)>();
             double d = 0, total = 0;
-            for (var i = 1; i < turned.Count; i++) total += JsMath.Hypot(turned[i].x - turned[i - 1].x, turned[i].z - turned[i - 1].z);
+            for (var i = 1; i < turned.Count; i++) total += Maths.Hypot(turned[i].x - turned[i - 1].x, turned[i].z - turned[i - 1].z);
             for (var i = 0; i < turned.Count; i++)
             {
-                if (i > 0) d += JsMath.Hypot(turned[i].x - turned[i - 1].x, turned[i].z - turned[i - 1].z);
+                if (i > 0) d += Maths.Hypot(turned[i].x - turned[i - 1].x, turned[i].z - turned[i - 1].z);
                 if (d >= width / 2 && d <= total - width / 2) output.Add(turned[i]);
             }
             return (output, turned[0]);

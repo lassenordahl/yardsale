@@ -1,7 +1,7 @@
-// spray.mjs: snow in the air. One instanced draw of camera-facing squares, one per slot of the pool, read from three
+// Snow in the air. One instanced draw of camera-facing squares, one per slot of the pool, read from three
 // float buffers the Sim's Spray fills (mountain units): position, info (size in units, life left, seed, opacity) and
 // tint (1 snow, below 1 a rock grey, 2 a shade on the snow; soft). A dead slot collapses to nothing.
-// The web's points are gl_PointSize = size * scale / depth with scale = half the drawing height * projection[1][1]:
+// A point's size in pixels is size * scale / depth with scale = half the drawing height * projection[1][1]:
 // a square `size` units across, never under 1.5 pixels. Its colours are written straight to an sRGB canvas, so they
 // are decoded to linear here.
 Shader "Ski/Spray"
@@ -21,14 +21,14 @@ Shader "Ski/Spray"
             #pragma target 4.5
             #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Core.hlsl"
             #include "Packages/com.unity.render-pipelines.core/ShaderLibrary/Color.hlsl"
-            float _FleckOff; // the web's per-pixel fleck: off on a phone, where upscaling turns it into diagonal lines (MobileTier)
+            float _FleckOff; // the per-pixel fleck: off on a phone, where upscaling turns it into diagonal lines (MobileTier)
             #define METRE 0.075
             StructuredBuffer<float> _SprayPos, _SprayInfo, _SprayTint;
 
             struct Varyings
             {
                 float4 positionCS : SV_POSITION;
-                float2 c : TEXCOORD0;     // gl_PointCoord - .5 (y down, as the web's)
+                float2 c : TEXCOORD0;     // -.5 to .5 across the point, y down
                 float3 look : TEXCOORD1;  // life left, seed, opacity
                 float2 tint : TEXCOORD2;  // grey, soft
             };
@@ -42,7 +42,7 @@ Shader "Ski/Spray"
                 float4 info = float4(_SprayInfo[id * 4], _SprayInfo[id * 4 + 1], _SprayInfo[id * 4 + 2], _SprayInfo[id * 4 + 3]);
                 float4 cs = TransformWorldToHClip(float3(m.x, m.y, -m.z) / METRE);
                 float2 corner = Corners[vid];
-                // Pixels across: the web's point size, at least 1.5. The projection is flipped (negative [1][1]) when
+                // Pixels across: the point size, at least 1.5. The projection is flipped (negative [1][1]) when
                 // drawing into a texture, which the game always does (MSAA, render scale): hence abs.
                 float px = max(1.5, info.x / METRE * _ScreenParams.y * .5 * abs(UNITY_MATRIX_P[1][1]) / max(cs.w, 1e-4));
                 cs.xy += corner * px * 2. / _ScreenParams.xy * cs.w;
@@ -67,7 +67,7 @@ Shader "Ski/Spray"
                 // Lit from the upper right, as the mountain is; two flat tones and a thin rim.
                 float lit = smoothstep(-.08 - .3 * mist, .16 + .3 * mist, -c.y * .8 + c.x * .45 + .1 * sin(a * 2. + seed) + .16 * mist);
                 // Painted snow on snow (playtest 3): the shaded half is a clear blue, as the map paints a drift, or it is
-                // white on white and nobody sees it. (The web's: .62 .75 .92 to .79 .87 .97, rim .80 .87 .96 at half.)
+                // white on white and nobody sees it.
                 float3 snow = lerp(lerp(float3(.45, .60, .87), float3(.60, .73, .93), mist), float3(1., .992, .965), lit);
                 snow = lerp(snow, float3(.50, .64, .88), smoothstep(.45, .66, r) * .65 * (1. - mist) * (1. - .6 * lit));
                 // A crystal: white, and now and then it turns its face to the sun.

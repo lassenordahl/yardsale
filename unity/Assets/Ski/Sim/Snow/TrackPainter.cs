@@ -78,7 +78,7 @@ namespace Ski.Sim.Snow
                     if (!start[i])
                     {
                         dx[i] = checked((sbyte)(key.X - r.Keys[k - 1].X)); dz[i] = checked((sbyte)(key.Z - r.Keys[k - 1].Z));
-                        LengthM += JsMath.Hypot(dx[i], dz[i]) * RunTrack.TexelM;
+                        LengthM += Maths.Hypot(dx[i], dz[i]) * RunTrack.TexelM;
                         // The step into this key belongs to the block before it.
                         var last = list[^1];
                         Grow(ref last, key.X, key.Z);

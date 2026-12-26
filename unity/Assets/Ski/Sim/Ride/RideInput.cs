@@ -1,8 +1,8 @@
 namespace Ski.Sim.Ride
 {
     /// <summary>
-    /// rider.mjs step input: <c>{ steer, slide, tuck, crouch, flip, jump: {power, side} once, pole: true once, hike }</c>.
-    /// The default value is strips.mjs IDLE.
+    /// Step input: <c>{ steer, slide, tuck, crouch, flip, jump: {power, side} once, pole: true once, hike }</c>.
+    /// The default value is a skier doing nothing.
     /// </summary>
     public struct RideInput
     {

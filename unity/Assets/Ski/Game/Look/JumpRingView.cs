@@ -8,7 +8,7 @@ using UnityEngine.Rendering;
 namespace Ski.Game
 {
     /// <summary>
-    /// The jump on the snow round the skier (beyond the web game): a ring that fills as the crouch charges and turns
+    /// The jump on the snow round the skier: a ring that fills as the crouch charges and turns
     /// gold when it is full, and the ring of the launch and of the landing running out from where they were. Nothing is marked under
     /// a skier in the air but their own shadow (the owner, playtest 14). Laid on
     /// the real shape of the snow. Allocation-free per frame.

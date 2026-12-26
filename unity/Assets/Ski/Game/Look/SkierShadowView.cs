@@ -9,7 +9,7 @@ using UnityEngine.Rendering;
 namespace Ski.Game
 {
     /// <summary>
-    /// skier-shadow.mjs: the whole figure drawn once a frame, flat, from the sun into a 256² texture; then a 16-cell
+    /// The whole figure drawn once a frame, flat, from the sun into a 256² texture; then a 16-cell
     /// patch of the snow where that light lands, each point looking up its own place in the silhouette, so the shadow
     /// leaves the skis at a takeoff, runs off across the slope and softens with height. The rules (where it lands, how
     /// soft) are <see cref="SkierShadow"/>'s. Allocation-free per frame.
@@ -47,7 +47,7 @@ namespace Ski.Game
             view.surfaceY = surfaceY;
             view.where = where;
             view.figure = figureRoot.GetComponentsInChildren<Renderer>(true);
-            // The web's skier is not in the mountain's shadows: this is its only shadow.
+            // The baseline's skier is not in the mountain's shadows: this is its only shadow.
             foreach (var r in view.figure) r.shadowCastingMode = ShadowCastingMode.Off;
             view.Build();
             return view;

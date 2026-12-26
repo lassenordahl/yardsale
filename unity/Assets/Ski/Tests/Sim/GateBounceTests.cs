@@ -8,7 +8,7 @@ using Ski.Sim.World;
 
 namespace Ski.Tests.Sim
 {
-    /// <summary>The port's gates bounce more than the web's when skied through (<see cref="GateSpring.Bouncy"/>), and still stand still again.</summary>
+    /// <summary>The game's gates bounce more than the baseline's when skied through (<see cref="GateSpring.Bouncy"/>), and still stand still again.</summary>
     public sealed class GateBounceTests
     {
         const double M = .075;
@@ -45,15 +45,15 @@ namespace Ski.Tests.Sim
         }
 
         [Test]
-        public void ASkiedThroughGateWhipsFurtherAndShiversLongerThanOnTheWeb()
+        public void ASkiedThroughGateWhipsFurtherAndShiversLongerThanOnTheBaseline()
         {
-            var web = Bounce(GateSpring.Web);
+            var baseline = Bounce(GateSpring.Baseline);
             var bouncy = Bounce(GateSpring.Bouncy);
-            Assert.That(web.overshoot > 0.1, $"the web's pole whips past upright too ({web.overshoot:0.00} rad)");
-            Assert.That(bouncy.overshoot > 1.4 * web.overshoot, $"overshoot {bouncy.overshoot:0.00} rad against the web's {web.overshoot:0.00}");
-            Assert.That(bouncy.swings > web.swings, $"{bouncy.swings} swings through upright against the web's {web.swings}");
-            Assert.That(bouncy.still < 6, $"and it stands still again ({bouncy.still:0.0} s; the web's {web.still:0.0} s)");
-            Assert.That(GateSpring.Bouncy.DampingRatio < GateSpring.Web.DampingRatio);
+            Assert.That(baseline.overshoot > 0.1, $"the baseline's pole whips past upright too ({baseline.overshoot:0.00} rad)");
+            Assert.That(bouncy.overshoot > 1.4 * baseline.overshoot, $"overshoot {bouncy.overshoot:0.00} rad against the baseline's {baseline.overshoot:0.00}");
+            Assert.That(bouncy.swings > baseline.swings, $"{bouncy.swings} swings through upright against the baseline's {baseline.swings}");
+            Assert.That(bouncy.still < 6, $"and it stands still again ({bouncy.still:0.0} s; the baseline's {baseline.still:0.0} s)");
+            Assert.That(GateSpring.Bouncy.DampingRatio < GateSpring.Baseline.DampingRatio);
         }
     }
 }

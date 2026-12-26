@@ -138,7 +138,7 @@ namespace Ski.Game
     }
 
     /// <summary>
-    /// One outer tile's ground (tiles.mjs generate plus the worker's wild lift and rim normals), a vertex an index:
+    /// One outer tile's ground, a vertex an index:
     /// heights and snow everywhere, the rim normal on the border (zero inside), through the tile's filled window.
     /// </summary>
     [BurstCompile(FloatPrecision.High, FloatMode.Strict, CompileSynchronously = true)]
@@ -155,7 +155,7 @@ namespace Ski.Game
             TileWindow.Vertex(ref Winter, ref *Caches.For(thread, Winter.WorldSeed), Window, Xs, Nx, Zs, Nz, v, Height, Snow, Rim);
     }
 
-    /// <summary>terrain.mjs regenerate over the core grid, a row an index (rows write their own corners and centres).</summary>
+    /// <summary>Regenerate over the core grid, a row an index (rows write their own corners and centres).</summary>
     [BurstCompile(FloatPrecision.High, FloatMode.Strict, CompileSynchronously = true)]
     public unsafe struct RegenerateJob : IJobParallelFor
     {

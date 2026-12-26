@@ -141,7 +141,7 @@ namespace Ski.Sim.Play
     }
 
     /// <summary>
-    /// What is heard of the ride (beyond the web game), beside what the hand feels (<see cref="RideTaps"/>): the snow under the
+    /// What is heard of the ride, beside what the hand feels (<see cref="RideTaps"/>): the snow under the
     /// skis by its kind and the speed, the air, each turn, skid, jump, landing, branch, gate and crash, and the places passed.
     /// The game plays what <see cref="Play"/> is given and holds the loops at <see cref="Level"/> and <see cref="Pitch"/>.
     /// Allocation-free, and it never touches the ride.

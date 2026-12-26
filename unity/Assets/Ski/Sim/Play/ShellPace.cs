@@ -3,7 +3,7 @@ using System;
 namespace Ski.Sim.Play
 {
     /// <summary>
-    /// view.js pace: holding the display's frame rate. If frames keep arriving late, the picture is drawn with fewer
+    /// Holding the display's frame rate. If frames keep arriving late, the picture is drawn with fewer
     /// pixels (and stretched) until they stop; when there is room again it is sharpened back up, a step at a time.
     /// The adapter multiplies <see cref="Scale"/> by <see cref="PixelCap"/> into URP's render scale.
     /// </summary>
@@ -46,7 +46,7 @@ namespace Ski.Sim.Play
             return true;
         }
 
-        /// <summary>view.js resize: the picture is never drawn wider than 1500 pixels on its long side
+        /// <summary>The picture is never drawn wider than 1500 pixels on its long side
         /// (<c>min(devicePixelRatio, 2, 1500 / max(w, h))</c>, in device pixels).</summary>
         public static double PixelCap(int width, int height) => Math.Min(1, 1500.0 / Math.Max(1, Math.Max(width, height)));
     }

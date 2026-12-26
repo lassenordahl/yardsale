@@ -10,7 +10,7 @@ using static Ski.Sim.Ride.Strips;
 
 namespace Ski.Tests.Sim
 {
-    /// <summary>The superpipe (beyond the web game): its profile, its surface, a ride up a wall and the lock-in, and where seed 178 puts it.</summary>
+    /// <summary>The superpipe: its profile, its surface, a ride up a wall and the lock-in, and where seed 178 puts it.</summary>
     public sealed class SuperpipeTests
     {
         const double M = Units.Metre, DEG = Math.PI / 180;
@@ -224,7 +224,7 @@ namespace Ski.Tests.Sim
         [Test]
         public void Seed178PutsItsPipeOnOpenSnowAndRidesIt()
         {
-            var world = WorldParityTests.Build(178, out _);
+            var world = WorldGoldenTests.Build(178, out _);
             var pipe = world.Pipe;
             Assert.That(pipe, Is.Not.Null, "seed 178 has a superpipe");
             Assert.That(pipe.Pitch / DEG, Is.InRange(Superpipe.PitchMinDeg, Superpipe.PitchMaxDeg));
@@ -291,7 +291,7 @@ namespace Ski.Tests.Sim
             }
             Assert.That(faces, Is.GreaterThan(1000));
             // The skier's ground is the pipe inside it: the wall stands 6.7 m over the flat all along its middle.
-            var axis = CoreGrid.FromBytes(System.IO.File.ReadAllBytes(Goldens.Web("static/tools/ski/winter.bin"))).AxisCopy();
+            var axis = CoreGrid.FromBytes(System.IO.File.ReadAllBytes(Goldens.Shipped("winter.bin"))).AxisCopy();
             var g = new SkierGround(world, axis);
             for (var v = 30.0; v <= 130; v += 20)
             {

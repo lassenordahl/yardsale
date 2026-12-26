@@ -189,7 +189,7 @@ namespace Ski.Game
             var sheet = Sheet(s, Topic.Ride, "pause-sheet");
             Head(sheet, "PAUSED", p => p.Ink, "big");
             var run = Say(sheet, "", p => p.Ink, "small");
-            refresh.Add(() => run.text = $"{JsMath.Round(game.Session.DistanceM / 10) * 10:N0} m skied");
+            refresh.Add(() => run.text = $"{Maths.Round(game.Session.DistanceM / 10) * 10:N0} m skied");
             Main(sheet, "KEEP SKIING", Flow.Close);
             Strip(sheet, Ways());
             var remove = Tap(sheet, () => { game.Session.ClearBeacon(); Refresh(); }, "link");

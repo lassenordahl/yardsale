@@ -4,7 +4,7 @@ using Ski.Sim.World;
 
 namespace Ski.Sim.Paint
 {
-    /// <summary>guard.mjs: rows of timber or steel avalanche defences on a steep face.</summary>
+    /// <summary>Rows of timber or steel avalanche defences on a steep face.</summary>
     public static class Guard
     {
         static readonly double[] X = { 1, 0, 0 }, Y = { 0, 1, 0 };
@@ -36,8 +36,8 @@ namespace Ski.Sim.Paint
             double yaw = bearing * Math.PI / 180, c = Math.Cos(yaw), s = Math.Sin(yaw);
             var y = heightAt(x, z);
             double Foot(double u, double v) => (heightAt(x + scale * (u * c + v * s), z + scale * (v * c - u * s)) - y) / scale;
-            var seed = JsMath.ToInt32(seedIn);
-            double Random() => (uint)(seed = JsMath.Imul(seed, 1664525) + 1013904223) / 4294967296.0;
+            var seed = Maths.ToInt32(seedIn);
+            double Random() => (uint)(seed = Maths.Imul(seed, 1664525) + 1013904223) / 4294967296.0;
             double Jitter(double a) => a * (2 * Random() - 1);
             uint Pick(uint[] palette) => palette[(int)Math.Floor(Random() * palette.Length)];
             var mesh = new Painted { Name = steel ? "Steel snow guard" : "Timber snow guard", X = x, Y = y, Z = z, Yaw = yaw, Scale = scale };

@@ -4,7 +4,7 @@ using Ski.Sim.World;
 
 namespace Ski.Sim.Paint
 {
-    /// <summary>ponds.mjs pondMeshes: a sheet over each lake (the shader draws ice, snow and water on it) and shore boulders.</summary>
+    /// <summary>A sheet over each lake (the shader draws ice, snow and water on it) and shore boulders.</summary>
     public static class Tarns
     {
         public sealed class Sheet
@@ -49,7 +49,7 @@ namespace Ski.Sim.Paint
         {
             var mesh = new Painted { Name = "shore boulders" };
             var s = 1789;
-            double Rand() => (uint)(s = JsMath.Imul(s, 1664525) + 1013904223) / 4294967296.0;
+            double Rand() => (uint)(s = Maths.Imul(s, 1664525) + 1013904223) / 4294967296.0;
             double Jitter(double a) => a * (2 * Rand() - 1);
             var brush = new Brush(Jitter, mesh.Pos, mesh.Rgb, mesh.Idx);
             uint[] stone = { 0x3a4660, 0x4b5670, 0x5d6478, 0x2f3a55 }, cap = { 0xfff8e8, 0xf2f5fa, 0xe3ecf6 };

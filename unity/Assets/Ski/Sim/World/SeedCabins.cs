@@ -3,7 +3,7 @@ using System.Collections.Generic;
 
 namespace Ski.Sim.World
 {
-    /// <summary>seed-cabins.mjs: huts near the lift stations of a mountain other than 178, as [x, z, yaw, seed].</summary>
+    /// <summary>Huts near the lift stations of a mountain other than 178, as [x, z, yaw, seed].</summary>
     public static class SeedCabins
     {
         // Survey the whole foundation: a level centre can sit on a sharp cornice.
@@ -15,7 +15,7 @@ namespace Ski.Sim.World
             {
                 double u = Math.Sin(i * Math.PI / 4), v = Math.Cos(i * Math.PI / 4);
                 var rise = surface(x + .12 * u, z + .12 * v) - y;
-                relief = JsMath.Max(relief, Math.Abs(rise));
+                relief = Maths.Max(relief, Math.Abs(rise));
                 if (!(relief < .043)) return null;
                 dx -= rise * u;
                 dz -= rise * v;
@@ -25,8 +25,8 @@ namespace Ski.Sim.World
 
         public static List<double[]> Plan(Func<double, double, double> surface, List<List<LiftPoint>> routes, double seedIn, Placements.Blocked blocked)
         {
-            var seed = JsMath.ToInt32(seedIn);
-            double Random() => (uint)(seed = JsMath.Imul(seed, 1664525) + 1013904223) / 4294967296.0;
+            var seed = Maths.ToInt32(seedIn);
+            double Random() => (uint)(seed = Maths.Imul(seed, 1664525) + 1013904223) / 4294967296.0;
             var sites = new List<(double x, double z, double yaw, double score)>();
             foreach (var route in routes)
                 foreach (var pole in route)
@@ -42,11 +42,11 @@ namespace Ski.Sim.World
                         sites.Add((x, z, ground.Value.relief < .004 ? angle + Math.PI : ground.Value.yaw, score));
                     }
                 }
-            JsArray.Sort(sites, (a, b) => a.score - b.score);
+            Sorting.Sort(sites, (a, b) => a.score - b.score);
             var cabins = new List<double[]>();
             foreach (var (x, z, yaw, _) in sites)
             {
-                if (cabins.Exists(c => JsMath.Hypot(c[0] - x, c[1] - z) < .55)) continue;
+                if (cabins.Exists(c => Maths.Hypot(c[0] - x, c[1] - z) < .55)) continue;
                 cabins.Add(new[] { x, z, yaw, 178 + cabins.Count });
                 if (cabins.Count == 9) break;
             }

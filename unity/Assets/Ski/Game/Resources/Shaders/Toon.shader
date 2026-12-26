@@ -1,6 +1,6 @@
-// The skier and the skis: three's MeshToonMaterial with paint.mjs's map and four-tone gradient. The key light's
+// The skier and the skis: toon shading with a painted map and a four-tone gradient. The key light's
 // irradiance is looked up in the gradient (N.L * 0.5 + 0.5, nearest of 4 tones: 120, 178, 228, 255), the hemisphere
-// light is added smooth, and both go through three's Lambert (albedo / pi). The key and the hemisphere come from the
+// light is added smooth, and both go through Lambert (albedo / pi). The key and the hemisphere come from the
 // stage as globals (_SkiKey, _SkiSky, _SkiGround, linear and times their intensities), so the time of day moves them.
 Shader "Ski/Toon"
 {

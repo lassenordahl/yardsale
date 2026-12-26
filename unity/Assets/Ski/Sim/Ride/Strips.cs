@@ -4,7 +4,7 @@ using System.Collections.Generic;
 namespace Ski.Sim.Ride
 {
     /// <summary>
-    /// strips.mjs: simple terrains that each isolate one part of the feel, and the measurements taken on them.
+    /// Simple terrains that each isolate one part of the feel, and the measurements taken on them.
     /// Every strip runs downhill along +z from the origin. Headless; used by the ride tests and the feel table.
     /// </summary>
     public static class Strips
@@ -15,7 +15,7 @@ namespace Ski.Sim.Ride
 
         public struct Solid { public double X, Z, R; public Solid(double x, double z, double r) { X = x; Z = z; R = r; } }
 
-        /// <summary>A terrain from a height profile y(z), uniform across x (strips.mjs profile).</summary>
+        /// <summary>A terrain from a height profile y(z), uniform across x.</summary>
         public sealed class Profile : IRideTerrain
         {
             readonly Func<double, double> y;
@@ -36,7 +36,7 @@ namespace Ski.Sim.Ride
             public V3 Normal(double x, double z)
             {
                 var d = (y(z + e) - y(z - e)) / (2 * e);
-                var l = JsMath.Hypot(d, 1);
+                var l = Maths.Hypot(d, 1);
                 return new V3(0, 1 / l, -d / l);
             }
 
@@ -47,7 +47,7 @@ namespace Ski.Sim.Ride
             {
                 foreach (var o in solids)
                 {
-                    double dx = p.X - o.X, dz = p.Z - o.Z, d = JsMath.Hypot(dx, dz);
+                    double dx = p.X - o.X, dz = p.Z - o.Z, d = Maths.Hypot(dx, dz);
                     if (d < o.R + r)
                     {
                         var dd = d == 0 ? 1 : d;
@@ -134,7 +134,7 @@ namespace Ski.Sim.Ride
             public string Ski = Skis.DefaultSki;
             public double X, Z, Yaw, Speed;
             public UntilFn Until;
-            /// <summary>The ride's departures from the web (null: the web's own).</summary>
+            /// <summary>The ride's departures from the baseline (null: the baseline's own).</summary>
             public RideTuning Tune;
             /// <summary>Called after every frame, before the stop checks (for traces).</summary>
             public Action<Rider, RunLog> Frame;
@@ -148,7 +148,7 @@ namespace Ski.Sim.Ride
             public RunResult(Rider rider, RunLog log) { Rider = rider; Log = log; }
         }
 
-        /// <summary>strips.mjs run: a rider on a terrain for <c>seconds</c> at 60 frames a second.</summary>
+        /// <summary>A rider on a terrain for <c>seconds</c> at 60 frames a second.</summary>
         public static RunResult Run(IRideTerrain terrain, RunOptions o)
         {
             var rider = new Rider(terrain, o.Feel ?? Feel.Defaults(), Skis.Get(o.Ski ?? Skis.DefaultSki));
@@ -299,11 +299,11 @@ namespace Ski.Sim.Ride
             return new Climbing { Cleared = top, Speed = r.S.Speed };
         }
 
-        /// <summary>strips.mjs report: the whole table, values rounded as the JS rounds them for printing.</summary>
+        /// <summary>The whole table, values rounded for printing.</summary>
         public static List<(string key, object value)> Report(string ski = null, Feel feel = null)
         {
-            static double R(double n, int d = 1) => JsMath.ToFixed(n, d);
-            static string Str(double n) => JsMath.NumberToString(n);
+            static double R(double n, int d = 1) => Maths.ToFixed(n, d);
+            static string Str(double n) => Maths.NumberToString(n);
             var j = JumpOff(false, ski, feel);
             var jp = JumpOff(true, ski, feel);
             var c = Carve(ski: ski, feel: feel);

@@ -3,9 +3,9 @@ using System;
 namespace Ski.Sim.Look
 {
     /// <summary>
-    /// spray.mjs createSpray: snow in the air as a fixed pool of puffs, each with a character as well as a size, life,
+    /// Snow in the air as a fixed pool of puffs, each with a character as well as a size, life,
     /// growth, weight and drag. Positions and speeds are mountain units; sizes are given in metres. The pool is float32
-    /// like the web's typed arrays (and the same numbers, given the same random draws); the arrays are what the GPU
+    /// as flat arrays (the same numbers, given the same random draws); the arrays are what the GPU
     /// draws: <see cref="Pos"/> (xyz, y = -9999 when dead), <see cref="Info"/> (size in units, life left 0..1, seed,
     /// opacity) and <see cref="Tint"/> (1 snow, below 1 a rock grey, 2 a shade on the snow; soft).
     /// Allocation-free after construction.

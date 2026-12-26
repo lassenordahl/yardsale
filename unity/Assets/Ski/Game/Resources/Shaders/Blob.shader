@@ -1,4 +1,4 @@
-// debris.mjs: the blue wash under a piece of debris, instanced. uv.x is 0 at the centre, 1 at the rim.
+// The blue wash under a piece of debris, instanced. uv.x is 0 at the centre, 1 at the rim.
 Shader "Ski/Blob"
 {
     SubShader

@@ -4,7 +4,7 @@ using System.Collections.Generic;
 namespace Ski.Sim.World
 {
     /// <summary>
-    /// The ground round a lift's terminals (beyond the web game, the owner's ask: "ski lifts should have little loading
+    /// The ground round a lift's terminals (the owner's ask: "ski lifts should have little loading
     /// areas" and "those metal fences at the top of ski mountains near a ski lift"). At the bottom: a packed pad, a rope
     /// maze in switchbacks beside the terminal, the load line under the up-going chairs just past the bullwheel, and the
     /// operator's shack on the other side. At the top: an unload ramp off the chair side, a galvanised railing with
@@ -50,7 +50,7 @@ namespace Ski.Sim.World
             public (double x, double z) At(double s, double c) => (X + s * Ux + c * Cx, Z + s * Uz + c * Cz);
         }
 
-        /// <summary>The up-going chairs ride <see cref="Lifts.Gauge"/> to this side (lifts.mjs circuit: +x from route[0]).</summary>
+        /// <summary>The up-going chairs ride <see cref="Lifts.Gauge"/> to this side (+x from route[0]).</summary>
         public static int ChairSide(List<LiftPoint> route) => route[0].Y <= route[route.Count - 1].Y ? 1 : -1;
 
         /// <summary>Plan the areas of every route: the bottom one and the top one.</summary>
@@ -68,9 +68,9 @@ namespace Ski.Sim.World
                 if (route.Count < 2) continue;
                 var first = route[0];
                 var last = route[route.Count - 1];
-                var length = JsMath.Hypot(last.X - first.X, last.Z - first.Z);
+                var length = Maths.Hypot(last.X - first.X, last.Z - first.Z);
                 if (length < 1e-6) continue;
-                // lifts.mjs's frame: v along the line from route[0], +x across (u = (v.z, -v.x)) is the side the chairs go up.
+                // V along the line from route[0], +x across (u = (v.z, -v.x)) is the side the chairs go up.
                 double vx = (last.X - first.X) / length, vz = (last.Z - first.Z) / length;
                 var side = ChairSide(route);
                 var bottom = side > 0 ? first : last;
@@ -149,7 +149,7 @@ namespace Ski.Sim.World
         {
             var (ax, az) = pts[0];
             var (bx, bz) = pts[pts.Count - 1];
-            var l = JsMath.Hypot(bx - ax, bz - az);
+            var l = Maths.Hypot(bx - ax, bz - az);
             return l < 1e-9 || Math.Abs(((bx - ax) * ux + (bz - az) * uz) / l) < .7;
         }
 
@@ -160,7 +160,7 @@ namespace Ski.Sim.World
                 if (closed(route, x, z, pad)) return true;
                 if (trees != null)
                     foreach (var t in trees)
-                        if (!t.Debris && Math.Abs(t.X - x) < .1 && Math.Abs(t.Z - z) < .1 && JsMath.Hypot(t.X - x, t.Z - z) < .06 + pad) return true;
+                        if (!t.Debris && Math.Abs(t.X - x) < .1 && Math.Abs(t.Z - z) < .1 && Maths.Hypot(t.X - x, t.Z - z) < .06 + pad) return true;
             }
             return false;
         }
@@ -174,7 +174,7 @@ namespace Ski.Sim.World
             {
                 var (ax, az) = pts[i];
                 var (bx, bz) = pts[i + 1];
-                var n = Math.Max(1, (int)Math.Ceiling(JsMath.Hypot(bx - ax, bz - az) / step));
+                var n = Math.Max(1, (int)Math.Ceiling(Maths.Hypot(bx - ax, bz - az) / step));
                 for (var k = 0; k < n; k++) list.Add((ax + (bx - ax) * k / n, az + (bz - az) * k / n));
             }
             list.Add(pts[pts.Count - 1]);
@@ -230,7 +230,7 @@ namespace Ski.Sim.World
             if (areas == null) return false;
             foreach (var a in areas)
             {
-                if (JsMath.Hypot(x - a.X, z - a.Z) > 1.4 + pad) continue;
+                if (Maths.Hypot(x - a.X, z - a.Z) > 1.4 + pad) continue;
                 foreach (var p in a.Pieces)
                 {
                     if (p.Kind == Kind.Pad || p.Kind == Kind.Shack)
@@ -239,7 +239,7 @@ namespace Ski.Sim.World
                         continue;
                     }
                     foreach (var (px, pz) in Dense(p.Line, .04))
-                        if (JsMath.Hypot(x - px, z - pz) < .04 + pad) return true;
+                        if (Maths.Hypot(x - px, z - pz) < .04 + pad) return true;
                 }
             }
             return false;
@@ -253,7 +253,7 @@ namespace Ski.Sim.World
             {
                 var (ax, az) = q[i];
                 var (bx, bz) = q[(i + 1) % q.Count];
-                double ex = bx - ax, ez = bz - az, l = JsMath.Hypot(ex, ez);
+                double ex = bx - ax, ez = bz - az, l = Maths.Hypot(ex, ez);
                 var cross = (ex * (z - az) - ez * (x - ax)) / l;
                 var s = Math.Sign(ex * (q[(i + 2) % q.Count].z - az) - ez * (q[(i + 2) % q.Count].x - ax));
                 if (sign == 0) sign = s;

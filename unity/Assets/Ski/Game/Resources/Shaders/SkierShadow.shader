@@ -1,4 +1,4 @@
-// skier-shadow.mjs: the skier's silhouette, seen from the sun, laid on a patch of the snow. Each point of the patch
+// The skier's silhouette, seen from the sun, laid on a patch of the snow. Each point of the patch
 // looks up its own place in the silhouette (_SunView: the sun camera's view-projection, scene metres), so the shadow
 // is the true projection of the pose onto the real shape of the snow. A disc of taps softens the edge evenly.
 Shader "Ski/SkierShadow"

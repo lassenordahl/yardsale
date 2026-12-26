@@ -3,32 +3,32 @@ using System;
 namespace Ski.Sim.Play
 {
     /// <summary>
-    /// view.js's touch reading (canvas pointer handlers and the touch half of readSkiInput), engine-free, speaking the
+    /// Touch reading (fingers on the picture), engine-free, speaking the
     /// keyboard's <see cref="HeldKeys"/> plus the touch-only fields so it goes through the same <see cref="SkiControls"/>:
     /// hold a side of the screen to turn toward it; drag that thumb down to slide (further is harder; in the air, flip
     /// forward); push it up to tuck (from a standstill: hike; in the air: flip back); both thumbs held is the crouch, let
     /// go to pop; both swept down when slow is a pole push. Flick a thumb up (42 px inside 140 ms) to jump: harder flicks
     /// jump higher; both thumbs (within 70 ms) is a two-legged pop, one thumb a push off one leg that starts a spin.
     /// The phone (<see cref="Sticks"/>) has no flick: there a jump is both thumbs held and let go, and nothing else.
-    /// Distances are CSS pixels: the adapter gives the device's pixels per CSS pixel. No garbage after construction.
+    /// Distances are points: the adapter gives the device's pixels per point. No garbage after construction.
     /// </summary>
     public sealed class ShellTouch
     {
         public const int Max = 10;
-        /// <summary>How long a flick waits for the other thumb (s; view.js 70 ms).</summary>
+        /// <summary>How long a flick waits for the other thumb (s).</summary>
         public const double FlickWait = .07;
 
-        /// <summary>How far up a thumb travels inside 140 ms to be a flick (CSS px).</summary>
+        /// <summary>How far up a thumb travels inside 140 ms to be a flick (points).</summary>
         const double FlickPx = 42;
 
-        /// <summary>The phone's thumbs are the skier's feet (playtest 15; false: the web's). Both held, the legs bend; let go of,
+        /// <summary>The phone's thumbs are the skier's feet (playtest 15; false: the baseline's). Both held, the legs bend; let go of,
         /// they push off. Let go of together it is one push, straight up; one after the other, the second leg swings over the
         /// first and the jump turns toward the thumb that left last, further the longer it waited. One thumb left down is a
         /// turn: the legs come up without a jump. Pulled out to its side a thumb turns harder; in the air the skier follows it.</summary>
         public bool Sticks;
-        /// <summary>How far a pull starts to count and is all there is (CSS px).</summary>
+        /// <summary>How far a pull starts to count and is all there is (points).</summary>
         public const double PullFrom = 12, PullFull = 58;
-        /// <summary>In the air: how far a thumb travels to turn the skier once round, across the screen and down it (CSS px).
+        /// <summary>In the air: how far a thumb travels to turn the skier once round, across the screen and down it (points).
         /// Held still, wherever it is, it turns them no further.</summary>
         public const double SpinPx = 125, FlipPx = 170;
         /// <summary>Thumbs that leave within this long of each other left together (s); one that stays longer than
@@ -69,7 +69,7 @@ namespace Ski.Sim.Play
             public int Id;
             public bool Live, Left, Flicked;
             public double Y0, Y, X0, X;
-            // The trail of the last 140 ms, a ring (view.js t.trail).
+            // The trail of the last 140 ms, a ring.
             public readonly double[] TrailT = new double[Trail], TrailY = new double[Trail];
             public int Head, Count;
 
@@ -85,20 +85,20 @@ namespace Ski.Sim.Play
 
         const int Trail = 32;
         readonly Finger[] fingers = new Finger[Max];
-        readonly double pxPerCss;
+        readonly double pxPerPoint;
 
-        /// <summary>Device pixels per CSS pixel.</summary>
-        public double PixelsPerCss => pxPerCss;
-        // Flicks waiting to see if the other thumb joins (view.js flicks): count, first time, sides seen, strongest.
+        /// <summary>Device pixels per point.</summary>
+        public double PixelsPerPoint => pxPerPoint;
+        // Flicks waiting to see if the other thumb joins: count, first time, sides seen, strongest.
         int flickCount;
         double flickAt, flickPower;
         bool flickLeft, flickRight, flickFirstLeft;
         bool tapped;
 
-        /// <param name="pixelsPerCss">Device pixels per CSS pixel (the thresholds are the web's CSS pixels).</param>
-        public ShellTouch(double pixelsPerCss = 1)
+        /// <param name="pixelsPerPoint">Device pixels per point (the thresholds are in points).</param>
+        public ShellTouch(double pixelsPerPoint = 1)
         {
-            pxPerCss = Math.Max(.5, pixelsPerCss);
+            pxPerPoint = Math.Max(.5, pixelsPerPoint);
             for (var i = 0; i < Max; i++) fingers[i] = new Finger();
         }
 
@@ -146,8 +146,8 @@ namespace Ski.Sim.Play
                 {
                     if (airborne)
                     {
-                        if (!double.IsNaN(x)) airX += (x - f.X) / pxPerCss / SpinPx;
-                        airY += (y - f.Y) / pxPerCss / FlipPx;
+                        if (!double.IsNaN(x)) airX += (x - f.X) / pxPerPoint / SpinPx;
+                        airY += (y - f.Y) / pxPerPoint / FlipPx;
                     }
                     f.Y = y;
                     if (!double.IsNaN(x)) f.X = x;
@@ -158,7 +158,7 @@ namespace Ski.Sim.Play
                 // A flick: the thumb travels up fast. 42 px inside 140 ms; harder flicks jump higher.
                 f.Push(t, y);
                 while (f.Count > 1 && t - f.TrailT[f.Head] > .14) { f.Head = (f.Head + 1) % Trail; f.Count--; }
-                var rise = (f.TrailY[f.Head] - y) / pxPerCss;
+                var rise = (f.TrailY[f.Head] - y) / pxPerPoint;
                 if (!f.Flicked && rise > FlickPx)
                 {
                     f.Flicked = true;
@@ -215,12 +215,12 @@ namespace Ski.Sim.Play
                 var f = fingers[i];
                 if (!f.Live) continue;
                 if (f.Left) left = true; else right = true;
-                var dy = (f.Y - f.Y0) / pxPerCss;
+                var dy = (f.Y - f.Y0) / pxPerPoint;
                 double outward = 0;
                 if (Sticks)
                 {
                     if (airborne) continue;
-                    var dx = (f.X - f.X0) / pxPerCss;
+                    var dx = (f.X - f.X0) / pxPerPoint;
                     outward = f.Left ? -dx : dx;
                     hard = Math.Max(hard, Math.Max(0, Pull(outward, PullFrom, PullFull)));
                 }

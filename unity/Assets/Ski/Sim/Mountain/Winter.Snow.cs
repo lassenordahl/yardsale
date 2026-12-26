@@ -3,7 +3,7 @@ using System.Collections.Generic;
 
 namespace Ski.Sim.Mountain
 {
-    /// <summary>winter.mjs snowSurface in 'winter' mode: rock ribs and shelves, the snow envelope, wind loading and
+    /// <summary>SnowSurface in 'winter' mode: rock ribs and shelves, the snow envelope, wind loading and
     /// stripping, shelf caps, the ice chute fill, and the smoothed powder face.</summary>
     public sealed partial class Winter
     {
@@ -37,7 +37,7 @@ namespace Ski.Sim.Mountain
         public Site PowderSite => powderSite;
 
         /// <summary>
-        /// The memo caches (foundation, knots, powder knots) only ever grow; worker.mjs bounds them by making a fresh
+        /// The memo caches (foundation, knots, powder knots) only ever grow; the tile workers bound them by making a fresh
         /// generator per tile. A Winter kept for many tiles calls this between them instead: past
         /// <paramref name="max"/> entries the caches are emptied, keeping their capacity. They are memoization only, so
         /// nothing sampled changes.
@@ -73,7 +73,7 @@ namespace Ski.Sim.Mountain
             for (var j = Math.Floor(v) - 1; j <= Math.Floor(v) + 1; j++)
                 for (var i = Math.Floor(u) - 1; i <= Math.Floor(u) + 1; i++)
                 {
-                    int ii = JsMath.ToInt32(i), jj = JsMath.ToInt32(j);
+                    int ii = Maths.ToInt32(i), jj = Maths.ToInt32(j);
                     var a = u - i - .06 - .88 * Noise(ii, jj, seedOffset);
                     var b = v - j - .06 - .88 * Noise(ii, jj, seedOffset + 1);
                     var r = a * a + b * b;
@@ -94,13 +94,13 @@ namespace Ski.Sim.Mountain
             if (belt == 0) return 0;
             var block = Joint(2.4 * u - 1.04 * v + .44 * fold, 1.51 * v + .53 * u, 55);
             var chip = Joint(12 * q + 3 * v + fold, 8.3 * d - 2 * u, 59);
-            var mass = JsMath.Min(.26, .31 * seam + .065);
+            var mass = Maths.Min(.26, .31 * seam + .065);
             return belt * mass * (.17 + .53 * Ease(block / .39) + .20 * chip + .37 * bend + .13 * Fbm(q * 11, d * 7));
         }
 
         static void Kernel(double s, Span<double> k)
         {
-            k[0] = JsMath.Pow(1 - s, 3) / 6;
+            k[0] = Maths.Pow(1 - s, 3) / 6;
             k[1] = (4 - 6 * s * s + 3 * s * s * s) / 6;
             k[2] = (1 + 3 * s + 3 * s * s - 3 * s * s * s) / 6;
             k[3] = s * s * s / 6;
@@ -108,10 +108,10 @@ namespace Ski.Sim.Mountain
 
         static void Weights(double t, Span<double> w)
         {
-            w[0] = JsMath.Pow(1 - t, 3) / 6;
-            w[1] = (4 - 6 * t * t + 3 * JsMath.Pow(t, 3)) / 6;
-            w[2] = (1 + 3 * t + 3 * t * t - 3 * JsMath.Pow(t, 3)) / 6;
-            w[3] = JsMath.Pow(t, 3) / 6;
+            w[0] = Maths.Pow(1 - t, 3) / 6;
+            w[1] = (4 - 6 * t * t + 3 * Maths.Pow(t, 3)) / 6;
+            w[2] = (1 + 3 * t + 3 * t * t - 3 * Maths.Pow(t, 3)) / 6;
+            w[3] = Maths.Pow(t, 3) / 6;
         }
 
         double FoundationSample(Site site, Dictionary<(double, double), double> grid, double t, double u)
@@ -142,16 +142,16 @@ namespace Ski.Sim.Mountain
                 double x = (u - cx + .19 * fault) / w, y = (t - cy + tilt * (u - cx) + .24 * fault + .05 * Fbm(u * 7, t * 6)) / r;
                 if (Math.Abs(x) > 1.55 || Math.Abs(y) > 1.5) continue;
                 var top = rise + .13 * x - .22 * y - .14 * Math.Abs(x + .43 * y);
-                var cut = JsMath.Min(JsMath.Min(JsMath.Min(JsMath.Min(top, 2.75 * (.65 - y - .16 * x)), 1.82 * (.98 + y)),
+                var cut = Maths.Min(Maths.Min(Maths.Min(Maths.Min(top, 2.75 * (.65 - y - .16 * x)), 1.82 * (.98 + y)),
                     2.33 * (1 - Math.Abs(x + .28 * y))), 2.28 * (1.04 - Math.Abs(.77 * x - .93 * y)));
                 var slab = FoundationSample(site, grid, cy, cx) + site.Size * (cut - .28 + .17 * fault + .11 * split);
                 var margin = Ease((1.55 - Math.Abs(x)) / .52) * Ease((1.5 - Math.Abs(y)) / .57);
-                h += margin * JsMath.Max(0, slab - h);
+                h += margin * Maths.Max(0, slab - h);
             }
             return h;
         }
 
-        /// <summary>winter.mjs rock(x, z, locals, base): the bed with shelves and ribs.</summary>
+        /// <summary>The bed with shelves and ribs.</summary>
         public double Rock(double x, double z, List<Local> locals = null, double? baseHeight = null)
         {
             if (locals == null)
@@ -160,7 +160,7 @@ namespace Ski.Sim.Mountain
                 finally { ReturnNearby(); }
             }
             var @base = baseHeight ?? Grade(x, z, locals);
-            var amount = Ease((JsMath.Hypot(x, z) - 3.5) / 3);
+            var amount = Ease((Maths.Hypot(x, z) - 3.5) / 3);
             if (Land != null) amount *= Massif.Rise(@base);
             if (amount == 0) return @base;
             double d = S67 * x + C67 * z, q = C67 * x - S67 * z;
@@ -178,8 +178,8 @@ namespace Ski.Sim.Mountain
                     if (l > 0) @base += l * (Foundation(site, t, u) - @base);
                     factor = 1 - .25 * l;
                 }
-                if (site.Id == 8) factor = Ease((Math.Abs(u + .23 * t - .13 * JsMath.Sin(.92 * t)) - .76) / 1.34);
-                if (site.Id == 3) factor = Ease((Math.Abs(u - .42 * JsMath.Sin(.91 * t)) - .38) / .78);
+                if (site.Id == 8) factor = Ease((Math.Abs(u + .23 * t - .13 * Maths.Sin(.92 * t)) - .76) / 1.34);
+                if (site.Id == 3) factor = Ease((Math.Abs(u - .42 * Maths.Sin(.91 * t)) - .38) / .78);
                 if (site.Id == 6) factor = Ease(Math.Abs(u) / 1.65);
                 if (site.Id == 2 || site.Id == 11) factor = .26;
                 strength += w * (factor - strength);
@@ -203,7 +203,7 @@ namespace Ski.Sim.Mountain
             Span<double> a = stackalloc double[4], b = stackalloc double[4];
             Weights(u - fi, a);
             Weights(v - fj, b);
-            int i = JsMath.ToInt32(fi), j = JsMath.ToInt32(fj);
+            int i = Maths.ToInt32(fi), j = Maths.ToInt32(fj);
             double h = 0;
             for (var l = 0; l < 4; l++)
                 for (var k = 0; k < 4; k++)
@@ -235,13 +235,13 @@ namespace Ski.Sim.Mountain
             foreach (var c in list)
             {
                 double u = (q - c.A) / c.Width, v = (d - c.B + c.Tilt * (q - c.A)) / c.Length;
-                var radius = JsMath.Pow(u + .16 * v, 2) + v * v;
+                var radius = Maths.Pow(u + .16 * v, 2) + v * v;
                 if (radius >= 1.6) continue;
                 var edge = radius + .27 * Fbm(q * 3, d * 4);
                 var crown = c.Y - .38 * (d - c.B) + .035 * u + c.Load - .086 * edge;
-                var supported = crown - .04 * JsMath.Log1p(JsMath.Exp((crown - h - .19) / .04));
+                var supported = crown - .04 * Maths.Log1p(Maths.Exp((crown - h - .19) / .04));
                 var weight = Ease((1.44 - edge) / 1.07) * Ease((1.6 - radius) / .4);
-                cap = JsMath.Max(cap, snow + weight * (supported - snow));
+                cap = Maths.Max(cap, snow + weight * (supported - snow));
             }
             return cap;
         }
@@ -252,21 +252,21 @@ namespace Ski.Sim.Mountain
             1 => .69, 3 => .83, 4 => .58, 5 => 1, 6 => .69, 14 => .94, _ => 0,
         };
 
-        static double Bell(double v) => JsMath.Exp(-v * v);
+        static double Bell(double v) => Maths.Exp(-v * v);
 
         static double Accumulation(int id, double t, double q) => id switch
         {
             1 => -.11 * Bell(q) + .055 * Bell(q - 1.2),
             6 => -.06 + .14 * Bell(q) * Ease((t + 1) / 2),
             11 => .12 * Bell(t + .55 + .28 * q) - .07 * Bell(t - .4 + .28 * q),
-            3 => -.08 + .20 * Bell((q - .42 * JsMath.Sin(.91 * t)) / .8) + .06 * Ease(t / 3),
-            7 => .12 * Bell(q - .96 * JsMath.Sin(t * .88)),
+            3 => -.08 + .20 * Bell((q - .42 * Maths.Sin(.91 * t)) / .8) + .06 * Ease(t / 3),
+            7 => .12 * Bell(q - .96 * Maths.Sin(t * .88)),
             5 => -.14 * Bell(t / .6) + .08 * Bell(t - 1.4),
-            14 => -.064 + .033 * JsMath.Cos(t * 5 + q),
-            4 => .075 + .035 * JsMath.Cos(q * 3 + t),
+            14 => -.064 + .033 * Maths.Cos(t * 5 + q),
+            4 => .075 + .035 * Maths.Cos(q * 3 + t),
             8 => .16 * Bell((q + .23 * t) / 2.3),
             2 => .14,
-            12 => .054 + .044 * JsMath.Cos(q * 2 - .6 * t),
+            12 => .054 + .044 * Maths.Cos(q * 2 - .6 * t),
             _ => double.NaN,
         };
 
@@ -317,7 +317,7 @@ namespace Ski.Sim.Mountain
                 if (site.Id != 2 || site.Seed != powderSite.Seed) continue;
                 var w = PowderWeight(local.T, local.Q) * Ease(local.Climate / .12) * Ease((sample.Depth - .025) / .12);
                 if (w == 0) continue;
-                var target = JsMath.Max(.025, PowderHeight(site, local.T, local.Q) - sample.Bed);
+                var target = Maths.Max(.025, PowderHeight(site, local.T, local.Q) - sample.Bed);
                 sample.Depth += .98 * w * (target - sample.Depth);
             }
             return sample;
@@ -340,13 +340,13 @@ namespace Ski.Sim.Mountain
             }
             var @base = Grade(x, z, locals);
             var bed = Rock(x, z, locals, @base);
-            var amount = Ease((JsMath.Hypot(x, z) - core) / 1.6);
+            var amount = Ease((Maths.Hypot(x, z) - core) / 1.6);
             if (amount == 0) return new Layers(bed, 0, 1);
             double h = Envelope(x, z);
             const double r = .135;
             double east = Envelope(x + r, z), west = Envelope(x - r, z);
             double north = Envelope(x, z + r), south = Envelope(x, z - r);
-            var slope = JsMath.Hypot(east - west, north - south) / (2 * r);
+            var slope = Maths.Hypot(east - west, north - south) / (2 * r);
             double d = x * S67 + z * C67, q = x * C67 - z * S67;
             double dry = 0;
             foreach (var local in locals)
@@ -354,9 +354,9 @@ namespace Ski.Sim.Mountain
                 var id = local.Site.Id;
                 if (id == 14) dry += local.W * .57;
                 if (id == 4) dry += local.W * .4;
-                if (id == 3) dry += local.W * .96 * Ease((Math.Abs(local.Q - .42 * JsMath.Sin(.91 * local.T)) - .4) / .52);
+                if (id == 3) dry += local.W * .96 * Ease((Math.Abs(local.Q - .42 * Maths.Sin(.91 * local.T)) - .4) / .52);
             }
-            dry = JsMath.Min(1, dry);
+            dry = Maths.Min(1, dry);
             var scour = Ease((slope - .62 + .24 * dry) / (.92 - .27 * dry));
             var lee = (west - east) * C67 + (north - south) * S67;
             var pocket = (east + west + north + south) * .25 - h;
@@ -380,7 +380,7 @@ namespace Ski.Sim.Mountain
                 if (site.Id == 14 || site.Id == 4) snow += exposure * (CapHeight(site, sq, sd, h, snow) - snow);
                 if (site.Id == 3)
                 {
-                    var axis = site.U + site.Size * (site.Tilt * local.T + .42 * JsMath.Sin(.91 * local.T));
+                    var axis = site.U + site.Size * (site.Tilt * local.T + .42 * Maths.Sin(.91 * local.T));
                     double cross = sq - axis, side = cross < 0 ? -1 : 1;
                     var floor = Envelope(S * sd + C * axis, C * sd - S * axis);
                     var drift = Noise(sd * 1.65 + side * .28, side * 13, 57);
@@ -388,7 +388,7 @@ namespace Ski.Sim.Mountain
                     var fan = bank * (.36 * drift - .09 + .1 * Fbm(sq * 2, sd * 3));
                     var fill = floor + .15 + fan + .028 * Fbm(sq * 1.3, sd * .9);
                     var blend = Ease((1 - Math.Abs(cross)) / .46) * exposure;
-                    snow += blend * (JsMath.Max(fill, snow - .14 * bank) - snow);
+                    snow += blend * (Maths.Max(fill, snow - .14 * bank) - snow);
                 }
             }
             {
@@ -410,7 +410,7 @@ namespace Ski.Sim.Mountain
                 var stripping = (.17 * windward + .15 * crest + .055 * gradeLoss) * (1 - .72 * basin);
                 var protectedToe = Ease((above - h - .19) / .31);
                 blanket -= stripping * .75 * (1 - .70 * protectedToe);
-                snow = JsMath.Max(snow, blanket);
+                snow = Maths.Max(snow, blanket);
             }
             {
                 var region = Noise(x * .18, z * .18, 113);
@@ -422,15 +422,15 @@ namespace Ski.Sim.Mountain
                     weight += local.Climate;
                     scarp += local.Climate * StrippingByBiome(local.Site.Id);
                 }
-                drift /= JsMath.Max(1, weight);
+                drift /= Maths.Max(1, weight);
                 var hold = Ease((up - .35 + .19 * (region - .5) + .07 * Ease(pocket / .08) + drift) / .32);
                 var winterLoad = .175 + .16 * region + .075 * Ease((lee + .15) / .3) + drift;
-                snow = JsMath.Max(snow, h + winterLoad * hold - .095 * (1 - hold));
+                snow = Maths.Max(snow, h + winterLoad * hold - .095 * (1 - hold));
                 // Break the deep winter blanket only on steep, exposed shoulders.
                 var exposure = Ease((slope - .83 + .32 * (Noise(x * 2, z * 2, 86) - .5)) / .83);
-                snow -= .45 * exposure * JsMath.Min(1, scarp) * (1 - .74 * Ease(pocket / .06));
+                snow -= .45 * exposure * Maths.Min(1, scarp) * (1 - .74 * Ease(pocket / .06));
             }
-            var depth = amount * JsMath.Max(0, snow - bed);
+            var depth = amount * Maths.Max(0, snow - bed);
             var tone = 1 + amount * (-.87 + 1.10 * Ease(depth / .025));
             return new Layers(bed, depth, tone);
         }

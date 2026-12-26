@@ -1,14 +1,12 @@
 #!/usr/bin/env python3
-"""Draw the skier's paint (skier/paint.mjs) into PNGs the game loads.
+"""Draw the skier's paint into PNGs the game loads.
 
-paint.mjs lays colour down on a 2D canvas at load time: brush strokes of nearby tones, a dry pass, ink at the edges,
-and for each ski a top sheet, a base and a sidewall. Here the same strokes, from the same seeded generator in the same
-order, are drawn once with PIL at 2x and scaled down; the PNGs are committed. Run again only if paint.mjs changes.
-The lettering is ours: the web prototype's skis carry real makers' names, which an app in a store may not
-(docs/app-store.md), so these are house skis.
+Brush strokes of nearby tones, a dry pass, ink at the edges, and for each ski a top sheet, a base and a sidewall, from a
+seeded generator, drawn once with PIL at 2x and scaled down; the PNGs are committed. The lettering is ours: these are
+house skis, never a real maker's (docs/app-store.md).
 
-  Textures/Skier/paint-<colour hex>-<seed>.png   paintedMaterial(hex, {seed}), 128 x 128
-  Textures/Skier/ski-<id>.png                    skiMaterial(id), 1024 x 320
+  Textures/Skier/paint-<colour hex>-<seed>.png   a painted cloth, 128 x 128
+  Textures/Skier/ski-<id>.png                    a ski, 1024 x 320
 """
 import colorsys
 import math
@@ -52,8 +50,7 @@ def css(h):
 
 
 def shade(h, k):
-    """paint.mjs shade: lighter or darker by k (-1..1), a touch warmer when lighter. three's HSL is on linear colour, but
-    Color(hex) keeps sRGB numbers in a page without colour management of HSL, so plain HSL here."""
+    """Lighter or darker by k (-1..1), a touch warmer when lighter."""
     r, g, b = [c / 255 for c in hexrgb(h)]
     hh, ll, ss = colorsys.rgb_to_hls(r, g, b)
     hh = (hh + 0.012 * k + 1) % 1
@@ -196,7 +193,7 @@ def painted(hexc, seed):
 # --- skiMaterial -----------------------------------------------------------------------------------------------------
 
 W, H, BAND = 1024, 320, 96
-# A browser asked for Helvetica Neue at 900 settles on its heaviest face, Bold (Bold Italic for italic).
+# Helvetica Neue's heaviest face is Bold (Bold Italic for italic).
 HELVETICA = "/System/Library/Fonts/HelveticaNeue.ttc"
 FONTS = {(True, 900): 3, (False, 900): 1, (True, 700): 3, (False, 700): 1}
 
@@ -379,7 +376,7 @@ def ski(id_):
     return cv
 
 
-# rig.mjs COLORS, in its order: each colour's seed is its place in the list, plus one.
+# The outfit's colours, in order: each colour's seed is its place in the list, plus one.
 COLORS = [("jacket", 0xFF5A1F), ("pants", 0xB8622B), ("helmet", 0xF2F2F2), ("boot", 0xCFCFCF), ("left", 0xFFFFFF),
           ("right", 0xFFD400), ("ski", 0xF2D14B), ("pole", 0x999999), ("hat", 0x2F6FD0), ("block", 0xFF5A1F)]
 

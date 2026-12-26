@@ -3,7 +3,7 @@ using System.Collections.Generic;
 
 namespace Ski.Sim.World
 {
-    /// <summary>chute.mjs: the frozen gully on site 3, carved into a finer mesh, with its ice.</summary>
+    /// <summary>The frozen gully on site 3, carved into a finer mesh, with its ice.</summary>
     public static class Chute
     {
         public sealed class Site
@@ -13,7 +13,7 @@ namespace Ski.Sim.World
 
         public static readonly Site Original = new() { X = -7.62744587659, Z = 2.79656447447, S = -.92684193865, C = .37545175558, Floor = -3.74 };
 
-        static double Ease(double v) { v = JsMath.Max(0, JsMath.Min(1, v)); return v * v * (3 - 2 * v); }
+        static double Ease(double v) { v = Maths.Max(0, Maths.Min(1, v)); return v * v * (3 - 2 * v); }
         static double Bell(double v) => Math.Exp(-v * v);
 
         struct Section { public double T, U, D, Side, Taper; }
@@ -25,7 +25,7 @@ namespace Ski.Sim.World
             // Frozen gully thalweg, bending across the slope into the existing outlet.
             var center = .19 + .73 * Ease((t + .89) / 1.87) + .037 * Math.Sin(6 * t + .7);
             var u = q - center;
-            var side = JsMath.Sign(u);
+            var side = Maths.Sign(u);
             var radius = .158 + .037 * Math.Sin(5 * t + side) + .05 * Math.Abs(t) + .022 * Math.Sin(16 * t + side * 3) + .007 * Math.Cos(39 * t + side);
             var d = Math.Abs(u) - radius;
             var taper = Ease((t + 1.48) / .68) * Ease((1.24 - t) / .86);
@@ -131,11 +131,11 @@ namespace Ski.Sim.World
                         {
                             double x = pos[3 * i] + step * dx, z = pos[3 * i + 2] + step * dz;
                             var dy = Carve(x, z, height(x, z), site).y - y;
-                            high = JsMath.Max(high, dy / Math.Sqrt(step * step + dy * dy));
+                            high = Maths.Max(high, dy / Math.Sqrt(step * step + dy * dy));
                         }
                         shade[i] = (float)(shade[i] + high / 8);
                     }
-                snow[i] = JsMath.Max(snow[i], w * .05);
+                snow[i] = Maths.Max(snow[i], w * .05);
             }
             var mesh = new GroundMesh
             {

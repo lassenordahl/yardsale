@@ -8,7 +8,7 @@ namespace Ski.Tests.Sim
         [Test]
         public void ATiltedPlaneFacesUpAndAway()
         {
-            // A 3×3 grid on y = 0.5 x, wound like tiles.mjs (counter-clockwise from above in three.js).
+            // A 3×3 grid on y = 0.5 x, wound counter-clockwise from above.
             var p = new float[27];
             for (var j = 0; j < 3; j++)
                 for (var i = 0; i < 3; i++) { var a = 3 * (j * 3 + i); p[a] = i; p[a + 1] = .5f * i; p[a + 2] = j; }
@@ -34,7 +34,7 @@ namespace Ski.Tests.Sim
         [Test]
         public void TheCoreUnpacksFourFacesPerCell()
         {
-            var grid = CoreGrid.FromBytes(System.IO.File.ReadAllBytes(Goldens.Web("static/tools/ski/winter.bin")));
+            var grid = CoreGrid.FromBytes(System.IO.File.ReadAllBytes(Goldens.Shipped("winter.bin")));
             grid.Unpack(out var p, out var idx);
             Assert.That(idx.Length, Is.EqualTo(CoreGrid.Cells * 12));
             var m = CoreGrid.Centre(0, 0);

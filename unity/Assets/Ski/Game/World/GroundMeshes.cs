@@ -10,8 +10,8 @@ namespace Ski.Game
 {
     /// <summary>
     /// One ground vertex as the GPU gets it: 44 bytes. Position, a 16-bit normal, then halves: snow depth, glacier,
-    /// shelter and own cover (1: the ground shader reads this vertex's cover, not the core's cover map: world.mjs
-    /// coverOn = 0, the outcrops), and the groom attribute as floats (world.mjs: across, along, compaction, run id; the
+    /// shelter and own cover (1: the ground shader reads this vertex's cover, not the core's cover map:
+    /// the outcrops), and the groom attribute as floats (across, along, compaction, run id; the
     /// race dye and the corduroy resolve millimetres along runs tens of units long, past what a half holds).
     /// </summary>
     [StructLayout(LayoutKind.Sequential)]
@@ -27,7 +27,7 @@ namespace Ski.Game
     /// Turns sim-frame ground arrays (mountain units: positions, normals, snow) into Unity meshes in scene metres, through
     /// the advanced Mesh API: one interleaved vertex stream packed off the main thread, uploaded in one copy with no
     /// recalculation or validation. Buffers come from a pool and go back once uploaded.
-    /// The z mirror in <see cref="Units"/> turns three.js's counter-clockwise front faces into faces that point the
+    /// The z mirror in <see cref="Units"/> turns counter-clockwise front faces into faces that point the
     /// other way, so each triangle's last two corners are swapped here.
     /// </summary>
     public static class GroundMeshes
@@ -76,7 +76,7 @@ namespace Ski.Game
             float[] groom = null, float[] glacier = null, float[] shelter = null, float[] ownCover = null)
         {
             var part = new Part { Name = name, VertexCount = count, IndexCount = triangleCount, Vertices = ArrayPool<GroundVertex>.Shared.Rent(count) };
-            // world.mjs: the outcrops (benches.mjs) are drawn with coverOn = 0.
+            // The outcrops are drawn with coverOn = 0.
             var outcrops = name == Outcrops;
             var v = part.Vertices;
             float3 min = float.MaxValue, max = float.MinValue;

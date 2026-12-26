@@ -1,11 +1,10 @@
-// Generated from reference/web/src/skier/ride/feel.mjs by reference/scripts/gen-feel-cs.mjs. Do not edit by hand.
-// Every number that decides how the skier feels, in one table (feel.mjs FEEL). Units are the character's metres and
+// Every number that decides how the skier feels, in one table. Units are the character's metres and
 // seconds; the mountain draws a metre as Units.Metre.
 using System;
 
 namespace Ski.Sim.Ride
 {
-    /// <summary>One entry of the feel table: its key in feel.mjs, default, panel range and tooltip.</summary>
+    /// <summary>One entry of the feel table: its key, default, panel range and tooltip.</summary>
     public sealed class FeelDef
     {
         public readonly string Key, Group, About;
@@ -19,7 +18,7 @@ namespace Ski.Sim.Ride
         }
     }
 
-    /// <summary>The feel numbers the rider reads (feel.mjs feelDefaults()).</summary>
+    /// <summary>The feel numbers the rider reads.</summary>
     public sealed class Feel
     {
         public double Gravity = 13.0;
@@ -324,7 +323,7 @@ namespace Ski.Sim.Ride
             return null;
         }
 
-        /// <summary>A copy with some numbers replaced by key, as <c>{ ...feelDefaults(), ...feel }</c>.</summary>
+        /// <summary>A copy with some numbers replaced by key.</summary>
         public Feel With(params (string key, double value)[] changes)
         {
             var f = Clone();

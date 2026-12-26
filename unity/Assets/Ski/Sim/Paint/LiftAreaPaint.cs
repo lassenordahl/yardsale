@@ -52,7 +52,7 @@ namespace Ski.Sim.Paint
         /// </summary>
         static double[] Level(double ax, double az, double bx, double bz)
         {
-            var l = JsMath.Hypot(bx - ax, bz - az);
+            var l = Maths.Hypot(bx - ax, bz - az);
             return l < 1e-12 ? P(1, 0, 0) : P(-(bz - az) / l, 0, (bx - ax) / l);
         }
 
@@ -82,7 +82,7 @@ namespace Ski.Sim.Paint
             var (dx, dz) = outline[3];
             double cxl = dx - ax, czl = dz - az;
             const int lanes = 9;
-            var half = .5 * JsMath.Hypot(cxl, czl) / lanes;
+            var half = .5 * Maths.Hypot(cxl, czl) / lanes;
             for (var i = 0; i < lanes; i++)
             {
                 var t = (i + .5) / lanes;
@@ -168,7 +168,7 @@ namespace Ski.Sim.Paint
         {
             var (ax, az) = line[0];
             var (bx, bz) = line[1];
-            double len = JsMath.Hypot(bx - ax, bz - az), nx = -(bz - az) / len, nz = (bx - ax) / len;
+            double len = Maths.Hypot(bx - ax, bz - az), nx = -(bz - az) / len, nz = (bx - ax) / len;
             const double half = .07, lift = .035;
             const int steps = 8;
             for (var i = 0; i < steps; i++)
@@ -229,7 +229,7 @@ namespace Ski.Sim.Paint
                 var along = P(q.x - p.x, 0, q.z - p.z);
                 Fence.Mark(P(p.x, p.y - .02, p.z), P(p.x + Fence.Jitter(.004), p.y + height + .012, p.z + Fence.Jitter(.004)), along, .0045, .0045, 0x4f3322, .1);
                 if (i == posts.Count - 1) break;
-                double len = JsMath.Hypot(q.x - p.x, q.z - p.z);
+                double len = Maths.Hypot(q.x - p.x, q.z - p.z);
                 var slats = (int)Math.Max(3, Math.Round(len / .014));
                 for (var k = 1; k < slats; k++)
                 {

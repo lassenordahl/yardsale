@@ -12,7 +12,7 @@ namespace Ski.Sim.World
         public double X, Z, Dx, Dz, HalfWidth, Weight, S, Y, Built;
     }
 
-    /// <summary>groom.mjs makeRun: a piste drawn on a Catmull-Rom curve through its survey points.</summary>
+    /// <summary>A piste drawn on a Catmull-Rom curve through its survey points.</summary>
     public sealed class Run
     {
         public int Id;
@@ -20,9 +20,9 @@ namespace Ski.Sim.World
         public (double x, double z)[] Points;
         readonly CatmullRom curve;
         internal RunAt[] stations;
-        /// <summary>What course is set down it below the resort (<see cref="Races"/>); null: the web's, by its number.</summary>
+        /// <summary>What course is set down it below the resort (<see cref="Races"/>); null: the baseline's, by its number.</summary>
         public RacePlan Race;
-        /// <summary>Park runs (park.mjs) carry their plan here.</summary>
+        /// <summary>Park runs carry their plan here.</summary>
         public object Tag;
 
         public Run(int id, (double x, double z)[] points, double width = .465)
@@ -38,7 +38,7 @@ namespace Ski.Sim.World
 
         readonly Func<double, RunAt> custom;
 
-        /// <summary>A run given by its own stations (the test pistes of gates.test.mjs).</summary>
+        /// <summary>A run given by its own stations (the tests' pistes).</summary>
         public Run(int id, double length, Func<double, RunAt> at)
         {
             Id = id;
@@ -55,18 +55,18 @@ namespace Ski.Sim.World
             var d = curve.GetTangentAt(t);
             // Here and there a piste opens out into a wide apron, half as wide again or more, then necks back
             // down: one or two a run, at places that differ from run to run. Not at either end.
-            var swell = JsMath.Max(0, Math.Sin(.4 * s + Id * 2.3) - .5) / .5;
+            var swell = Maths.Max(0, Math.Sin(.4 * s + Id * 2.3) - .5) / .5;
             var apron = .95 * swell * swell * (3 - 2 * swell) * Groom.Ease(s / 2.5) * Groom.Ease((Length - s) / 3);
             var halfWidth = Width * (1 + .08 * Math.Sin(1.63 * s + Id) + .035 * Math.Cos(3 * s) + apron);
             var weight = Groom.Ease(s) * Groom.Ease((Length - s) / 1.8);
             return new RunAt { X = p.X, Z = p.Z, Dx = d.X, Dz = d.Z, HalfWidth = halfWidth, Weight = weight };
         }
 
-        /// <summary>run.at(-1)-style helpers used by the pipeline: the point at s, as JS arrays index.</summary>
+        /// <summary>The point at s; negative counts from the end.</summary>
         public RunAt this[double s] => At(s);
     }
 
-    /// <summary>One graded line: a run's stations with their graded heights (groom.mjs profile / district).</summary>
+    /// <summary>One graded line: a run's stations with their graded heights.</summary>
     public sealed class GroomLine
     {
         public int Id;
@@ -81,13 +81,13 @@ namespace Ski.Sim.World
         public double X, Y, Z, Weight;
     }
 
-    /// <summary>groom.mjs: the runs, how they are cut into the mountain, and the groomed districts further out.</summary>
+    /// <summary>The runs, how they are cut into the mountain, and the groomed districts further out.</summary>
     public static class Groom
     {
         public const double Inset = .03; // about 40 cm
 
-        public static double Clamp(double t) => JsMath.Max(0, JsMath.Min(1, t));
-        public static double Ease(double t) => JsMath.Pow(Clamp(t), 2) * (3 - 2 * Clamp(t));
+        public static double Clamp(double t) => Maths.Max(0, Maths.Min(1, t));
+        public static double Ease(double t) => Maths.Pow(Clamp(t), 2) * (3 - 2 * Clamp(t));
         public static double Mix(double a, double b, double t) => a + (b - a) * t;
 
         public static Run MakeRun(int id, (double, double)[] points, double width = .465) => new(id, points, width);
@@ -133,7 +133,7 @@ namespace Ski.Sim.World
                 double y = 0, sum = 0;
                 for (var j = Math.Max(0, i - 12); j <= Math.Min(i + 12, line.Length - 1); j++)
                 {
-                    var w = Math.Exp(-JsMath.Pow((j - i) / 6.0, 2));
+                    var w = Math.Exp(-Maths.Pow((j - i) / 6.0, 2));
                     y += w * bed[j];
                     sum += w;
                 }
@@ -141,7 +141,7 @@ namespace Ski.Sim.World
                 smooth[i].Y = y / sum;
             }
             for (var i = 1; i < smooth.Length; i++)
-                smooth[i].Y = JsMath.Min(smooth[i].Y, smooth[i - 1].Y - .13 * (smooth[i].S - smooth[i - 1].S));
+                smooth[i].Y = Maths.Min(smooth[i].Y, smooth[i - 1].Y - .13 * (smooth[i].S - smooth[i - 1].S));
             return smooth;
         }
 
@@ -150,7 +150,7 @@ namespace Ski.Sim.World
             double x0 = double.PositiveInfinity, x1 = double.NegativeInfinity, z0 = double.PositiveInfinity, z1 = double.NegativeInfinity;
             foreach (var a in g.Line)
             {
-                x0 = JsMath.Min(x0, a.X); x1 = JsMath.Max(x1, a.X); z0 = JsMath.Min(z0, a.Z); z1 = JsMath.Max(z1, a.Z);
+                x0 = Maths.Min(x0, a.X); x1 = Maths.Max(x1, a.X); z0 = Maths.Min(z0, a.Z); z1 = Maths.Max(z1, a.Z);
             }
             g.X0 = x0 - 1.2; g.X1 = x1 + 1.2; g.Z0 = z0 - 1.2; g.Z1 = z1 + 1.2;
         }
@@ -168,13 +168,13 @@ namespace Ski.Sim.World
                 if (Math.Abs(x - a.X) > 1.3 || Math.Abs(z - a.Z) > 1.3) continue;
                 double dx = b.X - a.X, dz = b.Z - a.Z;
                 var u = Clamp(((x - a.X) * dx + (z - a.Z) * dz) / (dx * dx + dz * dz));
-                var d = JsMath.Pow(x - a.X - u * dx, 2) + JsMath.Pow(z - a.Z - u * dz, 2);
+                var d = Maths.Pow(x - a.X - u * dx, 2) + Maths.Pow(z - a.Z - u * dz, 2);
                 if (d < best) { best = d; segment = j; t = u; }
             }
             return segment;
         }
 
-        /// <summary>groom.mjs shape: cut the lines into positions and snow, and write the groom attribute.</summary>
+        /// <summary>Cut the lines into positions and snow, and write the groom attribute.</summary>
         public static float[] Shape(float[] p, float[] snow, IReadOnlyList<GroomLine> profiles)
         {
             var count = p.Length / 3;
@@ -192,7 +192,7 @@ namespace Ski.Sim.World
                     var a = line[segment - 1];
                     var b = line[segment];
                     double s = Mix(a.S, b.S, t), w = Mix(a.Weight, b.Weight, t);
-                    var across = JsMath.Sign((x - a.X) * a.Dz - (z - a.Z) * a.Dx) * Math.Sqrt(best);
+                    var across = Maths.Sign((x - a.X) * a.Dz - (z - a.Z) * a.Dx) * Math.Sqrt(best);
                     var edge = Math.Abs(across) - Mix(a.HalfWidth, b.HalfWidth, t);
                     var cut = w * (1 - Ease(edge / .52));
                     var pack = w * (1 - Ease((edge + .05) / .13));
@@ -201,16 +201,16 @@ namespace Ski.Sim.World
                     groom[4 * i + 2] = (float)pack;
                     groom[4 * i + 3] = profile.Id;
                     if (cut == 0) continue;
-                    var bed = Mix(a.Y, b.Y, t) - .016 * JsMath.Pow(across, 2);
+                    var bed = Mix(a.Y, b.Y, t) - .016 * Maths.Pow(across, 2);
                     // The cat cuts the run a little into the slope: the bed sits below the snow either side.
                     p[3 * i + 1] = (float)(Mix(p[3 * i + 1], bed, cut) - Inset * w * (1 - Ease((edge + .02) / .13)));
-                    snow[i] = (float)JsMath.Max(snow[i], .052 * cut);
+                    snow[i] = (float)Maths.Max(snow[i], .052 * cut);
                 }
             }
             return groom;
         }
 
-        /// <summary>groom.mjs gradeRuns: profile each run and cut it into the mesh.</summary>
+        /// <summary>Profile each run and cut it into the mesh.</summary>
         public static List<Run> GradeRuns(GroundMesh g, Func<double, double, double> h, List<Run> runs)
         {
             var profiles = new List<GroomLine>();
@@ -235,9 +235,9 @@ namespace Ski.Sim.World
         public static List<GroomLine> District(Func<double, double, double> h, double worldSeed, int i, int j)
         {
             var profiles = new List<GroomLine>();
-            double x = i * 22, z = j * 22, r = JsMath.Hypot(x, z);
+            double x = i * 22, z = j * 22, r = Maths.Hypot(x, z);
             if (Math.Max(Math.Abs(i), Math.Abs(j)) < 2 || (i == 0 && j == -2)) return profiles;
-            var seed = JsMath.Imul(i, 73856093) ^ JsMath.Imul(j, 19349663) ^ JsMath.ToInt32(worldSeed - 178);
+            var seed = Maths.Imul(i, 73856093) ^ Maths.Imul(j, 19349663) ^ Maths.ToInt32(worldSeed - 178);
             if ((uint)seed % 5 > 3) return profiles; // four districts in five are groomed
             foreach (var (side, off) in new[] { (-1, 1.7), (1, 1.7), (-1, 5.6), (1, 5.6) })
                 foreach (var (count, mid) in new[] { (10, 4.5), (7, 3.0) })
@@ -265,7 +265,7 @@ namespace Ski.Sim.World
                     }
                     if (skip) continue;
                     var profile = new GroomLine { Id = run.Id, Line = line };
-                    profile.Marks = Furnish(line, seed + side * 7 + JsMath.Round(off));
+                    profile.Marks = Furnish(line, seed + side * 7 + Maths.Round(off));
                     Bounds(profile);
                     profiles.Add(profile);
                     break;
@@ -304,8 +304,8 @@ namespace Ski.Sim.World
                         y = kind == "Rollers" ? rise * .5 * (1 - Math.Cos(6 * Math.PI * e)) : kind == "Drop" || kind == "Knoll" ? rise * e * e * (3 - 2 * e) : rise * e * e;
                     }
                     else if (d > 0 && d < fall) y = kind == "Rollers" ? 0 : rise * (1 - Ease(d / fall));
-                    lift[i] = (float)JsMath.Max(lift[i], y);
-                    built[i] = (float)JsMath.Max(built[i], Ease((d + approach + .4) / .4) * Ease((fall + .4 - d) / .4));
+                    lift[i] = (float)Maths.Max(lift[i], y);
+                    built[i] = (float)Maths.Max(built[i], Ease((d + approach + .4) / .4) * Ease((fall + .4 - d) / .4));
                     if (!found && d >= 0) { found = true; at = line[i]; }
                 }
                 if (found) marks.Add(new BuiltMark { Kind = kind, X = at.X, Z = at.Z, Y = at.Y + rise, Weight = 1 });
@@ -357,7 +357,7 @@ namespace Ski.Sim.World
 
         /// <summary>
         /// What the districts do to one point of the outer mountain (x, z, y the ungroomed height): the same cut and
-        /// pack shape() gives the tile meshes.
+        /// pack the tile meshes get.
         /// </summary>
         public static DistrictAt DistrictField(Func<double, double, double> h, double seed, double x, double z, double y)
         {
@@ -373,20 +373,20 @@ namespace Ski.Sim.World
                         var a = line[segment - 1];
                         var b = line[segment];
                         var w = Mix(a.Weight, b.Weight, t);
-                        var across = JsMath.Sign((x - a.X) * a.Dz - (z - a.Z) * a.Dx) * Math.Sqrt(best);
+                        var across = Maths.Sign((x - a.X) * a.Dz - (z - a.Z) * a.Dx) * Math.Sqrt(best);
                         var edge = Math.Abs(across) - Mix(a.HalfWidth, b.HalfWidth, t);
                         var cut = w * (1 - Ease(edge / .52));
-                        pack = JsMath.Max(pack, w * (1 - Ease((edge + .05) / .13)));
+                        pack = Maths.Max(pack, w * (1 - Ease((edge + .05) / .13)));
                         if (cut != 0)
                         {
-                            y = Mix(y, Mix(a.Y, b.Y, t) - .016 * JsMath.Pow(across, 2), cut) - Inset * w * (1 - Ease((edge + .02) / .13));
-                            hard = JsMath.Max(hard, cut * Mix(a.Built, b.Built, t));
+                            y = Mix(y, Mix(a.Y, b.Y, t) - .016 * Maths.Pow(across, 2), cut) - Inset * w * (1 - Ease((edge + .02) / .13));
+                            hard = Maths.Max(hard, cut * Mix(a.Built, b.Built, t));
                         }
                     }
             return new DistrictAt { Y = y, Pack = pack, Hard = hard };
         }
 
-        /// <summary>groom.mjs gradeTile: cut the districts near a tile into it; returns its groom attribute.</summary>
+        /// <summary>Cut the districts near a tile into it; returns its groom attribute.</summary>
         public static float[] GradeTile(float[] p, float[] snow, Func<double, double, double> h, double seed)
         {
             var count = p.Length / 3;

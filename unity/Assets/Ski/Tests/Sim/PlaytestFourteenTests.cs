@@ -99,8 +99,8 @@ namespace Ski.Tests.Sim
                 Run(PowderPlane(25), new RunOptions { Seconds = 6, Speed = 10, Tune = tune, Input = (t, _) => new RideInput { Steer = Math.Sin(t * 2) > 0 ? 1 : -1 }, Frame = (r, _) => most = Math.Max(most, r.State.Sink) });
                 return most;
             }
-            double now = Deepest(RideTuning.Owner()), web = Deepest(RideTuning.Web);
-            Console.WriteLine($"deepest {now:0.00} m, the web's {web:0.00} m");
+            double now = Deepest(RideTuning.Owner()), baseline = Deepest(RideTuning.Baseline);
+            Console.WriteLine($"deepest {now:0.00} m, the baseline's {baseline:0.00} m");
             Assert.That(now, Is.LessThanOrEqualTo(.42 + 1e-9));
         }
 
@@ -109,7 +109,7 @@ namespace Ski.Tests.Sim
         {
             var ground = RangeWorld.Ground(true);
             var session = new SkiSession(ground);
-            session.Body = new SkierBody(session, PoseParityTests.Library(), SkiMeshes.Parse(System.IO.File.ReadAllText(Goldens.Path_("ski-meshes.json"))));
+            session.Body = new SkierBody(session, PoseGoldenTests.Library(), SkiMeshes.Parse(System.IO.File.ReadAllText(Goldens.Path_("ski-meshes.json"))));
             session.Drop("Course");
             double low = 9, stretched = 0, raced = 0;
             var j = session.Body.Joints;
@@ -140,7 +140,7 @@ namespace Ski.Tests.Sim
 
         /// <summary>
         /// Every start on the trail map, on the mountain the game is played on, with the hands off for four seconds and with
-        /// linked turns, steering at nothing, for three (the canyon has walls): no rock and no water. (A start once dropped onto bare rock, and only the web's mountain was being checked.)
+        /// linked turns, steering at nothing, for three (the canyon has walls): no rock and no water. (A start once dropped onto bare rock, and only the baseline's mountain was being checked.)
         /// </summary>
         [Test]
         public void EveryStartOnTheTrailMapSkisOff()

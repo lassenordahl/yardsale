@@ -11,7 +11,7 @@ namespace Ski.Sim.Paint
         public bool Dim;
     }
 
-    /// <summary>lights.mjs: floodlight masts, and the light through a day.</summary>
+    /// <summary>Floodlight masts, and the light through a day.</summary>
     public static class Lights
     {
         const uint Steel = 0x27304f, SteelLit = 0x8fa2c2, Housing = 0x171c33, LampColor = 0xffecae, Snow = 0xfdf8ea;
@@ -20,7 +20,7 @@ namespace Ski.Sim.Paint
         public static Lamp Mast(Painter P, Func<double, double, double> surface, double x, double z, double tx, double tz, double height = .46)
         {
             double y = surface(x, z), ty = surface(tx, tz);
-            double ax = tx - x, az = tz - z, al = JsMath.Hypot(ax, az);
+            double ax = tx - x, az = tz - z, al = Maths.Hypot(ax, az);
             if (al == 0) al = 1;
             double fx = ax / al, fz = az / al;
             var across = new[] { -fz, 0.0, fx };
@@ -77,7 +77,7 @@ namespace Ski.Sim.Paint
             while (k < Day.Length - 1 && Day[k][0] < hour) k++;
             var a = Day[k - 1];
             var b = Day[k];
-            var t = (hour - a[0]) / JsMath.Max(1e-6, b[0] - a[0]);
+            var t = (hour - a[0]) / Maths.Max(1e-6, b[0] - a[0]);
             var u = t * t * (3 - 2 * t);
             return (a[1] + (b[1] - a[1]) * u, a[2] + (b[2] - a[2]) * u, a[3] + (b[3] - a[3]) * u, a[4] + (b[4] - a[4]) * u);
         }

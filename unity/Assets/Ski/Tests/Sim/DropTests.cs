@@ -12,7 +12,7 @@ using Ski.Sim.World;
 namespace Ski.Tests.Sim
 {
     /// <summary>
-    /// Beyond the web game: every drop and race course rides its first seconds without running into a crag (the giant
+    /// Every drop and race course rides its first seconds without running into a crag (the giant
     /// slalom drop once went into a cliff band about 3 s in), and the crags keep off the courses and the drops' fans.
     /// </summary>
     public sealed class DropTests
@@ -21,12 +21,12 @@ namespace Ski.Tests.Sim
         /// <summary>How long each drop is ridden (seconds).</summary>
         const double Seconds = 6;
 
-        internal static float[] Axis() => CoreGrid.FromBytes(File.ReadAllBytes(Goldens.Web("static/tools/ski/winter.bin"))).AxisCopy();
+        internal static float[] Axis() => CoreGrid.FromBytes(File.ReadAllBytes(Goldens.Shipped("winter.bin"))).AxisCopy();
 
         /// <summary>The world with its crags and the solids the game builds from them (crags, railings, netting, lift lines).</summary>
         internal static (WorldResult w, SkierGround ground) Dressed(double seed)
         {
-            var w = WorldParityTests.Build(seed, out _);
+            var w = WorldGoldenTests.Build(seed, out _);
             var axis = Axis();
             var winter = new Winter(seed);
             if (w.Crags == null) World.PlaceCrags(w, (x, z) => SkierGround.CoverAt(axis, w.Mesh.Snow, winter, x, z));
@@ -76,7 +76,7 @@ namespace Ski.Tests.Sim
                         break;
                     }
                 }
-            Console.WriteLine($"{session.Views.Count} drops; other falls (the web's ground, trees, water):\n  " + string.Join("\n  ", other));
+            Console.WriteLine($"{session.Views.Count} drops; other falls (the baseline's ground, trees, water):\n  " + string.Join("\n  ", other));
             Assert.IsEmpty(errors, string.Join("\n", errors));
         }
 
@@ -122,7 +122,7 @@ namespace Ski.Tests.Sim
             var session = new SkiSession(ground) { SizePct = 25 };
             session.Drop("Course");
             var up = session.WorldPosition();
-            var far = (session.BaseRadius + .5) / JsMath.Hypot(up.X, up.Z);
+            var far = (session.BaseRadius + .5) / Maths.Hypot(up.X, up.Z);
             session.Spawn(up.X * far, up.Z * far, null, 0);
             session.Frame(1 / 60.0, default, 0, 0);
             Assert.That(session.Finished, "past the bottom");
@@ -139,7 +139,7 @@ namespace Ski.Tests.Sim
         public void CragsKeepOffTheCoursesAndTheDropFans(double seed)
         {
             var (w, _) = Dressed(seed);
-            var starts = KeepClear.Starts(w, KeepClear.WebViews(seed));
+            var starts = KeepClear.Starts(w, KeepClear.BaselineViews(seed));
             foreach (var c in w.Crags)
                 foreach (var p in c.Pieces)
                     for (var k = 0; k < 16; k++)

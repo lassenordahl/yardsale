@@ -5,12 +5,12 @@ using Ski.Sim.Paint;
 namespace Ski.Sim.World
 {
     /// <summary>
-    /// debris.mjs: what pokes out of the snow between the trees: buried spruce tops (forest trees sunk to their
+    /// What pokes out of the snow between the trees: buried spruce tops (forest trees sunk to their
     /// crowns), dead branches, willow brush and fallen logs. None of it is solid to a skier.
     /// </summary>
     public static class Debris
     {
-        /// <summary>debris.mjs's three kinds, then the fine litter (playtest 2, not in the web): twigs, sprigs of brush
+        /// <summary>Twigs, sprigs of brush
         /// and dark specks of needles and bark, drawn only.</summary>
         public enum Kind { Stick, Shrub, Log, Twig, Sprig, Speck }
         /// <summary>Fine: one of the fine litter, which throws no wash.</summary>
@@ -40,18 +40,18 @@ namespace Ski.Sim.World
                 for (var i = -n; i < n; i++)
                 {
                     double x = (i + .15 + .7 * Hash(i, j, 1)) * cell, z = (j + .15 + .7 * Hash(i, j, 2)) * cell;
-                    if (JsMath.Hypot(x, z) < 1.4) continue;
+                    if (Maths.Hypot(x, z) < 1.4) continue;
                     var drift = .5 + .25 * Math.Sin(.83 * x + Math.Cos(.61 * z)) + .25 * Math.Sin(1.37 * z - .7 * x + 2.0);
                     if (Hash(i, j, 3) > .05 + .42 * drift * drift) continue;
                     if (cover(x, z) < .03 || closed(x, z)) continue;
                     const double e = .07;
                     var y = surface(x, z);
                     double dx = (surface(x + e, z) - surface(x - e, z)) / (2 * e), dz = (surface(x, z + e) - surface(x, z - e)) / (2 * e);
-                    if (JsMath.Hypot(dx, dz) > 1.15) continue;
+                    if (Maths.Hypot(dx, dz) > 1.15) continue;
                     double pick = Hash(i, j, 4), u = Hash(i, j, 5), yaw = 2 * Math.PI * Hash(i, j, 6);
                     if (pick < .4)
                     {
-                        var light = Math.Min(1, .4 + .55 * Math.Max(0, (-.9 * dx + .81 + .44 * dz) / JsMath.Hypot(dx, 1, dz)));
+                        var light = Math.Min(1, .4 + .55 * Math.Max(0, (-.9 * dx + .81 + .44 * dz) / Maths.Hypot(dx, 1, dz)));
                         var site = Trees.Site(x, y, z, .3, yaw, light, dx, dz);
                         if (site.Form == TreeForm.Larch) site.Form = TreeForm.Young;
                         site.H = .24 + .14 * u;
@@ -111,7 +111,7 @@ namespace Ski.Sim.World
                 for (var i = -n; i < n; i++)
                 {
                     double x = (i + .1 + .8 * Hash(i, j, 21)) * cell, z = (j + .1 + .8 * Hash(i, j, 22)) * cell;
-                    if (JsMath.Hypot(x, z) < 1.4) continue;
+                    if (Maths.Hypot(x, z) < 1.4) continue;
                     var forest = woods.At(x, z);
                     var chance = .018 + .42 * forest;
                     if (powderDepth != null) chance *= 1 - .92 * Smooth(.42, .62, powderDepth(x, z));
@@ -121,7 +121,7 @@ namespace Ski.Sim.World
                     const double e = .05;
                     var y = surface(x, z);
                     double dx = (surface(x + e, z) - surface(x - e, z)) / (2 * e), dz = (surface(x, z + e) - surface(x, z - e)) / (2 * e);
-                    if (JsMath.Hypot(dx, dz) > 1.15) continue;
+                    if (Maths.Hypot(dx, dz) > 1.15) continue;
                     double pick = Hash(i, j, 24), u = Hash(i, j, 25);
                     // Under the trees it is mostly needles and twigs; out in the open, the odd sprig of brush.
                     var kind = pick < .3 + .2 * forest ? Kind.Speck : pick < .62 + .15 * forest ? Kind.Twig : Kind.Sprig;
@@ -140,7 +140,7 @@ namespace Ski.Sim.World
         {
             var mesh = new Painted { Name = "debris/" + Names[(int)kind] + "/" + variant };
             var seed = 7000 * (variant + 1) + (int)kind;
-            double Rand() => (uint)(seed = JsMath.Imul(seed, 1664525) + 1013904223) / 4294967296.0;
+            double Rand() => (uint)(seed = Maths.Imul(seed, 1664525) + 1013904223) / 4294967296.0;
             uint Choose(uint[] a) => a[(int)Math.Floor(Rand() * a.Length)];
             int Vertex(double x, double y, double z, uint ink)
             {
@@ -153,7 +153,7 @@ namespace Ski.Sim.World
             // A thin three-sided rod from a to b, tapering, its foot under the snow.
             void Rod(double ax, double ay, double az, double bx, double by, double bz, double w, uint ink)
             {
-                double lx = bx - ax, lz = bz - az, l = Math.Max(1e-6, JsMath.Hypot(lx, lz));
+                double lx = bx - ax, lz = bz - az, l = Math.Max(1e-6, Maths.Hypot(lx, lz));
                 double sx = -lz / l * w, sz = lx / l * w;
                 int a0 = Vertex(ax + sx, ay, az + sz, ink), a1 = Vertex(ax - sx, ay, az - sz, ink), a2 = Vertex(ax, ay + w * 1.4, az, ink);
                 int b0 = Vertex(bx + sx * .4, by, bz + sz * .4, ink), b1 = Vertex(bx - sx * .4, by, bz - sz * .4, ink), b2 = Vertex(bx, by + w * .6, bz, ink);
@@ -211,13 +211,13 @@ namespace Ski.Sim.World
             return mesh;
         }
 
-        /// <summary>The painted piece for a kind and variant, in its own frame (debris.mjs stick, shrub, log).</summary>
+        /// <summary>The painted piece for a kind and variant, in its own frame.</summary>
         public static Painted Piece(Kind kind, int variant)
         {
             if (kind >= Kind.Twig) return FinePiece(kind, variant);
             var mesh = new Painted { Name = "debris/" + Names[(int)kind] + "/" + variant };
             var seed = 1000 * (variant + 1) + Names[(int)kind].Length;
-            double Rand() => (uint)(seed = JsMath.Imul(seed, 1664525) + 1013904223) / 4294967296.0;
+            double Rand() => (uint)(seed = Maths.Imul(seed, 1664525) + 1013904223) / 4294967296.0;
             double Jitter(double a) => (2 * Rand() - 1) * a;
             uint Choose(uint[] a) => a[(int)Math.Floor(Rand() * a.Length)];
             var brush = new Brush(Jitter, mesh.Pos, mesh.Rgb, mesh.Idx);
@@ -272,7 +272,7 @@ namespace Ski.Sim.World
         }
 
         /// <summary>The placement matrix (row-major 3x4) for an item: yaw and scale, then a shear so the foot follows
-        /// the slope, then translate (debris.mjs place). three's makeRotationY(yaw).scale(s) premultiplied by the shear.</summary>
+        /// the slope, then translate. The shear goes on last.</summary>
         public static void Place(in Item it, double yaw, double scale, double sy, double[] m)
         {
             double c = Math.Cos(yaw), s = Math.Sin(yaw);

@@ -100,7 +100,7 @@ namespace Ski.Tests.Sim
                     Assert.AreEqual(1, Math.Sqrt(light.x * light.x + light.y * light.y + light.z * light.z), 1e-6, where);
                     Assert.That(light.x * nx + light.y * ny + light.z * nz, Is.GreaterThan(SkierShadow.Graze - 1e-6), where);
                     var (fx, fz) = SkierShadow.Lands(.2, snow(.2, -.3), -.3, light, snow);
-                    Assert.AreEqual(0, JsMath.Hypot(fx - .2, fz + .3) / M, 1e-6, "the feet are on their shadow, " + where);
+                    Assert.AreEqual(0, Maths.Hypot(fx - .2, fz + .3) / M, 1e-6, "the feet are on their shadow, " + where);
                     // A head 1.7 m out from the snow: about a body's length away along it, and on the snow.
                     double hx = .2 + nx * 1.7 * M, hy = snow(.2, -.3) + ny * 1.7 * M, hz = -.3 + nz * 1.7 * M;
                     var (sx, sz) = SkierShadow.Lands(hx, hy, hz, light, snow);
@@ -141,7 +141,7 @@ namespace Ski.Tests.Sim
             Assert.That(second - notch, Is.InRange(1, high - notch));
             // Hands off and linked turns get down clean. Turned hard to a side and let go, there is rock to be seen and
             // steered round, but not for the first three seconds.
-            // On the mountain the game is played on: the summit of the web's is no longer skied.
+            // On the mountain the game is played on: the summit of the baseline's is no longer skied.
             ground = RangeWorld.Ground(true);
             foreach (var script in new[] { "none", "left", "right", "linked" })
             {
@@ -190,22 +190,22 @@ namespace Ski.Tests.Sim
         [Test]
         public void KickersAreBiggerAndCarryTheSponsor()
         {
-            var w = WorldParityTests.Build(178, out _);
+            var w = WorldGoldenTests.Build(178, out _);
             foreach (var ramp in w.Ramps)
             {
                 Assert.AreEqual(Ramps.Bigger, ramp.Size);
-                var web = new RampSite { X = ramp.X, Z = ramp.Z, Dx = ramp.Dx, Dz = ramp.Dz, Grade = ramp.Grade, Y = ramp.Y, LipGrade = ramp.LipGrade, Bed = ramp.Bed };
+                var baseline = new RampSite { X = ramp.X, Z = ramp.Z, Dx = ramp.Dx, Dz = ramp.Dz, Grade = ramp.Grade, Y = ramp.Y, LipGrade = ramp.LipGrade, Bed = ramp.Bed };
                 double Lip(RampSite r) => Ramps.DeckOf(r, 0, 0, r.Y - 1).Y - r.Y;
                 double Slope(RampSite r) => (Ramps.DeckOf(r, 0, 0, r.Y - 1).Y - Ramps.DeckOf(r, -.01, 0, r.Y - 1).Y) / .01;
-                // Until playtest 15 they were the web's shape, only bigger: "they don't have as much of a swing up as I want".
-                Assert.Greater(Lip(ramp) / Lip(web), 1.6, "taller");
+                // Until playtest 15 they were the baseline's shape, only bigger: "they don't have as much of a swing up as I want".
+                Assert.Greater(Lip(ramp) / Lip(baseline), 1.6, "taller");
                 Assert.AreEqual(Ramps.Up(ramp.LipGrade ?? ramp.Grade), Slope(ramp), .1, "and its lip points up");
             }
             Assert.AreEqual(2 * w.Ramps.Count, w.Sponsor.Flags.Idx.Count / (4 * 4 * 6), "a flag either side of every lip");
             Assert.That(w.Sponsor.CanAt.Count, Is.GreaterThan(0), "and a can somewhere");
             Console.WriteLine($"{w.Ramps.Count} kickers, {w.Sponsor.CanAt.Count} cans");
             foreach (var (x, z) in w.Sponsor.CanAt)
-                foreach (var t in w.Trees) Assert.That(JsMath.Hypot(t.X - x, t.Z - z), Is.GreaterThan(SponsorPaint.CanRadius), "no can in a tree");
+                foreach (var t in w.Trees) Assert.That(Maths.Hypot(t.X - x, t.Z - z), Is.GreaterThan(SponsorPaint.CanRadius), "no can in a tree");
         }
     }
 }

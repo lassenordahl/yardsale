@@ -7,7 +7,7 @@ using static Ski.Sim.Ride.Strips;
 
 namespace Ski.Tests.Sim
 {
-    /// <summary>scripts/ski-ride.test.mjs: what must stay true of the rider however the feel numbers are tuned.</summary>
+    /// <summary>What must stay true of the rider however the feel numbers are tuned.</summary>
     public sealed class RideTests
     {
         const double DEG = Math.PI / 180;
@@ -217,7 +217,7 @@ namespace Ski.Tests.Sim
             var pushed = false;
             var poled = R(Plane(0), 0.7, (_, _) => pushed ? default : (pushed = true) ? new RideInput { Pole = true } : default, feel: noSkate, speed: 0.5).S.Speed;
             Assert.That(poled > still + 1.5, $"poled {poled} vs {still}");
-            // The web throws on any rock (15° here); the port skids down flatter rock (RockSkid), so the throw is on steep rock.
+            // The baseline throws on any rock (15° here); the game skids down flatter rock (RockSkid), so the throw is on steep rock.
             var rocky = new Profile(z => -z * Math.Tan(45 * DEG), snowAt: (_, z) => new SnowAt(0.05, 1, 0, 0, z > 40 ? 1 : 0));
             var crash = R(rocky, 20).Log.Find(RideEvent.Crash);
             Assert.That(crash != null && crash.Reason == "rock" && crash.Yardsale, crash?.ToString());

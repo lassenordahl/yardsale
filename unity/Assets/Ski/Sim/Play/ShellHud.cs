@@ -4,7 +4,7 @@ using Ski.Sim.Ride;
 namespace Ski.Sim.Play
 {
     /// <summary>
-    /// view.js updateHud, engine-free: what the HUD line, the hike hint, the trick name and the wipeout or finish card
+    /// What the HUD line, the hike hint, the trick name and the wipeout or finish card
     /// say, every 90 ms. Each text is rebuilt only when what it shows changed (a version number says so), so a HUD that
     /// is not changing makes no garbage. The adapter (SkiHud) copies the texts into its labels.
     /// </summary>
@@ -12,7 +12,7 @@ namespace Ski.Sim.Play
     {
         public enum CardKind { None, Wipeout, Finish }
 
-        /// <summary>On a phone the hints speak of thumbs (view.js PHONE).</summary>
+        /// <summary>On a phone the hints speak of thumbs.</summary>
         public bool Phone;
 
         public string Top { get; private set; } = "";
@@ -22,7 +22,7 @@ namespace Ski.Sim.Play
         public CardKind Card { get; private set; }
         public string CardTitle { get; private set; } = "";
         public string CardText { get; private set; } = "";
-        /// <summary>When the card came up (view.js wipeoutShownAt / finishedAt), seconds.</summary>
+        /// <summary>When the card came up, seconds.</summary>
         public double CardAt { get; private set; }
 
         /// <summary>The line's parts, for a HUD that draws them its own way (the phone's): km/h, the snow (SnowName), tuck 1
@@ -42,7 +42,7 @@ namespace Ski.Sim.Play
         public const long NoLeft = long.MinValue;
 
         /// <summary>How far down the mountain a place is: 0 the summit, 1 the bottom (the phone's height line).</summary>
-        public static double Down(double x, double z, double baseRadius) => Math.Min(1, JsMath.Hypot(x, z) / Math.Max(1e-9, baseRadius));
+        public static double Down(double x, double z, double baseRadius) => Math.Min(1, Maths.Hypot(x, z) / Math.Max(1e-9, baseRadius));
 
         double last = double.NegativeInfinity, slowSince;
         long kmh = long.MinValue, metres, left;
@@ -50,14 +50,14 @@ namespace Ski.Sim.Play
 
         static readonly string[] SnowNames = { "powder", "deep powder", "groomed", "ice", "rock" };
 
-        /// <summary>skier.mjs telemetry().snowType, as an index into the names.</summary>
+        /// <summary>The kind of snow, as an index into the names.</summary>
         public static int SnowKind(in SnowAt snow) =>
             snow.Rock != 0 ? 4 : snow.Ice != 0 ? 3 : snow.Firm > 0.6 ? 2 : snow.Depth > 0.3 ? 1 : 0;
 
         public static string SnowName(int kind) => SnowNames[kind];
 
         /// <param name="now">Seconds, real time.</param>
-        /// <returns>Whether it looked (every 90 ms, as the web does).</returns>
+        /// <returns>Whether it looked (every 90 ms).</returns>
         public bool Update(SkiSession s, double now)
         {
             if (now - last < .09) return false;
@@ -70,10 +70,10 @@ namespace Ski.Sim.Play
 
             // The line: speed · snow · tags · distance · to the bottom.
             var wp = s.WorldPosition();
-            var nowKmh = (long)JsMath.Round(st.Speed * 3.6 * s.Rider.Feel.HudScale);
-            var nowMetres = (long)JsMath.Round(s.DistanceM);
+            var nowKmh = (long)Maths.Round(st.Speed * 3.6 * s.Rider.Feel.HudScale);
+            var nowMetres = (long)Maths.Round(s.DistanceM);
             var baseLeftM = s.LeftM(wp.X, wp.Z);
-            var nowLeft = baseLeftM > 0 ? (long)(JsMath.Round(baseLeftM / 10) * 10) : NoLeft;
+            var nowLeft = baseLeftM > 0 ? (long)(Maths.Round(baseLeftM / 10) * 10) : NoLeft;
             var nowSnow = SnowKind(st.Snow);
             var nowTags = (st.Tuck > .5 ? 1 : 0) | (airborne ? 2 : 0) | (hiking ? 4 : 0)
                 | (st.LockT > 0 ? 8 : st.Stumble > 0 ? 16 : st.Wobble > .35 ? 32 : 0);
@@ -97,7 +97,7 @@ namespace Ski.Sim.Play
                 HikeVersion++;
             }
 
-            // skier.mjs telemetry().trick: shown 2.2 s, not while down.
+            // Shown 2.2 s, not while down.
             var trick = s.Trick != null && s.Clock - s.TrickAt < 2.2 && !wiped ? s.Trick : null;
             if (!ReferenceEquals(trick, Trick))
             {
@@ -118,14 +118,14 @@ namespace Ski.Sim.Play
                 else if (card == CardKind.Finish)
                 {
                     CardTitle = "Bottom of the mountain";
-                    CardText = $"{s.RunClock()} · {JsMath.Round(s.DistanceM / 10) * 10} m";
+                    CardText = $"{s.RunClock()} · {Maths.Round(s.DistanceM / 10) * 10} m";
                 }
                 CardVersion++;
             }
             return true;
         }
 
-        /// <summary>view.js: <c>`${kmh} km/h · ${tags.join(' · ')} · ${m} m · ↓ ${left} m to the bottom`</c>.</summary>
+        /// <summary>Speed, tags, height, metres to the bottom.</summary>
         public static string TopLine(long kmh, string snow, int tags, long metres, long left)
         {
             var t = snow;

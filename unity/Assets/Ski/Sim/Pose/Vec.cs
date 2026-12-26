@@ -2,7 +2,7 @@ using System;
 
 namespace Ski.Sim.Pose
 {
-    /// <summary>three.js Vector3 as a value type, with its arithmetic (length is the square root of the sum).</summary>
+    /// <summary>Vector3 as a value type, with its arithmetic (length is the square root of the sum).</summary>
     public struct Vec
     {
         public double X, Y, Z;
@@ -36,14 +36,14 @@ namespace Ski.Sim.Pose
         public override string ToString() => $"({X}, {Y}, {Z})";
     }
 
-    /// <summary>three.js Quaternion as a value type: multiply, invert (conjugate), slerp, setFromRotationMatrix.</summary>
+    /// <summary>Multiply, invert (conjugate), slerp, setFromRotationMatrix.</summary>
     public struct Quat
     {
         public double X, Y, Z, W;
         public Quat(double x, double y, double z, double w) { X = x; Y = y; Z = z; W = w; }
         public static readonly Quat Identity = new(0, 0, 0, 1);
 
-        /// <summary>a.multiply(b): a then b in three's order (a * b).</summary>
+        /// <summary>a.multiply(b): a then b (a * b).</summary>
         public static Quat operator *(Quat a, Quat b) => new(
             a.X * b.W + a.W * b.X + a.Y * b.Z - a.Z * b.Y,
             a.Y * b.W + a.W * b.Y + a.Z * b.X - a.X * b.Z,

@@ -14,12 +14,12 @@ using Tree = Ski.Sim.World.Tree;
 namespace Ski.Game
 {
     /// <summary>
-    /// The forest (trees.mjs plantBatches): six forms, each with a near and a far level, plus the snow pocket round
+    /// The forest: six forms, each with a near and a far level, plus the snow pocket round
     /// every trunk. Every frame the trees in view are written into one GPU buffer per batch (no allocation) and each
-    /// batch is one instanced draw that reads its trees from that buffer. The web tests every tree's crown sphere
+    /// batch is one instanced draw that reads its trees from that buffer. It tests every tree's crown sphere
     /// against the frustum; here the groves are first sorted into square cells of the mountain (rebuilt only when a
     /// grove comes or goes), and only the trees of cells whose box is in view are tested one by one.
-    /// Beyond the web: a form comes in a few different trees (WildTrees), and the trees that hide the skier turn see-through
+    /// A form comes in a few different trees (WildTrees), and the trees that hide the skier turn see-through
     /// (<see cref="TreeFade"/>): the stump stays in its batch and the rest goes to a blended one.
     /// </summary>
     public sealed class Forest : MonoBehaviour
@@ -107,7 +107,7 @@ namespace Ski.Game
             {
                 var material = new Material(canopy) { name = "Canopy " + (TreeForm)f };
                 material.SetFloat("_Larch", (TreeForm)f == TreeForm.Larch ? 1 : 0);
-                var painted = style != TreeStyle.Web || (TreeForm)f == TreeForm.Aspen;
+                var painted = style != TreeStyle.Baseline || (TreeForm)f == TreeForm.Aspen;
                 material.SetFloat("_Painted", painted ? 1 : 0);
                 material.SetFloat("_CullMode", painted ? 0 : 2);
                 material.SetFloat("_Sway", style == TreeStyle.Wild ? 1 : 0);
@@ -180,14 +180,14 @@ namespace Ski.Game
             mesh.SetUVs(2, lowNor);
             mesh.SetUVs(3, lowPaint);
             mesh.SetUVs(4, extra);
-            // The tree is drawn in the mountain's frame (the shader mirrors it into the scene), so three's winding stands.
+            // The tree is drawn in the mountain's frame (the shader mirrors it into the scene), so the winding stands.
             mesh.SetTriangles(shape.Idx, 0, false);
             mesh.bounds = new Bounds(Vector3.zero, Vector3.one * 100000);
             mesh.UploadMeshData(true);
             return mesh;
         }
 
-        /// <summary>trees.mjs pocket: four scalloped rings of 14.</summary>
+        /// <summary>Four scalloped rings of 14.</summary>
         static Mesh PocketMesh()
         {
             var position = new List<Vector3>();
@@ -234,7 +234,7 @@ namespace Ski.Game
                 for (var k = cell.Start; k < cell.Start + cell.Count; k++)
                 {
                     ref var t = ref flat[k];
-                    // trees.mjs: a sphere round the crown, in view, then which level by distance over height.
+                    // A sphere round the crown, in view, then which level by distance over height.
                     double cx = t.X, cy = t.Y + .45 * t.H, cz = t.Z, r = .7 * t.H;
                     var centre = new Vector3(Units.SceneX(cx), Units.SceneY(cy), Units.SceneZ(cz));
                     var radius = (float)(r / Units.Metre);

@@ -3,7 +3,7 @@ using System;
 namespace Ski.Sim.Look
 {
     /// <summary>
-    /// skier-shadow.mjs: the skier's own shadow, cast along the sun onto the snow. The figure is drawn as a silhouette
+    /// The skier's own shadow, cast along the sun onto the snow. The figure is drawn as a silhouette
     /// from the sun into a small texture (the adapter's job); this is where that light lands, the patch of ground it is
     /// drawn on and how soft and strong it is. Mountain units.
     /// </summary>
@@ -14,7 +14,7 @@ namespace Ski.Sim.Look
         /// <summary>The silhouette covers 4 m (skis, poles and a spread-out fall): half its side, in metres.</summary>
         public const double HalfM = 2.0, CellM = 0.42;
 
-        /// <summary>The unit vector toward the sun (world.mjs's key light, which the shadow is cast along).</summary>
+        /// <summary>The unit vector toward the sun.</summary>
         public static (double x, double y, double z) Light
         {
             get
@@ -89,7 +89,7 @@ namespace Ski.Sim.Look
         public static (int ix, int iz) PatchOrigin(double gx, double gz, double metre)
         {
             var cell = CellM * metre;
-            return ((int)JsMath.Round(gx / cell) - Cells / 2, (int)JsMath.Round(gz / cell) - Cells / 2);
+            return ((int)Maths.Round(gx / cell) - Cells / 2, (int)Maths.Round(gz / cell) - Cells / 2);
         }
 
         /// <summary>Sharp where the skis touch, softer and a little fainter the further it has fallen. above: metres of air.</summary>
@@ -101,7 +101,7 @@ namespace Ski.Sim.Look
     }
 
     /// <summary>
-    /// The uphill chevrons (world.mjs's ground shader, view.js's rider uniform): where the skier is and which way they
+    /// The uphill chevrons: where the skier is and which way they
     /// are going, for the ground to point up the snow ahead that climbs that way. All zero when nobody is skiing.
     /// </summary>
     public static class Chevrons
@@ -109,11 +109,11 @@ namespace Ski.Sim.Look
         public static (double x, double z, double dx, double dz) Rider(double wpX, double wpZ, double vx, double vz, double yaw, bool wipedOut)
         {
             if (wipedOut) return (0, 0, 0, 0);
-            var vh = JsMath.Hypot(vx, vz);
+            var vh = Maths.Hypot(vx, vz);
             return vh > 1.2 ? (wpX, wpZ, vx / vh, vz / vh) : (wpX, wpZ, Math.Sin(yaw), Math.Cos(yaw));
         }
 
-        /// <summary>view.js riderTime: seconds, wrapped at 1000 so a float keeps its precision.</summary>
+        /// <summary>Seconds, wrapped at 1000 so a float keeps its precision.</summary>
         public static double Time(double seconds) => seconds % 1000;
     }
 }

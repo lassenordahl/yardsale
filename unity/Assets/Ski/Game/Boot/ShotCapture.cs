@@ -101,11 +101,11 @@ namespace Ski.Game
             }
             var start = Time.realtimeSinceStartup;
             while (!game.Ready && Time.realtimeSinceStartup - start < 200) yield return null;
-            // Closer than the web's default chase (11 units) so the skier is more than a speck.
+            // Closer than the baseline's default chase (11 units) so the skier is more than a speck.
             // -ski-cam-dist (mountain units), -ski-cam-tilt, -ski-cam-orbit (degrees) and -ski-frames move it for close looks.
             if (game.Ready)
             {
-                // -ski-drop <landmark>: start there instead of the summit (view.js landmark drops).
+                // -ski-drop <landmark>: start there instead of the summit.
                 var drop = LaunchArgs.Value("-ski-drop", null);
                 if (drop != null) game.Session.Drop(drop);
                 // -ski-tree <m/s>: straight down into the nearest big tree at that speed, to see a tree crash.
@@ -156,7 +156,7 @@ namespace Ski.Game
             {
                 if (g.WaterAt(pond.X, pond.Z, out _) != Ski.Sim.World.Ponds.Water.Open) continue;
                 // From the shore above it, so the body is posed and its ground sampled before the water takes it.
-                double r = Ski.Sim.JsMath.Hypot(pond.X, pond.Z), k = pond.R * 1.4 / r;
+                double r = Ski.Sim.Maths.Hypot(pond.X, pond.Z), k = pond.R * 1.4 / r;
                 game.Session.Spawn(pond.X - pond.X * k, pond.Z - pond.Z * k, System.Math.Atan2(pond.X, pond.Z), 3);
                 game.Chase.Snap(game.Session.WorldPosition());
                 game.Input = new ScriptedSkiInput();

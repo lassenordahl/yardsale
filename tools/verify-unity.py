@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Run one filtered Unity EditMode verification with durable, unique evidence.
 
-A slim port of derailed's verify-unity.py: doctor, a cold `test` through the Unity CLI, a `warm` run in the kept-open
+Doctor, a cold `test` through the Unity CLI, a `warm` run in the kept-open
 batch Editor (tools/warm_editor.py), strict NUnit XML parsing, and `rerun --from` a failed run's manifest.
 Evidence lands in artifacts/tests/<commit>/<stamp>-<label>/ with a manifest.json.
 """

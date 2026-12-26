@@ -19,7 +19,7 @@ namespace Ski.BurstTerrain
         public double T, Q, W, Climate;
     }
 
-    /// <summary>The crowns of one shelved site (winter.mjs capHeight's list), at most seven.</summary>
+    /// <summary>The crowns of one shelved site, at most seven.</summary>
     public unsafe struct CrownSet
     {
         public const int Most = 7;
@@ -28,7 +28,7 @@ namespace Ski.BurstTerrain
     }
 
     /// <summary>
-    /// <see cref="Winter"/> (winter.mjs) as a blittable struct for Burst: the same functions, the same order of
+    /// <see cref="Winter"/> as a blittable struct for Burst: the same functions, the same order of
     /// operations, with the memo caches in a <see cref="WinterCache"/> the caller owns (one per thread) instead of
     /// dictionaries. The managed <see cref="Winter"/> stays the spec; this one is checked against it point for point.
     /// Read-only once built, so one copy serves every thread.
@@ -51,7 +51,7 @@ namespace Ski.BurstTerrain
 
         public double Core => core;
 
-        /// <summary>The land's ridges (<see cref="Massif"/>), 0 segments for the web's cone.</summary>
+        /// <summary>The land's ridges (<see cref="Massif"/>), 0 segments for the baseline's cone.</summary>
         // Addresses rather than pointers: a job may not hold a pointer, and this assembly knows nothing of Unity's attributes.
         long land, landIndex;
         int landCount, landShown;
@@ -63,7 +63,7 @@ namespace Ski.BurstTerrain
 
         public static WinterB Create(double worldSeed, bool ridges = false)
         {
-            var w = new WinterB { WorldSeed = worldSeed, seed = Js.ToInt32(worldSeed) };
+            var w = new WinterB { WorldSeed = worldSeed, seed = MathsB.ToInt32(worldSeed) };
             if (ridges)
             {
                 var (table, index, count, shown) = LandTables.Of(worldSeed);
@@ -83,7 +83,7 @@ namespace Ski.BurstTerrain
             return w;
         }
 
-        // ---- winter(): hash, noise, fbm, original ----
+        // ---- hash, noise, fbm, original ----
 
         public double H32(int i, int j, int o)
         {
@@ -98,7 +98,7 @@ namespace Ski.BurstTerrain
         public double Noise(double x, double y, int o)
         {
             double i = Math.Floor(x), j = Math.Floor(y), fx = x - i, fy = y - j, u = fx * fx * (3 - 2 * fx), v = fy * fy * (3 - 2 * fy);
-            int ii = Js.ToInt32(i), jj = Js.ToInt32(j), i1 = Js.ToInt32(i + 1), j1 = Js.ToInt32(j + 1);
+            int ii = MathsB.ToInt32(i), jj = MathsB.ToInt32(j), i1 = MathsB.ToInt32(i + 1), j1 = MathsB.ToInt32(j + 1);
             double a = H32(ii, jj, o), b = H32(i1, jj, o), c = H32(ii, j1, o), d = H32(i1, j1, o);
             return a + (b - a) * u + (c - a) * v + (a - b - c + d) * u * v;
         }
@@ -112,19 +112,19 @@ namespace Ski.BurstTerrain
 
         public double Original(double x, double z)
         {
-            double r = Js.Hypot(x, z) / GRadius, shape = r < 1 ? Js.Pow(1 - r, GSharp) : 0;
+            double r = MathsB.Hypot(x, z) / GRadius, shape = r < 1 ? MathsB.Pow(1 - r, GSharp) : 0;
             var h = GHeight * shape * (1 + GRough * Fbm(x * GScale + 7.3, z * GScale - 2.1));
-            h = Js.Max(0, h);
+            h = MathsB.Max(0, h);
             return h;
         }
 
         internal static double Ease(double v)
         {
-            var t = Js.Min(1, Js.Max(0, v));
+            var t = MathsB.Min(1, MathsB.Max(0, v));
             return t * t * (3 - 2 * t);
         }
 
-        static double G(double n) => Js.Exp(-n * n);
+        static double G(double n) => MathsB.Exp(-n * n);
 
         // ---- extendSurface ----
 
@@ -180,7 +180,7 @@ namespace Ski.BurstTerrain
             var id = variant ? Relative(type) : type;
             var d = 8 + 7 * band + ((useed & 255) / 255.0 - .5) * .7;
             var angle = axes[root] + (axes[next] + (next != 0 ? 0 : Math.PI * 2) - axes[root]) * fork / count;
-            double sn = Js.Cos(angle), c = Js.Sin(angle), u = (((useed >> 8) & 255) / 255.0 - .5) * .84;
+            double sn = MathsB.Cos(angle), c = MathsB.Sin(angle), u = (((useed >> 8) & 255) / 255.0 - .5) * .84;
             var tilt = (((useed >> 16) & 255) / 255.0 - .5) * .36;
             double x = d * sn + u * c, z = d * c - u * sn;
             var site = new SiteB
@@ -210,28 +210,28 @@ site.Base = FlankAt(x, z, null, 0, true);
         public int Nearby(double x, double z, LocalB* list, ref WinterCache cache)
         {
             var count = 0;
-            var r = Js.Hypot(x, z);
+            var r = MathsB.Hypot(x, z);
             if (r < 2.5) return 0;
-            var a = Js.Atan2(z, x);
+            var a = MathsB.Atan2(z, x);
             if (a < axes[0]) a += Math.PI * 2;
             var root = 0;
             while (root < Roots - 1 && a >= axes[root + 1]) root++;
             var span = (root + 1 < Roots ? axes[root + 1] : axes[0] + Math.PI * 2) - axes[root];
             var f = root + (a - axes[root]) / span;
-            for (var b = (int)Js.Max(0, Math.Ceiling((r - 13.5) / 7)); b <= Math.Floor((r - 2.5) / 7); b++)
+            for (var b = (int)MathsB.Max(0, Math.Ceiling((r - 13.5) / 7)); b <= Math.Floor((r - 2.5) / 7); b++)
             {
-                var center = (int)Js.Round(f * (b + 1));
+                var center = (int)MathsB.Round(f * (b + 1));
                 for (var i = center - 1; i <= center + 1; i++)
                 {
                     var site = SiteAt(b, i, ref cache);
                     double dx = x - site.X, dz = z - site.Z;
-                    var radius = Js.Hypot(dx, dz);
+                    var radius = MathsB.Hypot(dx, dz);
                     if (radius >= 5) continue;
                     var t = (dx * site.S + dz * site.C) / site.Size;
                     var q = (dx * site.C - dz * site.S) / site.Size - site.Tilt * t;
-                    var reach = Js.Min(4.5, 5.25 * site.Size);
-                    var across = Js.Min(3.8, 4.9 * site.Size);
-                    var edge = Js.Hypot(t * site.Size / reach, q * site.Size / across);
+                    var reach = MathsB.Min(4.5, 5.25 * site.Size);
+                    var across = MathsB.Min(3.8, 4.9 * site.Size);
+                    var edge = MathsB.Hypot(t * site.Size / reach, q * site.Size / across);
                     var w = Ease((1 - edge) / .71) * Ease((5 - radius) / 1.4);
                     if (count == MostLocals) return count; // cannot happen: two bands of three
                     list[count++] = new LocalB { Site = site, T = t, Q = q, W = w, Climate = Ease((5 - radius) / 3.8) };
@@ -243,7 +243,7 @@ site.Base = FlankAt(x, z, null, 0, true);
         double Local(in SiteB site, double a, double b) => Fbm(a + (site.Seed & 65535), b + (site.Seed >> 16));
 
         static double BlendMax(double a, double b, double k) =>
-            Js.Max(a, b) + k * .25 * Js.Square(Js.Max(0, 1 - Math.Abs(a - b) / k));
+            MathsB.Max(a, b) + k * .25 * MathsB.Square(MathsB.Max(0, 1 - Math.Abs(a - b) / k));
 
         // [cx, cy, rx, ry, H]
         static readonly double[] pillowMounds =
@@ -271,24 +271,24 @@ site.Base = FlankAt(x, z, null, 0, true);
             const double crest = 0;
             double v = q - .28 * n, fine = .12 * n + .055 * jag;
             var cross = q + .26 * warp + .14 * n;
-            var snow = -.084 * q * q + .105 * Js.Sin(1.75 * q + .42 * t) + .06 * n + .02 * jag;
+            var snow = -.084 * q * q + .105 * MathsB.Sin(1.75 * q + .42 * t) + .06 * n + .02 * jag;
             double h = 0;
             switch (site.Id)
             {
                 case 1:
                 {
-                    var l = q - .39 * Js.Sin(t * 1.1) - .23 * warp - .14 * n;
+                    var l = q - .39 * MathsB.Sin(t * 1.1) - .23 * warp - .14 * n;
                     h = crest + .22 - (l < 0 ? -.94 * l : .38 * l + .12 * l * l) + .12 * rock + Ease(-l) * (.23 * spur + .18 * jag) + .13 * G(l / .39);
                     break;
                 }
                 case 2:
-                    h = snow + .12 * Local(site, q * .36 + .08 * t, d * .15) + .055 * Js.Sin(q * 2.15 + .55 * t + .6 * warp);
+                    h = snow + .12 * Local(site, q * .36 + .08 * t, d * .15) + .055 * MathsB.Sin(q * 2.15 + .55 * t + .6 * warp);
                     break;
                 case 3:
                 {
-                    double w = 1.16 + .32 * Local(site, d * .5, 3) + .35 * Ease(t / 2), l = q - .42 * Js.Sin(t * .91) + .11 * warp;
+                    double w = 1.16 + .32 * Local(site, d * .5, 3) + .35 * Ease(t / 2), l = q - .42 * MathsB.Sin(t * .91) + .11 * warp;
                     var wall = Ease((Math.Abs(l) - .36 * w) / (1.22 * w));
-                    h = snow - .56 + wall * (1.21 + .25 * rock + .12 * spur + .19 * Js.Sign(l)) * G((t - .23 * l) / 3.27) + .05 * jag * wall;
+                    h = snow - .56 + wall * (1.21 + .25 * rock + .12 * spur + .19 * MathsB.Sign(l)) * G((t - .23 * l) / 3.27) + .05 * jag * wall;
                     break;
                 }
                 case 4:
@@ -298,7 +298,7 @@ site.Base = FlankAt(x, z, null, 0, true);
                     {
                         double cx = pillowMounds[k], cy = pillowMounds[k + 1], rx = pillowMounds[k + 2], ry = pillowMounds[k + 3], H = pillowMounds[k + 4];
                         double dx = (cross - cx + .11 * t) / rx, dy = (t - cy + .16 * n) / ry;
-                        mound = BlendMax(mound, 1.13 * H * Js.Exp(-1.18 * dx * dx - dy * dy * (dy > 0 ? 3.6 : 1.25)), .056);
+                        mound = BlendMax(mound, 1.13 * H * MathsB.Exp(-1.18 * dx * dx - dy * dy * (dy > 0 ? 3.6 : 1.25)), .056);
                     }
                     double cap = 0;
                     for (var k = 0; k < pillowCaps.Length; k += 5)
@@ -312,7 +312,7 @@ site.Base = FlankAt(x, z, null, 0, true);
                 }
                 case 5:
                 {
-                    var l = t + .27 * rock + .24 * Js.Sin(1.9 * q) + .09 * jag + .16;
+                    var l = t + .27 * rock + .24 * MathsB.Sin(1.9 * q) + .09 * jag + .16;
                     var cap = G((q + .26 * l) / 2.03);
                     h = snow + cap * (.11 * G(l / 1.23) - .22 * Ease((l + .04) / .08) * G(l / .87) + .04 * jag * G(l / .15)) + .08 * G((l - .78) / .57);
                     break;
@@ -320,8 +320,8 @@ site.Base = FlankAt(x, z, null, 0, true);
                 case 6:
                 {
                     double fork = Ease((t + 2.68) / 3.68), axis = q + .16 * t - .14 * n;
-                    var left = axis + 1.88 * fork + .12 * Js.Sin(1.4 * t);
-                    var right = axis - 1.63 * fork - .15 * Js.Sin(.86 * t);
+                    var left = axis + 1.88 * fork + .12 * MathsB.Sin(1.4 * t);
+                    var right = axis - 1.63 * fork - .15 * MathsB.Sin(.86 * t);
                     var a = 1.19 * G(left / (.68 + .24 * fork));
                     var b = 1.02 * G(right / (.94 + .08 * fork)) * G((t - .53) / 2.12);
                     h = crest - .56 - .058 * q * q + BlendMax(a, b, .51) + .42 * G((t - .1) / 1.08) + .12 * G((t + 1) / .85) * G(q / .8) + fine + .1 * rock + .13 * spur * Ease(Math.Abs(q));
@@ -329,16 +329,16 @@ site.Base = FlankAt(x, z, null, 0, true);
                 }
                 case 7:
                 {
-                    var l = (cross - .96 * Js.Sin(t * .88)) / (.78 + .38 * Ease(Math.Abs(t) / 2));
+                    var l = (cross - .96 * MathsB.Sin(t * .88)) / (.78 + .38 * Ease(Math.Abs(t) / 2));
                     h = snow + .11 - .91 * G(l) * G(t / 2.74) + .14 * rock * Ease(Math.Abs(l));
                     break;
                 }
                 case 8:
                 {
-                    var axis = q + .23 * t - .13 * Js.Sin(.92 * t);
+                    var axis = q + .23 * t - .13 * MathsB.Sin(.92 * t);
                     var span = 1.99 + .4 * Ease((t + 1.9) / 2.5);
                     var l = axis / span;
-                    var radius = Js.Hypot(l, Js.Min(0, t - .27 + .16 * axis) / 2.16);
+                    var radius = MathsB.Hypot(l, MathsB.Min(0, t - .27 + .16 * axis) / 2.16);
                     var arch = G((radius - 1 + .044 * warp) / .45);
                     var walls = Ease((3.25 - t - .32 * axis) / 3.3);
                     var floor = -.51 * Ease((t + 2.65) / 2.54) + .29 * l * l;
@@ -347,13 +347,13 @@ site.Base = FlankAt(x, z, null, 0, true);
                 }
                 case 11:
                 {
-                    var l = t + .34 * Js.Sin(q * 1.82) + .11 * warp + .28 * q;
+                    var l = t + .34 * MathsB.Sin(q * 1.82) + .11 * warp + .28 * q;
                     h = snow + .14 * G(l / (l < 0 ? .93 : .18)) * G((v - .35) / 1.54) + .035 * G(l / (l < 0 ? .21 : .039)) * G(v / .58);
                     break;
                 }
                 case 12:
                 {
-                    var m = Ease((Local(site, q * .48, d * .31) + .31) / .9) * Ease(Math.Abs(q - .57 * Js.Sin(.94 * t)) / 1.23);
+                    var m = Ease((Local(site, q * .48, d * .31) + .31) / .9) * Ease(Math.Abs(q - .57 * MathsB.Sin(.94 * t)) / 1.23);
                     h = snow + m * (.27 + .018 * spur) - .12 + .14 * G((q - 1.78) / .86) * G(t / 1.24);
                     break;
                 }
@@ -375,7 +375,7 @@ site.Base = FlankAt(x, z, null, 0, true);
         // A seeded tree of rays in world space, independent of view direction (built once, managed or not).
         void BuildBranch(double x, double z, double angle, int depth, int key)
         {
-            double dx = Js.Cos(angle), dz = Js.Sin(angle);
+            double dx = MathsB.Cos(angle), dz = MathsB.Sin(angle);
             var k = branches++;
             branchX[k] = x; branchZ[k] = z; branchDx[k] = dx; branchDz[k] = dz; branchPenalty[k] = .12 * depth;
             if (depth == 3) return;
@@ -388,7 +388,7 @@ site.Base = FlankAt(x, z, null, 0, true);
         /// <summary>The surface before landforms (null locals) or with them.</summary>
         double FlankAt(double x, double z, LocalB* locals, int count, bool noLocals)
         {
-            var r = Js.Hypot(x, z);
+            var r = MathsB.Hypot(x, z);
             if (r <= core && landCount == 0) return Original(x, z);
             double warp = Fbm(.24 * x + 4, .24 * z + 7), spur = Fbm(.22 * x - 17, .22 * z + 6);
             var amp = Ease(r / 4);
@@ -399,7 +399,7 @@ site.Base = FlankAt(x, z, null, 0, true);
             {
                 double u = X - branchX[k], v = Z - branchZ[k], along = u * branchDx[k] + v * branchDz[k];
                 var distance = along < 0 ? Math.Sqrt(u * u + v * v) : Math.Abs(u * branchDz[k] - v * branchDx[k]);
-                gap = Js.Min(gap, distance + branchPenalty[k]);
+                gap = MathsB.Min(gap, distance + branchPenalty[k]);
             }
             var rock = Fbm(x * GScale + 7.3, z * GScale - 2.1);
             var detail = 1.3 * warp + .99 * spur + .47 * rock - .65 * Math.Abs(Fbm(X * .61, Z * .61));
@@ -424,10 +424,10 @@ site.Base = FlankAt(x, z, null, 0, true);
                 if (local->W == 0) continue;
                 var change = Landform(local->Site, local->T, local->Q, rock, warp, spur) - flank;
                 var limit = .78 + 1.65 * local->W;
-                delta += rise * local->W * limit * Js.Tanh(change / limit);
+                delta += rise * local->W * limit * MathsB.Tanh(change / limit);
                 total += local->W;
             }
-            return flank + delta / Js.Max(1, total);
+            return flank + delta / MathsB.Max(1, total);
         }
 
         /// <summary>H.grade(x, z).</summary>

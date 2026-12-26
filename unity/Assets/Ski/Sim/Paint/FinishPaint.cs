@@ -6,7 +6,7 @@ using Ski.Sim.World;
 namespace Ski.Sim.Paint
 {
     /// <summary>
-    /// Each race course's finish (beyond the web game): a checkered line across the piste where <see cref="RaceClock"/>
+    /// Each race course's finish: a checkered line across the piste where <see cref="RaceClock"/>
     /// stops the clock, two posts at its ends and a FINISH banner between them. Mountain units, world space.
     /// </summary>
     public sealed class FinishPaint

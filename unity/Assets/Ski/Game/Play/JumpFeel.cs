@@ -9,7 +9,7 @@ using System.Runtime.InteropServices;
 namespace Ski.Game
 {
     /// <summary>
-    /// What the player is given of a jump (beyond the web game): the camera leans in while the crouch charges, is
+    /// What the player is given of a jump: the camera leans in while the crouch charges, is
     /// knocked back at the launch and stays down by the snow in the air (<see cref="ChaseCam"/>). What the hand feels is
     /// <see cref="RideTaps"/>'. Allocation-free.
     /// </summary>

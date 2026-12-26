@@ -9,7 +9,7 @@ using Ski.Sim.World;
 
 namespace Ski.Tests.Sim
 {
-    /// <summary>gates.test.mjs: race gates that fold.</summary>
+    /// <summary>Race gates that fold.</summary>
     public class GatesTests
     {
         const double M = .075;
@@ -23,7 +23,7 @@ namespace Ski.Tests.Sim
             return (course, new Gates(new[] { course }, M, Height));
         }
 
-        static double Tilt(Gates.Pole p) => JsMath.Hypot(p.Tx, p.Tz);
+        static double Tilt(Gates.Pole p) => Maths.Hypot(p.Tx, p.Tz);
 
         static RiderState Skier(Gates.Pole pole, double u = 0, double back = 3, double speed = 15, double edge = 0, double up = 0) => new()
         {

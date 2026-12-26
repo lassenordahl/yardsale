@@ -3,7 +3,7 @@ using Ski.Sim.Snow;
 
 namespace Ski.Tests.Sim
 {
-    /// <summary>snowfield.test.mjs.</summary>
+    /// <summary>The snow that is moved: pressed, piled and kept.</summary>
     public class SnowfieldTests
     {
         static Snowfield Make() => new(0.15, windowTiles: 4);

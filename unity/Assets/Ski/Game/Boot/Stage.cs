@@ -9,7 +9,7 @@ namespace Ski.Game
     {
         static readonly int SkiKey = Shader.PropertyToID("_SkiKey"), SkiSky = Shader.PropertyToID("_SkiSky"), SkiGround = Shader.PropertyToID("_SkiGround");
 
-        /// <summary>The key and hemisphere lights as three has them (sRGB hex, intensity), for the toon paint.</summary>
+        /// <summary>The key and hemisphere lights (sRGB hex, intensity), for the toon paint.</summary>
         public static void SetToonLight(Color key, float keyIntensity, Color sky, Color ground, float hemiIntensity)
         {
             Shader.SetGlobalVector(SkiKey, (Vector4)(key.linear * keyIntensity));
@@ -23,7 +23,7 @@ namespace Ski.Game
         static readonly int SkiWash = Shader.PropertyToID("_SkiWash"), SkiLamps = Shader.PropertyToID("_SkiLamps");
 
         /// <summary>
-        /// The hour the mountain is shown at (lights.mjs, view.js). The sun does not move, as on the web: an hour is the
+        /// The hour the mountain is shown at. The sun does not move: an hour is the
         /// wash over the finished frame and how far up the lamps are. Starts at sunrise, or at the hour last chosen,
         /// or at <c>-ski-time &lt;hour&gt;</c>.
         /// </summary>
@@ -89,7 +89,7 @@ namespace Ski.Game
             var sun = new GameObject("Sun").AddComponent<Light>();
             sun.type = LightType.Directional;
             sun.shadows = LightShadows.Soft;
-            // world.mjs: the key light from (.9, .81, -.44), z mirrored into the scene.
+            // The key light from (.9, .81, -.44), z mirrored into the scene.
             sun.transform.rotation = Quaternion.LookRotation(-new Vector3(0.9f, 0.81f, 0.44f).normalized);
             // ... and its colours for the toon paint: key 0xfff3de x 2.16, hemisphere 0xe0efff over 0x9bb7d7 x 1.65 (linear).
             SetToonLight(new Color32(0xff, 0xf3, 0xde, 0xff), 2.16f, new Color32(0xe0, 0xef, 0xff, 0xff), new Color32(0x9b, 0xb7, 0xd7, 0xff), 1.65f);

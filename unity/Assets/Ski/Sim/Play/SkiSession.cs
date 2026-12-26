@@ -9,7 +9,7 @@ using Ski.Sim.World;
 namespace Ski.Sim.Play
 {
     /// <summary>
-    /// A run on the mountain: skier.mjs's host (spawn, place, step, standUp, worldPosition, nameTrick) and view.js's
+    /// A run on the mountain: the skier's host (spawn, place, step, stand up, name the trick) and the
     /// flow around it (drop at the summit or the beacon, the finish when the skier is <see cref="BaseRadius"/> from
     /// the summit, the lift back up five seconds later, R, B and T). Engine-free; the game drives it once a frame.
     ///
@@ -19,8 +19,8 @@ namespace Ski.Sim.Play
     {
         const double M = Units.Metre;
         public const double BodyHeight = 0.85; // pelvis above the feet, for the camera and the air pivot
-        public const double AnkleHeight = 0.11; // ride/animate.mjs ANKLE_HEIGHT
-        /// <summary>view.js BASE_RADIUS: the run ends this far from the summit (mountain units) at 100%.</summary>
+        public const double AnkleHeight = 0.11;
+        /// <summary>The run ends this far from the summit (mountain units) at 100%.</summary>
         public const double BaseRadiusFull = 100;
         public const double LiftDelay = 5; // seconds at the bottom before the lift
 
@@ -57,26 +57,26 @@ namespace Ski.Sim.Play
         public event Action<string> OnNote;
         /// <summary>Its notes speak of buttons, not keys.</summary>
         public bool Phone;
-        /// <summary>A drop happened: the camera snaps round (view.js dropSkier).</summary>
+        /// <summary>A drop happened: the camera snaps round.</summary>
         public event Action OnDropped;
 
-        /// <summary>The snow the skier has moved (snowfield.mjs): the rider reads it, the ground shader draws it.</summary>
+        /// <summary>The snow the skier has moved: the rider reads it, the ground shader draws it.</summary>
         public readonly Ski.Sim.Snow.Snowfield Snowfield = new(Units.Metre);
-        public Ski.Sim.Look.SkierSpray Spray; // M8-lights hook: snow in the air (skier.mjs emitSpray); set and stepped by Game's SprayView, null headless
+        public Ski.Sim.Look.SkierSpray Spray; // M8-lights hook: snow in the air; set and stepped by Game's SprayView, null headless
 
-        /// <summary>Beyond the web game: writes down the line of each run (<see cref="Ski.Sim.Snow.RunTrack"/>), or null.</summary>
+        /// <summary>Writes down the line of each run (<see cref="Ski.Sim.Snow.RunTrack"/>), or null.</summary>
         public Ski.Sim.Snow.RunRecorder Recorder;
 
-        /// <summary>The race gates (gates.mjs), or null on a mountain without courses.</summary>
+        /// <summary>The race gates, or null on a mountain without courses.</summary>
         public readonly Gates Gates;
         /// <summary>The body while riding, when there is a pose library to draw it from (none in the headless tests).</summary>
         public SkierBody Body;
-        /// <summary>skier.mjs gateCue: how far into the move that clears a pole (W), the hit itself (Punch), which side.</summary>
+        /// <summary>How far into the move that clears a pole (W), the hit itself (Punch), which side.</summary>
         public double GateW, GatePunch;
         public bool GateRight, GateOver;
         public string GateKind = "slalom";
         double gateHold;
-        /// <summary>0..1: folding down under a rope line (skier.mjs ducking).</summary>
+        /// <summary>0..1: folding down under a rope line.</summary>
         public double Duck { get; private set; }
         double duckHold;
         struct RopeSeg { public double Ax, Az, Bx, Bz, Y; }
@@ -91,7 +91,7 @@ namespace Ski.Sim.Play
         readonly List<RideEvent> events = new();
         long frames;
 
-        /// <param name="tune">The ride's departures from the web (playtest 2); the game's own by default.</param>
+        /// <param name="tune">The ride's departures from the baseline (playtest 2); the game's own by default.</param>
         public SkiSession(SkierGround ground, Feel feel = null, SkiDef ski = null, RideTuning tune = null)
         {
             Ground = ground;
@@ -113,7 +113,7 @@ namespace Ski.Sim.Play
                     }
         }
 
-        /// <summary>skier.mjs ropeAhead: seconds until the path crosses a rope low enough to matter, or infinity.</summary>
+        /// <summary>Seconds until the path crosses a rope low enough to matter, or infinity.</summary>
         double RopeAhead(RiderState s, double within)
         {
             double px = s.P.X, pz = s.P.Z, vx = s.V.X, vz = s.V.Z;
@@ -180,7 +180,7 @@ namespace Ski.Sim.Play
 
         public void RestoreBeacon(V3? beacon) => Beacon = beacon;
 
-        // --- skier.mjs ---
+        // --- the skier ---
 
         void Place(double mx, double mz, double heading, double speed)
         {
@@ -197,7 +197,7 @@ namespace Ski.Sim.Play
             Active = true;
         }
 
-        /// <summary>Drop the skier in at (mx, mz), already moving (skier.mjs spawn).</summary>
+        /// <summary>Drop the skier in at (mx, mz), already moving.</summary>
         public void Spawn(double mx, double mz, double? heading = null, double speed = 4.8)
         {
             Recorder?.End();
@@ -217,7 +217,7 @@ namespace Ski.Sim.Play
             BeginCrash(new RideEvent { Type = RideEvent.Crash, Reason = reason, Yardsale = yardsale });
         }
 
-        /// <summary>skier.mjs beginCrash: down, with a burst of snow (and rock chips off rock).</summary>
+        /// <summary>Down, with a burst of snow (and rock chips off rock).</summary>
         void BeginCrash(RideEvent ev)
         {
             Crash = ev;
@@ -296,7 +296,7 @@ namespace Ski.Sim.Play
             return new V3(wp.X + l.X * M, wp.Y + l.Y * M, wp.Z + l.Z * M);
         }
 
-        /// <summary>Pelvis height above the snow in mountain units: the camera's target (skier.mjs worldPosition).</summary>
+        /// <summary>Pelvis height above the snow in mountain units: the camera's target.</summary>
         public V3 WorldPosition()
         {
             if (State != Mode.Ride && CrashBody != null && CrashBody.Holding) return CrashBody.Pelvis;
@@ -307,7 +307,7 @@ namespace Ski.Sim.Play
         }
 
         /// <summary>
-        /// skier.mjs poseRide's frame for the body, in the rider's metres: the ankle point O and the axes X (across),
+        /// The frame for the body, in the rider's metres: the ankle point O and the axes X (across),
         /// Y (up the body) and Z (along the skis). On the snow it stands on the slope; in the air it turns about the
         /// middle of the body with the skier's yaw and pitch.
         /// </summary>
@@ -343,19 +343,19 @@ namespace Ski.Sim.Play
             }
         }
 
-        /// <summary>skier.mjs nameTrick: what a landing is called, or null for one not worth naming.</summary>
+        /// <summary>What a landing is called, or null for one not worth naming.</summary>
         public static string NameTrick(RideEvent ev)
         {
             if (ev.AirTime < 0.45 && ev.Quality != "backseat") return null;
             var parts = new List<string>();
-            var spins = JsMath.Round(Math.Abs(ev.SpinDeg) / 180) * 180;
-            var flips = JsMath.Round(Math.Abs(ev.Flips));
+            var spins = Maths.Round(Math.Abs(ev.SpinDeg) / 180) * 180;
+            var flips = Maths.Round(Math.Abs(ev.Flips));
             if (flips != 0) parts.Add((flips > 1 ? new[] { "", "", "Double ", "Triple " }[(int)Math.Min(3, flips)] : "") + (ev.Flips > 0 ? "backflip" : "frontflip"));
-            if (spins != 0) parts.Add(JsMath.NumberToString(spins));
+            if (spins != 0) parts.Add(Maths.NumberToString(spins));
             if (ev.Switch) parts.Add("to switch");
             var what = parts.Count > 0 ? string.Join(" ", parts) : "Air";
             var tail = ev.Quality == "sketchy" ? " · sketchy" : ev.Quality == "backseat" ? " · saved it" : "";
-            return char.ToUpperInvariant(what[0]) + what.Substring(1) + " · " + JsMath.ToFixed(ev.AirTime, 1).ToString("0.0", System.Globalization.CultureInfo.InvariantCulture) + " s" + tail;
+            return char.ToUpperInvariant(what[0]) + what.Substring(1) + " · " + Maths.ToFixed(ev.AirTime, 1).ToString("0.0", System.Globalization.CultureInfo.InvariantCulture) + " s" + tail;
         }
 
         /// <summary>Branches brushed, gates knocked, pole plants and crashes so far.</summary>
@@ -387,7 +387,7 @@ namespace Ski.Sim.Play
             Spray.Emit(x, y + .1 * M, z, s.V.X * .2 * M, 1.4 * power * M, s.V.Z * .2 * M, (int)Math.Ceiling(5 * power), 1.6, 1, SprayLook.Cloud);
         }
 
-        /// <summary>skier.mjs step: the rider, its events, the air pivot, the distance.</summary>
+        /// <summary>The rider, its events, the air pivot, the distance.</summary>
         void StepSkier(double dtSec, in RideInput input)
         {
             if (!Active) return;
@@ -418,8 +418,8 @@ namespace Ski.Sim.Play
                             var lp = WorldPosition();
                             var cushion = Math.Min(1, Math.Max(0, ls.Snow.Depth / 0.4));
                             var y = Ground.SurfaceY(lp.X, lp.Z);
-                            Spray.Emit(lp.X, y + 0.006, lp.Z, ls.V.X * 0.3 * M, 1.2 * M, ls.V.Z * 0.3 * M, (int)Math.Min(40, JsMath.Round(ev.Impact * (2.5 + 3 * cushion))), 4.5 + 3 * cushion, 1, SprayLook.Burst);
-                            if (cushion > 0.3) Spray.Emit(lp.X, y + 0.02, lp.Z, ls.V.X * 0.25 * M, 0.6 * M, ls.V.Z * 0.25 * M, (int)JsMath.Round(10 * cushion), 3, 1, SprayLook.Cloud);
+                            Spray.Emit(lp.X, y + 0.006, lp.Z, ls.V.X * 0.3 * M, 1.2 * M, ls.V.Z * 0.3 * M, (int)Math.Min(40, Maths.Round(ev.Impact * (2.5 + 3 * cushion))), 4.5 + 3 * cushion, 1, SprayLook.Burst);
+                            if (cushion > 0.3) Spray.Emit(lp.X, y + 0.02, lp.Z, ls.V.X * 0.25 * M, 0.6 * M, ls.V.Z * 0.25 * M, (int)Maths.Round(10 * cushion), 3, 1, SprayLook.Cloud);
                         }
                     }
                     else if (ev.Type == RideEvent.Brush && ev.Kind == "tree" && Spray != null)
@@ -430,12 +430,12 @@ namespace Ski.Sim.Play
                     }
                     else if (ev.Type == RideEvent.Crash) BeginCrash(ev);
                 }
-                // Open water: in you go, unless fast and flat enough to skim across (skier.mjs step).
+                // Open water: in you go, unless fast and flat enough to skim across.
                 if (State == Mode.Ride && S.Grounded && Ground.World != null &&
                     Ground.WaterAt(S.P.X * M, S.P.Z * M, out _) == Ski.Sim.World.Ponds.Water.Open)
                 {
                     var st = S;
-                    var sp = JsMath.Hypot(st.V.X, st.V.Z);
+                    var sp = Maths.Hypot(st.V.X, st.V.Z);
                     if (sp > Rider.Effective.SkimSpeed && Math.Abs(st.Edge) < 0.6 && st.Slide < 0.35)
                     {
                         var keep = Math.Exp(-dt * (0.16 + 0.5 * Math.Abs(st.Edge)));
@@ -478,7 +478,7 @@ namespace Ski.Sim.Play
             var wp = WorldPosition();
             if (hasLast)
             {
-                var dm = JsMath.Hypot(wp.X - lastX, wp.Z - lastZ) / M;
+                var dm = Maths.Hypot(wp.X - lastX, wp.Z - lastZ) / M;
                 if (dm < 20) DistanceM += dm;
                 // A tumbling body takes the gates down with it.
                 if (Gates != null && State != Mode.Ride && dm < 20 && dt > 0)
@@ -490,9 +490,9 @@ namespace Ski.Sim.Play
             lastZ = wp.Z;
         }
 
-        // --- view.js ---
+        // --- the run ---
 
-        // rail.mjs presets: where each landmark is on seed 178, and how far back the camera stands to look at it.
+        // Where each landmark is on seed 178, and how far back the camera stands to look at it.
         public static readonly (string name, double x, double z, double distance)[] Presets =
         {
             ("Course", 1.676, 8.624, 3.5), ("Moguls", 8.105, -2.554, 3), ("Ramp", 6.57667, -8.73662, 3), ("Catwalk", 4.12, 12.66, 5.5),
@@ -502,7 +502,7 @@ namespace Ski.Sim.Play
 
         List<(string name, double x, double z, double distance)> views;
 
-        /// <summary>view.js views: the landmarks of this mountain, in the order the web lists its buttons.</summary>
+        /// <summary>The landmarks of this mountain, in the order they are listed.</summary>
         public IReadOnlyList<(string name, double x, double z, double distance)> Views
         {
             get
@@ -526,7 +526,7 @@ namespace Ski.Sim.Play
                     if (at >= 0) views[at] = (name, q.x, q.z, d);
                     else views.Add((name, q.x, q.z, d));
                 }
-                // Beyond the web game: the world's own named drops (homemade jumps, cornices, gullies, the creek, the ski jumps).
+                // The world's own named drops (homemade jumps, cornices, gullies, the creek, the ski jumps).
                 foreach (var kv in w.Drops)
                 {
                     var at = views.FindIndex(v => v.name == kv.Key);
@@ -537,7 +537,7 @@ namespace Ski.Sim.Play
             }
         }
 
-        /// <summary>view.js skiDropFor: where a drop puts the skier.</summary>
+        /// <summary>Where a drop puts the skier.</summary>
         (double x, double z, double? heading, double speed) DropFor(string name)
         {
             if (name == "@beacon" && Beacon is { } b) return (b.X, b.Z, null, 1.5);
@@ -556,8 +556,8 @@ namespace Ski.Sim.Play
                 if (r != null) return (r.X - r.Dx * runIn, r.Z - r.Dz * runIn, Math.Atan2(r.Dx, r.Dz), 6.0);
             }
             if (name == "Park" && w?.ParkEntry is { } e) return (e.x, e.z, e.heading, 4.5);
-            if (name == "Pipe" && w?.Pipe is { } pipe) { var (px, pz) = pipe.World(0, 3); return (px, pz, Math.Atan2(pipe.Dx, pipe.Dz), 4.5); } // beyond the web game
-            if (w?.Drops != null && w.Drops.TryGetValue(name, out var nd)) return (nd.X, nd.Z, nd.Heading, nd.Speed); // beyond the web game
+            if (name == "Pipe" && w?.Pipe is { } pipe) { var (px, pz) = pipe.World(0, 3); return (px, pz, Math.Atan2(pipe.Dx, pipe.Dz), 4.5); }
+            if (w?.Drops != null && w.Drops.TryGetValue(name, out var nd)) return (nd.X, nd.Z, nd.Heading, nd.Speed);
             if (name == "Summit" || w == null)
             {
                 var a = 247 * Math.PI / 180;
@@ -570,7 +570,7 @@ namespace Ski.Sim.Play
             double x = v.x, z = v.z;
             if (name == "Chute")
             {
-                var rr = JsMath.Hypot(x, z);
+                var rr = Maths.Hypot(x, z);
                 if (rr == 0) rr = 1;
                 x -= x / rr * .45;
                 z -= z / rr * .45;
@@ -578,7 +578,7 @@ namespace Ski.Sim.Play
             return (x, z, null, 4.8);
         }
 
-        /// <summary>view.js dropSkier.</summary>
+        /// <summary>Drop the skier at one of them.</summary>
         public void Drop(string name = null)
         {
             name ??= ActiveLandmark;
@@ -630,7 +630,7 @@ namespace Ski.Sim.Play
             OnNote?.Invoke(ShellText.BeaconRemoved(Phone));
         }
 
-        /// <summary>One frame (view.js draw, ski mode): read the keys, step the skier, finish and lift.</summary>
+        /// <summary>One frame: read the keys, step the skier, finish and lift.</summary>
         public void Frame(double dtSec, in HeldKeys keys, double camAngle, double orbitDeg)
         {
             GateBursts.Clear();
@@ -642,18 +642,18 @@ namespace Ski.Sim.Play
             if (++frames % 240 == 0) Ground.TrimCaches();
             var wp = WorldPosition();
             Snowfield.Recenter(wp.X, wp.Z);
-            var r = JsMath.Hypot(wp.X, wp.Z);
+            var r = Maths.Hypot(wp.X, wp.Z);
             if (!Finished && !WipedOut && (ToValley ? InTheValley(wp) : r > BaseRadius)) FinishedAt = Clock;
             if (Finished && Clock - FinishedAt > LiftDelay) Summit();
         }
 
-        /// <summary>Beyond the web game: the whole mountain ends where it runs out into its valley, not at a ring round it.</summary>
+        /// <summary>The whole mountain ends where it runs out into its valley, not at a ring round it.</summary>
         public bool ToValley => SizePct >= 100 && Ground.World?.Country != null;
         /// <summary>Summit to valley floor, metres.</summary>
         public double WholeM => ToValley ? (Massif.Summit - Country.Bottom) / M : BaseRadius / M;
 
         /// <summary>How far there is to go from a place, metres: down to the valley floor, or out to the ring.</summary>
-        public double LeftM(double x, double z) => ToValley ? (Ground.SurfaceY(x, z) - Country.Bottom) / M : (BaseRadius - JsMath.Hypot(x, z)) / M;
+        public double LeftM(double x, double z) => ToValley ? (Ground.SurfaceY(x, z) - Country.Bottom) / M : (BaseRadius - Maths.Hypot(x, z)) / M;
 
         /// <summary>How far down the mountain a place is: 0 the summit, 1 the bottom.</summary>
         public double DownAt(double x, double z) => Math.Min(1, Math.Max(0, 1 - LeftM(x, z) / Math.Max(1e-9, WholeM)));
@@ -670,7 +670,7 @@ namespace Ski.Sim.Play
             if (!onFlat || !S.Grounded) return false;
             var home = Ground.World.Country.PlaceAt(wp.X, wp.Z);
             if (home?.Kind == PlaceKind.Base) return home.Frame(wp.X, wp.Z).s > -50 || S.Speed < 2;
-            return S.Speed < 4 || JsMath.Hypot(wp.X - flatX, wp.Z - flatZ) > RunOutM * M;
+            return S.Speed < 4 || Maths.Hypot(wp.X - flatX, wp.Z - flatZ) > RunOutM * M;
         }
 
         /// <summary>How far each way the hill is read for which way it falls, metres: the lie of the slope, not its bumps.</summary>
@@ -682,7 +682,7 @@ namespace Ski.Sim.Play
             double x = S.P.X, z = S.P.Z;
             var gx = (Ground.Rough(x - HillSpan, z) - Ground.Rough(x + HillSpan, z)) / (2 * HillSpan);
             var gz = (Ground.Rough(x, z - HillSpan) - Ground.Rough(x, z + HillSpan)) / (2 * HillSpan);
-            slope = JsMath.Hypot(gx, gz);
+            slope = Maths.Hypot(gx, gz);
             heading = Math.Atan2(gx, gz);
         }
 
@@ -715,7 +715,7 @@ namespace Ski.Sim.Play
             return $"{Math.Floor(ms / 60000)}:{(Math.Floor(ms / 1000) % 60).ToString("00", System.Globalization.CultureInfo.InvariantCulture)}";
         }
 
-        /// <summary>view.js REASONS: the wipeout card's line.</summary>
+        /// <summary>The wipeout card's line.</summary>
         public static string Reason(string why) => why switch
         {
             "rock" => "Skied onto rock", "tree" => "Clipped a tree", "wall" => "Hit something solid", "speed" => "Too fast to hold",
@@ -723,7 +723,7 @@ namespace Ski.Sim.Play
             "slam" => "Landed flat", "stumble" => "Could not save it", "water" => "Went for a swim", _ => "Down",
         };
 
-        /// <summary>skier.mjs telemetry().snowType.</summary>
+        /// <summary>The kind of snow under the skis.</summary>
         public string SnowType()
         {
             var s = S.Snow;

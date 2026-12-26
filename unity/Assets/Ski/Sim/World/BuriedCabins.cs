@@ -5,7 +5,7 @@ using Ski.Sim.Paint;
 namespace Ski.Sim.World
 {
     /// <summary>
-    /// Cabins under the snow (beyond the web game, the owner's ask: "sometimes cabins are under the snow"), as on Donner
+    /// Cabins under the snow (the owner's ask: "sometimes cabins are under the snow"), as on Donner
     /// Summit in a big winter: some are drifted in to the eaves with only the roof showing, some are a smooth mound with a
     /// chimney poking out and smoke rising. The drift is real ground: the core's snow is raised into a mound over the
     /// cabin, so it is skied over like any other snow. A mound goes only where all of it is clear of runs, lifts and
@@ -254,7 +254,7 @@ namespace Ski.Sim.World
             }
         }
 
-        /// <summary>What the drifts and the lift pads moved on a mesh, to see the web's ground again (parity checks), as the pipe's Uncarve.</summary>
+        /// <summary>What the drifts and the lift pads moved on a mesh, to see the baseline's ground again, as the pipe's Uncarve.</summary>
         public sealed class Drifts
         {
             public readonly List<int> Index = new();

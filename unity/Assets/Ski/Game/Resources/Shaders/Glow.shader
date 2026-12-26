@@ -1,6 +1,6 @@
-// lights.mjs: the glows at night (lamp heads, the haze over each pool, cabin windows), as three's PointsMaterial with
-// size attenuation draws them: a square of `size` * half the drawing height / depth pixels, which is size /
-// projection[1][1] in the world. Sizes are mountain units, as the web's. The canvas gradient (sRGB, used as is by three) is worked out here.
+// The glows at night (lamp heads, the haze over each pool, cabin windows), points that shrink with
+// distance: a square of `size` * half the drawing height / depth pixels, which is size /
+// projection[1][1] in the world. Sizes are mountain units. The gradient (sRGB) is worked out here.
 // Instanced from a buffer of float4: position (scene metres), size (mountain units). _Opacity is lamps x strength.
 Shader "Ski/Glow"
 {

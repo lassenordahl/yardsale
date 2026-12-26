@@ -10,11 +10,11 @@ using Ski.Sim.World;
 namespace Ski.Tests.Sim
 {
     /// <summary>The game's shell, engine-free: the HUD's words, the feel panel's store, the picture pacing, touch and the
-    /// signposts, held to view.js and feel-panel.js.</summary>
+    /// signposts.</summary>
     public sealed class ShellTests
     {
         static SkierGround ground;
-        static SkierGround Ground => ground ??= new SkierGround(CoreGrid.FromBytes(System.IO.File.ReadAllBytes(Goldens.Web("static/tools/ski/winter.bin"))));
+        static SkierGround Ground => ground ??= new SkierGround(CoreGrid.FromBytes(System.IO.File.ReadAllBytes(Goldens.Shipped("winter.bin"))));
 
         // --- words ---
 
@@ -39,7 +39,7 @@ namespace Ski.Tests.Sim
         }
 
         [Test]
-        public void TheHudLineSaysWhatTheWebsDoes()
+        public void TheHudLineSaysWhatTheBaselinesDoes()
         {
             Assert.AreEqual("42 km/h · groomed · 310 m · ↓ 1240 m to the bottom", ShellHud.TopLine(42, "groomed", 0, 310, 1240));
             Assert.AreEqual("7 km/h · deep powder · tuck · air · back seat · 5 m", ShellHud.TopLine(7, "deep powder", 1 | 2 | 8 | 16, 5, ShellHud.NoLeft));
@@ -195,19 +195,19 @@ namespace Ski.Tests.Sim
         // --- touch ---
 
         [Test]
-        public void TouchIsTheWebsGesturesSpokenAsKeys()
+        public void TouchIsTheBaselinesGesturesSpokenAsKeys()
         {
-            var touch = new ShellTouch(2); // 2 device pixels a CSS pixel
+            var touch = new ShellTouch(2); // 2 device pixels a point
             Assert.IsFalse(touch.Held(0).Left);
             touch.Begin(1, 100, 800, 1000, 0);
             Assert.IsTrue(touch.TakeTap(), "a finger down stands a fallen skier up");
             Assert.IsFalse(touch.TakeTap());
             var k = touch.Held(0);
             Assert.IsTrue(k.Left && !k.Right && !k.Space && k.Slide == 0, "a held left side turns left");
-            // Dragged down: the slide grows with the drag, (dy - 14) / 70 CSS px, full at 84.
+            // Dragged down: the slide grows with the drag, (dy - 14) / 70 points, full at 84.
             touch.Move(1, 800 + 2 * 49, .5);
             k = touch.Held(.5);
-            Assert.AreEqual(.5, k.Slide, 1e-12, "half a slide at 49 CSS px");
+            Assert.AreEqual(.5, k.Slide, 1e-12, "half a slide at 49 points");
             Assert.AreEqual(1, k.Flip, "past 34 px: in the air, a flip forward");
             Assert.IsFalse(k.Down, "a dragged thumb is not the ↓ key (no pole push from one thumb)");
             touch.Move(1, 800 + 2 * 120, .6);
@@ -225,7 +225,7 @@ namespace Ski.Tests.Sim
             touch.End(2);
             Assert.IsFalse(touch.Any);
 
-            // A flick: 50 CSS px up in 60 ms. One thumb waits 70 ms for the other, then jumps off one leg.
+            // A flick: 50 points up in 60 ms. One thumb waits 70 ms for the other, then jumps off one leg.
             touch.Begin(3, 700, 800, 1000, 2);
             touch.Move(3, 800 - 2 * 25, 2.03);
             touch.Move(3, 800 - 2 * 50, 2.06);
@@ -255,7 +255,7 @@ namespace Ski.Tests.Sim
         }
 
         [Test]
-        public void TouchGoesThroughTheControlsAsTheWebReadsIt()
+        public void TouchGoesThroughTheControlsAsTheBaselineReadsIt()
         {
             var c = new SkiControls();
             var st = new RiderState { Speed = 12 };
@@ -324,7 +324,7 @@ namespace Ski.Tests.Sim
             Assert.IsTrue(left.Shown);
             Assert.AreEqual("Moguls", g.KindName(left.Kind));
             Assert.AreEqual(5, left.D, 1e-12);
-            Assert.AreEqual(JsMath.Round(5 / Units.Metre / 10) * 10, left.Metres);
+            Assert.AreEqual(Maths.Round(5 / Units.Metre / 10) * 10, left.Metres);
             Assert.AreEqual(Math.PI, Math.Abs(left.Angle), 1e-12, "pointing left");
             Assert.IsTrue(right.Shown);
             Assert.AreEqual("Terrain park", g.KindName(right.Kind), "the right names something other than the left");
@@ -396,7 +396,7 @@ namespace Ski.Tests.Sim
         }
 
         [Test]
-        public void TheWorldsPlacesAreTheWebsKinds()
+        public void TheWorldsPlacesAreTheBaselinesKinds()
         {
             // A small stand-in world: what AddWorld reads, laid out by hand.
             var w = new WorldResult

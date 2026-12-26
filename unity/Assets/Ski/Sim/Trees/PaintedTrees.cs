@@ -5,7 +5,7 @@ using Ski.Sim.World;
 
 namespace Ski.Sim.Trees
 {
-    /// <summary>How the forest is painted. Web is the faithful port (<see cref="TreeShapes"/>); the rest are playtest 3's.</summary>
+    /// <summary>How the forest is painted. Baseline is the plain one (<see cref="TreeShapes"/>); the rest are playtest 3's.</summary>
     public enum TreeStyle
     {
         /// <summary>Tiers of drooping boughs, each an ink stroke, a green one and a load of snow: built as the cabins are.</summary>
@@ -14,7 +14,7 @@ namespace Ski.Sim.Trees
         Spires,
         /// <summary>Snow ghosts: rime-loaded, rounded, with green only underneath.</summary>
         Ghosts,
-        Web,
+        Baseline,
         // 10 to 33: TreeOptions, eight ways to make a tree in three breeds each.
         /// <summary>The owner's pick of those: 3B's fringed skirts laden with 5A's heaped snow.</summary>
         Laden = 40,
@@ -23,10 +23,10 @@ namespace Ski.Sim.Trees
     }
 
     /// <summary>
-    /// Trees beyond the web game (the owner's third playtest: the trees "don't feel as good as the cabins and lifts").
+    /// Trees (the owner's third playtest: the trees "don't feel as good as the cabins and lifts").
     /// The cabins are strokes of a loaded brush (<see cref="Brush"/>): ink first, then pigment, then snow, each stroke
     /// its own colour and its own facet for the light. These are the same strokes, hung on a trunk. The paint attribute
-    /// carries each vertex's linear colour here, not the web's (snow, value, wind); the Canopy shader's _Painted reads it.
+    /// carries each vertex's linear colour here, not the baseline's (snow, value, wind); the Canopy shader's _Painted reads it.
     /// </summary>
     public static class PaintedTrees
     {
@@ -99,7 +99,7 @@ namespace Ski.Sim.Trees
 
         public static TreeShape Form(TreeStyle style, TreeForm form, int variant = 0)
         {
-            if (style == TreeStyle.Web) return TreeShapes.Form(form);
+            if (style == TreeStyle.Baseline) return TreeShapes.Form(form);
             if (form == TreeForm.Aspen) return TreeOptions.Aspen();
             if (TreeOptions.Has(style)) return TreeOptions.Form(style, form, variant);
             var t = new Tree(178 + 97 * (int)form + 1009 * (int)style);

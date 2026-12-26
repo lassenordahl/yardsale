@@ -131,7 +131,7 @@ def main(argv=None):
     parser.add_argument("--topic", required=True, help="Study name, such as terrain or atmosphere")
     parser.add_argument("--name", required=True, help="Round name, such as r1 or final")
     parser.add_argument("--sheets", help="Comma-separated subjects, such as forest,mountain; defaults to one per stage")
-    parser.add_argument("--preset", default="game", help="Shot suffix to compare (default: game; web captures use it too)")
+    parser.add_argument("--preset", default="game", help="Shot suffix to compare (default: game)")
     parser.add_argument("--across", help="Comma-separated presets of one run to set side by side, reference first")
     parser.add_argument("--width", type=int, default=900, help="Width of each column in pixels")
     parser.add_argument("--output", type=Path, help="Folder for the sheets (default: artifacts/runs/Ski-<topic>-compare/<name>)")

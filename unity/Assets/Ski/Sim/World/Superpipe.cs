@@ -5,7 +5,7 @@ using Ski.Sim.Ride;
 namespace Ski.Sim.World
 {
     /// <summary>
-    /// A competition superpipe cut into the open mountain, beyond the web game (the owner's ask): FIS-like, 6.7 m walls,
+    /// A competition superpipe cut into the open mountain: FIS-like, 6.7 m walls,
     /// 20 m lip to lip, 160 m long, a quarter-pipe transition of 6.7 m radius steepened to 80° at the coping (the rider
     /// rides a height field, so the wall stops short of vertical), a deck along each wall. It runs straight down the fall
     /// line, sunk into the mountain: its decks lie along the slope as it is, eased over its bumps, and the pipe is dug out
@@ -426,7 +426,7 @@ namespace Ski.Sim.World
         int[] carved = Array.Empty<int>();
         float[] carvedFrom = Array.Empty<float>();
 
-        /// <summary>Put the heights <see cref="Carve"/> lowered back into <paramref name="position"/> (a copy of the mesh's): the web's ground, for parity.</summary>
+        /// <summary>Put the heights <see cref="Carve"/> lowered back into <paramref name="position"/> (a copy of the mesh's): the baseline's ground.</summary>
         public void Uncarve(float[] position)
         {
             for (var k = 0; k < carved.Length; k++) position[3 * carved[k] + 1] = carvedFrom[k];
@@ -480,7 +480,7 @@ namespace Ski.Sim.World
             var n = new V3(ax * into * sn, cs, az * into * sn);
             var vn = V3.Dot(s.V, n);
             double tx = s.V.X - n.X * vn, tz = s.V.Z - n.Z * vn;
-            var heading = JsMath.Hypot(tx, tz) > 0.3 ? Math.Atan2(tx, tz) : Math.Atan2(ax * into, az * into);
+            var heading = Maths.Hypot(tx, tz) > 0.3 ? Math.Atan2(tx, tz) : Math.Atan2(ax * into, az * into);
             var err = Math.Atan2(Math.Sin(heading - s.Yaw), Math.Cos(heading - s.Yaw));
             var rate = Math.Max(-9, Math.Min(9, err * 8));
             var yaw = s.Yaw + rate * h;
@@ -542,11 +542,11 @@ namespace Ski.Sim.World
                 var cz = row - reach;
                 for (var cx = -reach; cx <= reach; cx += 1)
                 {
-                    var r = JsMath.Hypot(cx, cz);
+                    var r = Maths.Hypot(cx, cz);
                     if (r < 4 || r > reach) continue;
                     const double e = 1.2; // the fall line over the pipe's own width, not a bump's
                     double gx = surface(cx - e, cz) - surface(cx + e, cz), gz = surface(cx, cz - e) - surface(cx, cz + e);
-                    var g = JsMath.Hypot(gx, gz);
+                    var g = Maths.Hypot(gx, gz);
                     if (g < 1e-6) continue;
                     var fall = Math.Atan2(gx, gz);
                     for (var turn = -OffFallDeg + 5; turn < OffFallDeg; turn += 5)

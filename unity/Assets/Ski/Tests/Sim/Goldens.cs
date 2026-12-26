@@ -4,7 +4,7 @@ using Ski.Sim;
 
 namespace Ski.Tests.Sim
 {
-    /// <summary>Paths into reference/ from either test lane (fast-tests runs at the repo root, Unity at unity/).</summary>
+    /// <summary>Paths into tests/goldens (recorded numbers) from either test lane (fast-tests runs at the repo root, Unity at unity/).</summary>
     public static class Goldens
     {
         static string root;
@@ -19,18 +19,18 @@ namespace Ski.Tests.Sim
                     var dir = new DirectoryInfo(start);
                     while (dir != null)
                     {
-                        if (Directory.Exists(Path.Combine(dir.FullName, "reference", "goldens"))) return root = dir.FullName;
+                        if (Directory.Exists(Path.Combine(dir.FullName, "tests", "goldens"))) return root = dir.FullName;
                         dir = dir.Parent;
                     }
                 }
-                throw new DirectoryNotFoundException("No reference/goldens above " + Directory.GetCurrentDirectory());
+                throw new DirectoryNotFoundException("No tests/goldens above " + Directory.GetCurrentDirectory());
             }
         }
 
-        public static string Path_(string relative) => Path.Combine(Root, "reference", "goldens", relative);
-        public static string Web(string relative) => Path.Combine(Root, "reference", "web", relative);
+        public static string Path_(string relative) => Path.Combine(Root, "tests", "goldens", relative);
+        /// <summary>A file the game ships with.</summary>
+        public static string Shipped(string file) => Path.Combine(Root, "unity", "Assets", "StreamingAssets", "ski", file);
         public static byte[] Bytes(string relative) => File.ReadAllBytes(Path_(relative));
         public static object Json(string relative) => Ski.Sim.Json.Parse(File.ReadAllText(Path_(relative)));
-        public static object WebJson(string relative) => Ski.Sim.Json.Parse(File.ReadAllText(Web(relative)));
     }
 }

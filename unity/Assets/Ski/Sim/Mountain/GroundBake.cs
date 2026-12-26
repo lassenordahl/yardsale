@@ -6,15 +6,15 @@ using Ski.Sim.World;
 namespace Ski.Sim.Mountain
 {
     /// <summary>
-    /// What world.mjs build() prepares for the ground shader, engine-free: the core axis as piecewise-uniform pieces
-    /// (core.mjs axisIndex), the padded cover grid (apronCover / coverTexture), the padded height grid the horizon march
+    /// What is prepared for the ground shader, engine-free: the core axis as piecewise-uniform pieces,
+    /// the padded cover grid (apronCover / coverTexture), the padded height grid the horizon march
     /// reads (horizonShadow) and that march itself, the two baked shadow views (bake's orthographic sun camera), the
-    /// windrow texture (berms.mjs bermTexture) and the race dye's per-course constants (race.mjs racePaint).
+    /// windrow texture and the race dye's per-course constants.
     /// </summary>
     public static class GroundBake
     {
         public const double CoverScale = .08;
-        /// <summary>world.mjs: the sun the ground is lit by, normalize(.90, .81, -.44).</summary>
+        /// <summary>The sun the ground is lit by, normalize(.90, .81, -.44).</summary>
         public static readonly (double x, double y, double z) Ld = Norm(.9, .81, -.44);
 
         static (double, double, double) Norm(double x, double y, double z)
@@ -23,14 +23,14 @@ namespace Ski.Sim.Mountain
             return (x / l, y / l, z / l);
         }
 
-        /// <summary>One uniform stretch of the core axis: from vertex index I at X, D apart (core.mjs axisIndex).</summary>
+        /// <summary>One uniform stretch of the core axis: from vertex index I at X, D apart.</summary>
         public readonly struct Piece
         {
             public readonly double I, X, D;
             public Piece(double i, double x, double d) { I = i; X = x; D = d; }
         }
 
-        /// <summary>core.mjs axisIndex: the axis cut where its spacing changes by more than 1e-4.</summary>
+        /// <summary>The axis cut where its spacing changes by more than 1e-4.</summary>
         public static Piece[] AxisPieces(float[] axis)
         {
             var pieces = new List<Piece>();
@@ -52,7 +52,7 @@ namespace Ski.Sim.Mountain
         }
 
         /// <summary>
-        /// core.mjs apronCover: a grid of cover padded with one ring of true samples (depthAt beyond the edge), so the
+        /// A grid of cover padded with one ring of true samples (depthAt beyond the edge), so the
         /// smooth lookup on either side of a shared edge sees the same neighbours. Returns (grid, w, h).
         /// </summary>
         public static (float[] grid, int w, int h) ApronCover(float[] snow, float[] xs, float[] zs, Func<double, double, double> depthAt)
@@ -70,11 +70,11 @@ namespace Ski.Sim.Mountain
             return (grid, w, h);
         }
 
-        /// <summary>core.mjs coverTexture: cover / coverScale as bytes (red channel, nearest).</summary>
+        /// <summary>Cover / coverScale as bytes (red channel, nearest).</summary>
         public static byte[] CoverBytes(float[] grid)
         {
             var data = new byte[grid.Length];
-            for (var i = 0; i < grid.Length; i++) data[i] = (byte)JsMath.Round(255 * Math.Min(1, Math.Max(0, grid[i] / CoverScale)));
+            for (var i = 0; i < grid.Length; i++) data[i] = (byte)Maths.Round(255 * Math.Min(1, Math.Max(0, grid[i] / CoverScale)));
             return data;
         }
 
@@ -93,7 +93,7 @@ namespace Ski.Sim.Mountain
             return heights;
         }
 
-        /// <summary>horizonShadow height(q): bilinear over the padded grid, nearest texels as the web's NearestFilter.</summary>
+        /// <summary>horizonShadow height(q): bilinear over the padded grid, nearest texels.</summary>
         public static double HorizonHeight(float[] heights, int w, Piece[] pieces, double qx, double qz)
         {
             double fx = CoreIndex(pieces, qx) + 1, fz = CoreIndex(pieces, qz) + 1;
@@ -107,9 +107,9 @@ namespace Ski.Sim.Mountain
         static double Smoothstep(double e0, double e1, double x) { var t = Math.Min(1, Math.Max(0, (x - e0) / (e1 - e0))); return t * t * (3 - 2 * t); }
 
         /// <summary>
-        /// The horizon march at one point (world.mjs horizonShadow main): how far the ground towards the sun rises over
+        /// The horizon march at one point: how far the ground towards the sun rises over
         /// a ray from (qx, qz), widening a penumbra with distance. 0 lit, 1 in shadow. The game runs this on the GPU
-        /// (Ski/GroundHorizon) as the web does; this is the reference it is tested against.
+        /// (Ski/GroundHorizon); this is the reference it is tested against.
         /// </summary>
         public static double HorizonAt(float[] heights, int w, Piece[] pieces, double qx, double qz)
         {
@@ -127,8 +127,8 @@ namespace Ski.Sim.Mountain
         }
 
         /// <summary>
-        /// world.mjs bake: the orthographic sun camera (±width, near .1, far 150) at normalize(.9, slope, -.44)·74 looking
-        /// at the origin, as three's projectionMatrix · matrixWorldInverse. Row-major: clip = M · (x, y, z, 1), mountain
+        /// The orthographic sun camera (±width, near .1, far 150) at normalize(.9, slope, -.44)·74 looking
+        /// at the origin. Row-major: clip = M · (x, y, z, 1), mountain
         /// units, OpenGL clip z in [-1, 1].
         /// </summary>
         public static double[] SunView(double width, double slope)
@@ -157,19 +157,19 @@ namespace Ski.Sim.Mountain
         /// <summary>The ramps' and outcrops' depth map (relief, `sun`): width 28, slope .81.</summary>
         public static double[] ReliefView() => SunView(28, .81);
 
-        /// <summary>berms.mjs bermTexture: bytes of the windrow's height over 1.15 × its height, with frame and info.</summary>
+        /// <summary>Bytes of the windrow's height over 1.15 × its height, with frame and info.</summary>
         public static (byte[] data, int nx, int nz, double[] frame, double[] info) BermTexture(Berms berms)
         {
             var top = Berms.Top;
             var data = new byte[berms.Nx * berms.Nz];
-            for (var i = 0; i < data.Length; i++) data[i] = (byte)JsMath.Round(255 * Math.Min(1, berms.Field[i] / top));
+            for (var i = 0; i < data.Length; i++) data[i] = (byte)Maths.Round(255 * Math.Min(1, berms.Field[i] / top));
             var cell = berms.Cell;
             return (data, berms.Nx, berms.Nz,
                 new[] { berms.X0 - cell / 2, berms.Z0 - cell / 2, 1 / (berms.Nx * cell), 1 / (berms.Nz * cell) },
                 new[] { 1.0 / berms.Nx, 1.0 / berms.Nz, top, cell });
         }
 
-        /// <summary>race.mjs racePaint's constants for one course: where it ends, its two rolls, the dye's layout.</summary>
+        /// <summary>RacePaint's constants for one course: where it ends, its two rolls, the dye's layout.</summary>
         public struct Course
         {
             public int Id;

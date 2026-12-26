@@ -6,7 +6,7 @@ using Ski.Sim.Ride;
 namespace Ski.Sim.Play
 {
     /// <summary>
-    /// gates.mjs createGates: race gates that give way, as hinged poles do. A pole struck is laid over about its hinge
+    /// Race gates that give way, as hinged poles do. A pole struck is laid over about its hinge
     /// just above the snow, whips back up and shivers still; nothing stops a skier. The skier is in metres; the poles
     /// and the drawn positions in mountain units. Engine-free: <see cref="Positions"/> holds each course's rewritten
     /// vertices (rest order, three floats each) and <see cref="Changed"/> says which to re-upload.
@@ -43,8 +43,8 @@ namespace Ski.Sim.Play
         public struct Next { public double T; public string Kind; public bool Over, Left, Turning; }
 
         readonly double M;
-        /// <summary>The hinge's spring: <see cref="GateSpring.Web"/> unless the game asks for more bounce.</summary>
-        public GateSpring Spring = GateSpring.Web;
+        /// <summary>The hinge's spring: <see cref="GateSpring.Baseline"/> unless the game asks for more bounce.</summary>
+        public GateSpring Spring = GateSpring.Baseline;
         readonly Func<double, double, double> groundAt;
         public readonly List<Set> Sets = new();
         public readonly List<Pole> Poles = new();
@@ -98,7 +98,7 @@ namespace Ski.Sim.Play
 
         static (double fx, double fz, double speed) Heading(RiderState s)
         {
-            var sp = JsMath.Hypot(s.V.X, s.V.Z);
+            var sp = Maths.Hypot(s.V.X, s.V.Z);
             return sp > .5 ? (s.V.X / sp, s.V.Z / sp, sp) : (Math.Sin(s.Yaw), Math.Cos(s.Yaw), sp);
         }
 
@@ -127,7 +127,7 @@ namespace Ski.Sim.Play
                 if (up > pole.Hm * .9) { pole.Passing = false; continue; }
                 var over = how == "over" || up > .25;
                 var outward = over ? 0 : .3 * Math.Sign(u);
-                var l = JsMath.Hypot(fx + outward * fz, fz - outward * fx);
+                var l = Maths.Hypot(fx + outward * fz, fz - outward * fx);
                 if (l == 0) l = 1;
                 double dx = (fx + outward * fz) / l, dz = (fz - outward * fx) / l;
                 var most = Flat(pole, dx, dz);
@@ -145,12 +145,12 @@ namespace Ski.Sim.Play
         /// <summary>sweep: anything else that sweeps through (a tumbling body) lays over the poles within r metres of p.</summary>
         public void Sweep(V3 p, double vx, double vz, double r = .6)
         {
-            var sp = JsMath.Hypot(vx, vz);
+            var sp = Maths.Hypot(vx, vz);
             if (sp < .3) return;
             double fx = vx / sp, fz = vz / sp;
             foreach (var pole in Poles)
             {
-                var d = JsMath.Hypot(pole.Px - p.X, pole.Pz - p.Z);
+                var d = Maths.Hypot(pole.Px - p.X, pole.Pz - p.Z);
                 if (d > r || p.Y - pole.Py > pole.Hm) continue;
                 Lay(pole, Flat(pole, fx, fz), fx, fz, sp, .4);
                 pole.Passing = true;
@@ -167,7 +167,7 @@ namespace Ski.Sim.Play
             foreach (var pole in Poles)
             {
                 if (Math.Abs(pole.Px - s.P.X) > 14 || Math.Abs(pole.Pz - s.P.Z) > 14) continue;
-                if (pole.Passing || JsMath.Hypot(pole.Tx, pole.Tz) > .5) continue;
+                if (pole.Passing || Maths.Hypot(pole.Tx, pole.Tz) > .5) continue;
                 var z = Against(pole, s.P, fx, fz, 0, 0);
                 var t = (z.a - Ahead) / speed;
                 if (t < 0 || t > within || (found && t >= best.T)) continue;
@@ -199,7 +199,7 @@ namespace Ski.Sim.Play
                     pole.Tx += pole.Wx * e;
                     pole.Tz += pole.Wz * e;
                 }
-                var angle = JsMath.Hypot(pole.Tx, pole.Tz);
+                var angle = Maths.Hypot(pole.Tx, pole.Tz);
                 if (pole.Hold != 0)
                 {
                     var along = pole.Tx * pole.Hx + pole.Tz * pole.Hz;
@@ -222,7 +222,7 @@ namespace Ski.Sim.Play
                         if (outward > 0) { pole.Wx -= dx * outward * 1.15; pole.Wz -= dz * outward * 1.15; }
                     }
                 }
-                if (JsMath.Hypot(pole.Tx, pole.Tz) < 2e-3 && JsMath.Hypot(pole.Wx, pole.Wz) < 2e-2) pole.Tx = pole.Tz = pole.Wx = pole.Wz = 0;
+                if (Maths.Hypot(pole.Tx, pole.Tz) < 2e-3 && Maths.Hypot(pole.Wx, pole.Wz) < 2e-2) pole.Tx = pole.Tz = pole.Wx = pole.Wz = 0;
                 pole.Set.Awake++;
             }
             foreach (var set in Sets)
@@ -235,7 +235,7 @@ namespace Ski.Sim.Play
         static void Turn(Pole pole, double x, double y, double z, out double ox, out double oy, out double oz)
         {
             var ry = y - pole.Y;
-            var angle = JsMath.Hypot(pole.Tx, pole.Tz);
+            var angle = Maths.Hypot(pole.Tx, pole.Tz);
             if (angle < 1e-6 || ry < .003) { ox = x; oy = y; oz = z; return; }
             double dx = pole.Tx / angle, dz = pole.Tz / angle, c = Math.Cos(angle), sn = Math.Sin(angle);
             double rx = x - pole.X, rz = z - pole.Z, rd = rx * dx + rz * dz;
@@ -268,7 +268,7 @@ namespace Ski.Sim.Play
     }
 
     /// <summary>
-    /// A gate hinge's spring (gates.mjs STIFF and DAMP): per radian of lean, and per radian a second. Less damping
+    /// A gate hinge's spring: per radian of lean, and per radian a second. Less damping
     /// lets a struck pole whip further past upright and shiver longer before it stands still.
     /// </summary>
     public readonly struct GateSpring
@@ -276,9 +276,9 @@ namespace Ski.Sim.Play
         public readonly double Stiff, Damp;
         public GateSpring(double stiff, double damp) { Stiff = stiff; Damp = damp; }
 
-        /// <summary>The web game's hinge (damping ratio about 0.29).</summary>
-        public static readonly GateSpring Web = new(190, 8);
-        /// <summary>The port's: the owner asked for the gates to bounce more when skied through (damping ratio about 0.16).</summary>
+        /// <summary>The baseline's hinge (damping ratio about 0.29).</summary>
+        public static readonly GateSpring Baseline = new(190, 8);
+        /// <summary>The game's: the gates bounce more when skied through (damping ratio about 0.16).</summary>
         public static readonly GateSpring Bouncy = new(160, 4);
 
         /// <summary>How much of critical damping this is (1 stops without overshoot).</summary>

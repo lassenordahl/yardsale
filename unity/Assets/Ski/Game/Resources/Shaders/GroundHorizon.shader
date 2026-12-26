@@ -1,4 +1,4 @@
-// world.mjs horizonShadow: terrain shadows cast by the snow surface itself, marched on the GPU over a smooth height
+// Terrain shadows cast by the snow surface itself, marched on the GPU over a smooth height
 // field. A depth map of the mesh traces its triangles into every shadow edge; here each ray instead widens a penumbra
 // with distance, so shadow edges are soft and follow the ground, not the triangulation. Drawn once by GroundShading
 // into a 1024² target over the core (horizonFrame). GroundBake.HorizonAt is the engine-free reference.
@@ -17,7 +17,7 @@ Shader "Hidden/Ski/GroundHorizon"
 
             TEXTURE2D(_Heights);
             float _HeightsSize;       // w = axis length + 2
-            float4 _GroundAxis[8];    // core.mjs axisIndex pieces: (vertex index, x, spacing)
+            float4 _GroundAxis[8];    // axisIndex pieces: (vertex index, x, spacing)
             float _GroundAxisCount;
             float4 _GroundHorizonFrame; // axis[0], axis[n-1]
 

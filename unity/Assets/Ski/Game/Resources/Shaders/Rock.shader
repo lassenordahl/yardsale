@@ -1,7 +1,7 @@
-// The crags (beyond the web game): chiselled blocks (Crags.BuildPiece) painted plane by plane with a brush
+// The crags: chiselled blocks (Crags.BuildPiece) painted plane by plane with a brush
 // (RockPaint.hlsl), warm where a plane faces the sun and a cool slate where it does not, with snow on what is flat enough
 // to hold it and banked round the foot, in the ground's own colours. Kept in mountain units under a mirroring transform
-// (MountainMesh), so the object-space position and normal are the web's frame and the sun is the ground's (Ld). Colours
+// (MountainMesh), so the object-space position and normal are in the mountain's frame and the sun is the ground's (Ld). Colours
 // are worked in sRGB like the ground and decoded to linear at the end.
 //
 // uv0 = (rock type: 0 breccia, 1 andesite, 2 rusty, 3 granite; the piece's seed; height over the snow in units; the

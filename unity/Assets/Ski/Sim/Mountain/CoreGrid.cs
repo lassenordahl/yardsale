@@ -3,7 +3,7 @@ using System;
 namespace Ski.Sim.Mountain
 {
     /// <summary>
-    /// core.mjs: the 512² core grid. Seed 178 is cached in winter.bin: one shared X/Z axis (piecewise uniform), then
+    /// The 512² core grid. Seed 178 is cached in winter.bin: one shared X/Z axis (piecewise uniform), then
     /// heights and snow for n² corner vertices followed by (n-1)² cell-centre vertices, as float32. Every cell has a
     /// fifth vertex at its centre and four faces (a, b, m), (b, b+1, m), (b+1, a+1, m), (a+1, a, m).
     /// </summary>
@@ -57,7 +57,7 @@ namespace Ski.Sim.Mountain
             return axis;
         }
 
-        /// <summary>core.mjs unpack: positions (x, height, z per vertex, sim frame) and the four-faces-per-cell index.</summary>
+        /// <summary>Positions (x, height, z per vertex, sim frame) and the four-faces-per-cell index.</summary>
         public void Unpack(out float[] positions, out int[] indices)
         {
             positions = new float[Vertices * 3];
@@ -87,7 +87,7 @@ namespace Ski.Sim.Mountain
         /// <summary>Index of the centre vertex of cell (x, z).</summary>
         public static int Centre(int x, int z) => N * N + z * (N - 1) + x;
 
-        /// <summary>The fractional vertex index of a coordinate on the piecewise-uniform axis (core.mjs axisIndex).</summary>
+        /// <summary>The fractional vertex index of a coordinate on the piecewise-uniform axis.</summary>
         public double AxisIndex(double v)
         {
             int lo = 0, hi = N - 1;

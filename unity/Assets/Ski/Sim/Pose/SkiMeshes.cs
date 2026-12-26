@@ -3,8 +3,7 @@ using System.Collections.Generic;
 namespace Ski.Sim.Pose
 {
     /// <summary>
-    /// ski/mesh.mjs meshData for each ski, baked by reference/scripts/golden-pose.mjs (ski-meshes.json): positions,
-    /// normals and indices in the ski frame (x forward from the boot centre, y up from the base, z right), metres.
+    /// A ski's shape: positions, normals and indices in the ski frame (x forward from the boot centre, y up from the base, z right), metres.
     /// </summary>
     public sealed class SkiMesh
     {

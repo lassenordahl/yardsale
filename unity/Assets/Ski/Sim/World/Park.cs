@@ -10,11 +10,11 @@ namespace Ski.Sim.World
         public uint Side, Trim;
     }
 
-    /// <summary>park.mjs: the terrain parks' lanes, boxes and kickers, as the ground and the skier see them.</summary>
+    /// <summary>The terrain parks' lanes, boxes and kickers, as the ground and the skier see them.</summary>
     public sealed class Park
     {
         public const double Length = 5.6, Half = .6;
-        static double Clamp(double v, double a = 0, double b = 1) => JsMath.Max(a, JsMath.Min(b, v));
+        static double Clamp(double v, double a = 0, double b = 1) => Maths.Max(a, Maths.Min(b, v));
         static double Ease(double t) { t = Clamp(t); return t * t * (3 - 2 * t); }
 
         /// <summary>An even, unclaimed fall line for the park, or null if the mountain has none.</summary>
@@ -38,9 +38,9 @@ namespace Ski.Sim.World
                     {
                         var (x, z) = At(k / 16.0);
                         var hit = blocked(x, z, 1.1);
-                        if (!hit) foreach (var (u, v) in keepOut) if (JsMath.Hypot(u - x, v - z) < 1.4) { hit = true; break; }
+                        if (!hit) foreach (var (u, v) in keepOut) if (Maths.Hypot(u - x, v - z) < 1.4) { hit = true; break; }
                         if (hit) { cost = double.PositiveInfinity; break; }
-                        foreach (var u in new[] { -.55, 0, .55 }) cost = JsMath.Max(cost, Math.Abs(h(x + u * dz, z - u * dx) - (y0 - drop * k / 16)) + steep);
+                        foreach (var u in new[] { -.55, 0, .55 }) cost = Maths.Max(cost, Math.Abs(h(x + u * dz, z - u * dx) - (y0 - drop * k / 16)) + steep);
                     }
                     if (cost < best)
                     {
@@ -63,7 +63,7 @@ namespace Ski.Sim.World
 
         static readonly (double s, double u, double len, double half, double h, double arch, uint side, uint trim)[] Specs =
         {
-            // Half as big again as park.mjs's (playtest 11): .46 x .05 x .03 and .5 x .046 x .026, arched .03.
+            // Half as big again since playtest 11 (they were .46 x .05 x .03 and .5 x .046 x .026, arched .03).
             (1.6, -.46, .68, .075, .045, 0, 0x1f8a9a, 0x136273),
             (1.7, .46, .74, .07, .04, .045, 0xd93a78, 0x9c2457),
         };
@@ -87,7 +87,7 @@ namespace Ski.Sim.World
                 double x = gate.X + gate.Dz * u, z = gate.Z - gate.Dx * u;
                 park.Posts[k] = (x, surface(x, z), z);
             }
-            park.GateTop = JsMath.Max(park.Posts[0].y, park.Posts[1].y) + .5; // .3 in park.mjs
+            park.GateTop = Maths.Max(park.Posts[0].y, park.Posts[1].y) + .5;
             foreach (var spec in Specs)
             {
                 var (ox, oz, odx, odz) = park.Spot(spec.s, spec.u);
@@ -122,12 +122,12 @@ namespace Ski.Sim.World
                 if (Math.Abs(q) > (s < 0 ? b.Half * 1.5 : b.Half)) continue;
                 var bs = b.Y0 + (b.Y1 - b.Y0) * s / b.Len;
                 var t = Clamp(s / b.Len);
-                top = JsMath.Max(top, s < 0 ? bs + b.H * Ease(1 + s / b.Lip) : bs + b.H + b.Arch * 4 * t * (1 - t));
+                top = Maths.Max(top, s < 0 ? bs + b.H * Ease(1 + s / b.Lip) : bs + b.H + b.Arch * 4 * t * (1 - t));
             }
             return top;
         }
 
-        public double Cap(double y, double x, double z) => JsMath.Max(y, BoxTop(x, z));
+        public double Cap(double y, double x, double z) => Maths.Max(y, BoxTop(x, z));
         public bool OnBox(double x, double z) => BoxTop(x, z) > double.NegativeInfinity;
     }
 

@@ -4,8 +4,8 @@ using System.Collections.Generic;
 namespace Ski.Sim.Paint
 {
     /// <summary>
-    /// A vertex-coloured mesh as the web game's painters build it (positions, linear rgb, triangles), in mountain
-    /// units, with the Object3D transform three.js puts on it: position, then yaw about +y, then a uniform scale.
+    /// A vertex-coloured mesh (positions, linear rgb, triangles), in mountain
+    /// units, with a transform: position, then yaw about +y, then a uniform scale.
     /// </summary>
     public sealed class Painted
     {
@@ -21,7 +21,7 @@ namespace Ski.Sim.Paint
         public int Count => Pos.Count / 3;
         public bool Empty => Pos.Count == 0;
 
-        /// <summary>The vertex in world mountain units (three's Object3D: scale, rotate about y, translate).</summary>
+        /// <summary>The vertex in world mountain units (scale, rotate about y, translate).</summary>
         public (double x, double y, double z) World(int i)
         {
             double x = Pos[3 * i] * Scale, y = Pos[3 * i + 1] * Scale, z = Pos[3 * i + 2] * Scale;
@@ -35,7 +35,7 @@ namespace Ski.Sim.Paint
         }
     }
 
-    /// <summary>three.js Color, with ColorManagement on: a hex is sRGB and is stored linear.</summary>
+    /// <summary>A hex is sRGB and is stored linear.</summary>
     public static class ThreeColor
     {
         public static double SrgbToLinear(double c) => c < 0.04045 ? c * 0.0773993808 : Math.Pow(c * 0.9478672986 + 0.0521327014, 2.4);
@@ -44,7 +44,7 @@ namespace Ski.Sim.Paint
             (SrgbToLinear(((hex >> 16) & 255) / 255.0), SrgbToLinear(((hex >> 8) & 255) / 255.0), SrgbToLinear((hex & 255) / 255.0));
     }
 
-    /// <summary>three.js Vector3 arithmetic, in doubles as JS has them.</summary>
+    /// <summary>Vector3 arithmetic, in doubles.</summary>
     public struct V
     {
         public double X, Y, Z;
@@ -65,7 +65,7 @@ namespace Ski.Sim.Paint
         public V AddScaled(V b, double s) => new(X + b.X * s, Y + b.Y * s, Z + b.Z * s);
     }
 
-    /// <summary>pigment.mjs brush: one loaded stroke from a to b, flattened under pressure, split at its tip.</summary>
+    /// <summary>One loaded stroke from a to b, flattened under pressure, split at its tip.</summary>
     public sealed class Brush
     {
         readonly Func<double, double> jitter;
@@ -134,8 +134,8 @@ namespace Ski.Sim.Paint
     public sealed class Lcg
     {
         public int State;
-        public Lcg(double seed) { State = JsMath.ToInt32(seed); }
-        public double Next() => (uint)(State = JsMath.Imul(State, 1664525) + 1013904223) / 4294967296.0;
+        public Lcg(double seed) { State = Maths.ToInt32(seed); }
+        public double Next() => (uint)(State = Maths.Imul(State, 1664525) + 1013904223) / 4294967296.0;
         public double Jitter(double a) => a * (2 * Next() - 1);
         public uint Pick(uint[] list) => list[(int)Math.Floor(Next() * list.Length)];
     }
@@ -147,7 +147,7 @@ namespace Ski.Sim.Paint
         public double Height;
     }
 
-    /// <summary>fences.mjs painter: a set of brush buffers that becomes one mesh.</summary>
+    /// <summary>A set of brush buffers that becomes one mesh.</summary>
     public sealed class Painter
     {
         public readonly Painted Mesh = new();

@@ -4,13 +4,13 @@ using Ski.Sim.World;
 
 namespace Ski.Sim.Paint
 {
-    /// <summary>park.mjs buildPark's drawing: start netting and gate, rope lines with openings, crossed poles, the boxes.</summary>
+    /// <summary>The park's drawing: start netting and gate, rope lines with openings, crossed poles, the boxes.</summary>
     public sealed class ParkPaint
     {
         public Painter Solid = new(611), Soft = new(612), Deck = new(613);
         /// <summary>The banner quad between the gate posts (mountain units), uv 0..1.</summary>
         public double[] Banner;
-        /// <summary>The arch's banner is a quarter as tall as it is wide, so its picture is not stretched (.075 in park.mjs).</summary>
+        /// <summary>The arch's banner is a quarter as tall as it is wide, so its picture is not stretched.</summary>
         const double ParkBannerTall = .3;
 
         static double Clamp(double v) => Math.Min(1, Math.Max(0, v));

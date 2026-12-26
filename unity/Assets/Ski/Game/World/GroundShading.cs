@@ -12,9 +12,9 @@ using UnityEngine.Rendering;
 namespace Ski.Game
 {
     /// <summary>
-    /// world.mjs build() for the ground shader: once the core is ready, the engine-free bakes (<see cref="GroundBake"/>,
+    /// Once the core is ready, the engine-free bakes (<see cref="GroundBake"/>,
     /// tree contacts, gate shadows, the windrow) run on a worker and go up as textures; the horizon march runs once on
-    /// the GPU as the web runs it; once the resort stands, its structures (and the ramps and outcrops) are drawn once
+    /// the GPU; once the resort stands, its structures (and the ramps and outcrops) are drawn once
     /// from the sun into the two depth maps. With a skier (<see cref="Follow"/>): the powder map, and each frame where
     /// the skier is for the uphill chevrons. Everything is a shader global (<see cref="GroundMaterial"/>).
     /// </summary>
@@ -38,7 +38,7 @@ namespace Ski.Game
             return shading;
         }
 
-        /// <summary>The hook SkiGame calls once the skier exists (skier.mjs: powderMap, powderFrame; view.js: rider).</summary>
+        /// <summary>The hook SkiGame calls once the skier exists.</summary>
         public static void Follow(SkiSession skiing)
         {
             session = skiing;
@@ -116,7 +116,7 @@ namespace Ski.Game
             if (uploaded) TileContacts();
             if (session != null)
             {
-                // view.js: where the skier is and which way they are going; nothing while wiped out.
+                // Where the skier is and which way they are going; nothing while wiped out.
                 var s = session.S;
                 var vh = Math.Sqrt(s.V.X * s.V.X + s.V.Z * s.V.Z);
                 double dx = vh > 1.2 ? s.V.X / vh : Math.Sin(s.Yaw), dz = vh > 1.2 ? s.V.Z / vh : Math.Cos(s.Yaw);
@@ -127,7 +127,7 @@ namespace Ski.Game
             }
         }
 
-        // --- The tiles' tree contacts: one window of trees.mjs contacts round the focus (stream.mjs refreshContacts) ---
+        // --- The tiles' tree contacts: one window of contacts round the focus ---
         const int WindowPixels = 2048; // 1/64 unit a pixel: 32 units across
         Task windowWork;
         byte[] windowPixels;
@@ -193,7 +193,7 @@ namespace Ski.Game
             Shader.SetGlobalVector(GroundMaterial.HorizonFrame, frame);
             coreFrame = new Vector2(frame.x, frame.y);
 
-            // core.mjs coverTexture over apronCover; axisMapping for the core: an index offset of -1.
+            // CoverTexture over apronCover; axisMapping for the core: an index offset of -1.
             Shader.SetGlobalTexture(GroundMaterial.CoverMap, Bytes(b.CoverBytes, b.Cover.w, b.Cover.h, "Ground cover", FilterMode.Point, false));
             Shader.SetGlobalVector(GroundMaterial.CoverSize, new Vector4(b.Cover.w, b.Cover.h, 0, 0));
             Shader.SetGlobalVector(GroundMaterial.CoverX, new Vector4(1, -1, 0, 0));
@@ -270,7 +270,7 @@ namespace Ski.Game
                         var err = Math.Abs(got - want);
                         if (err > worst) { worst = err; where = $"({qx:0.00}, {qz:0.00}): gpu {got:0.000}, reference {want:0.000}"; }
                     }
-                // An 8-bit target (the web's), float32 maths on the GPU.
+                // An 8-bit target, float32 maths on the GPU.
                 if (worst > .03) Debug.LogError($"[Ski] Ground check: the horizon march departs from GroundBake.HorizonAt by {worst:0.000} at {where}.");
                 else Debug.Log($"[Ski] Ground check: horizon march matches its reference (worst {worst:0.000}, {shaded} of the samples in shadow).");
             });
@@ -341,7 +341,7 @@ namespace Ski.Game
         static Matrix4x4 SceneToMountain => Matrix4x4.Scale(new Vector3((float)Units.Metre, (float)Units.Metre, (float)-Units.Metre));
 
         /// <summary>
-        /// world.mjs bake(): the casters drawn once from the sun camera into an RFloat depth map holding three's depth
+        /// The casters drawn once from the sun camera into an RFloat depth map holding the depth
         /// value. occ: the fixed structures (no chairs, kickers, lakes or tracks), relief: the kickers and the outcrops.
         /// </summary>
         void BakeSun()

@@ -6,7 +6,7 @@ using UnityEngine;
 namespace Ski.Game
 {
     /// <summary>
-    /// Capture shots of the mountain's dressing beyond the web game: <c>crags</c> (a rock outcrop close by),
+    /// Capture shots of the mountain's dressing: <c>crags</c> (a rock outcrop close by),
     /// <c>crags-far</c> (a slope of them from afar), <c>lift-bottom</c> (a loading area: pad, maze, load line, shack),
     /// <c>lift-top</c> (an unload ramp, railings and snow fences), <c>buried</c> (a cabin all under, its chimney
     /// smoking), <c>buried-eaves</c> (one drifted to the eaves) and <c>sponsor</c> (a park kicker with its dye, flags and can). The skier is stood beside the thing for scale, held

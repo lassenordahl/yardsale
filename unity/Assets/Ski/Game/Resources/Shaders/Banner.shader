@@ -1,4 +1,4 @@
-// A flat picture drawn both sides, unlit (three MeshBasicMaterial({map, toneMapped:false})): the park banner.
+// A flat picture drawn both sides, unlit: the park banner.
 Shader "Ski/Banner"
 {
     Properties { _MainTex ("Picture", 2D) = "white" {} }

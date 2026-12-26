@@ -1,8 +1,7 @@
 namespace Ski.Sim.Look
 {
     /// <summary>
-    /// The random numbers snow in the air is thrown with: the web uses Math.random, here a seeded LCG (the one
-    /// reference/scripts/golden-spray.mjs puts in Math.random's place), so a test sees the same puffs every run.
+    /// The random numbers snow in the air is thrown with: a seeded LCG, so a test sees the same puffs every run.
     /// </summary>
     public sealed class SprayRandom
     {
@@ -25,7 +24,7 @@ namespace Ski.Sim.Look
             return seed / 4294967296.0;
         }
 
-        /// <summary>skier.mjs / spray.mjs rnd(a, b).</summary>
+        /// <summary>A number from a to b.</summary>
         public double Range(double a, double b) => a + Next() * (b - a);
     }
 }

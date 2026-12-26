@@ -1,5 +1,5 @@
-// ponds.mjs: a lake's sheet of ice, snow and open water. Mesh in mountain units under the mirrored transform; the
-// shading is the web shader's, in the mountain's frame. three writes it straight to the sRGB canvas, so the colour
+// A lake's sheet of ice, snow and open water. Mesh in mountain units under the mirrored transform; the
+// shading is in the mountain's frame. The colours are worked in sRGB; the result
 // is converted to linear for URP's sRGB target.
 Shader "Ski/Tarn"
 {
@@ -26,7 +26,7 @@ Shader "Ski/Tarn"
             #pragma fragment frag
             #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Core.hlsl"
             #include "Packages/com.unity.render-pipelines.core/ShaderLibrary/Color.hlsl"
-            float _FleckOff; // the web's per-pixel fleck: off on a phone, where upscaling turns it into diagonal lines (MobileTier)
+            float _FleckOff; // the per-pixel fleck: off on a phone, where upscaling turns it into diagonal lines (MobileTier)
             CBUFFER_START(UnityPerMaterial)
                 float _Kind, _Time2;
                 float4 _Site, _Hole, _HorizonFrame;

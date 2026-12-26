@@ -4,7 +4,7 @@ using UnityEngine;
 namespace Ski.Game
 {
     /// <summary>
-    /// Draws a <see cref="Spray"/> pool (spray.mjs's points): its three float arrays go up to the GPU as they are, only
+    /// Draws a <see cref="Spray"/> pool: its three float arrays go up to the GPU as they are, only
     /// the slots in use and only on a frame they changed, and one instanced draw makes a camera-facing square of each.
     /// Allocation-free per frame.
     /// </summary>
@@ -17,7 +17,7 @@ namespace Ski.Game
         RenderParams rp;
         int uploaded = -1;
 
-        /// <summary>queue: render queue; the shade under a cloud goes in before the snow in the air (the web's order 2 and 3).</summary>
+        /// <summary>queue: render queue; the shade under a cloud goes in before the snow in the air (the baseline's order 2 and 3).</summary>
         public static SprayView Create(Transform parent, Spray spray, int queue, string name)
         {
             var view = new GameObject(name).AddComponent<SprayView>();

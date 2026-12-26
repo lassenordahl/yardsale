@@ -10,7 +10,7 @@ using Ski.Sim.World;
 namespace Ski.Tests.Sim
 {
     /// <summary>
-    /// What world.mjs build() hands the ground shader (GroundBake), against reference/goldens/ground-178.json, and the
+    /// What the ground shader is given (GroundBake), against tests/goldens/ground-178.json, and the
     /// horizon march's rules on hand-made ground.
     /// </summary>
     public class GroundBakeTests
@@ -19,7 +19,7 @@ namespace Ski.Tests.Sim
         static Dictionary<string, object> Golden => golden ??= Json.Obj(Goldens.Json("ground-178.json"));
         static Dictionary<string, object> Part(string key) => Json.Obj(Golden[key]);
 
-        static WorldResult World178 => WorldParityTests.Build(178, out _);
+        static WorldResult World178 => WorldGoldenTests.Build(178, out _);
         static float[] Axis(WorldResult w) { var a = new float[CoreGrid.N]; for (var i = 0; i < a.Length; i++) a[i] = w.Mesh.Position[3 * i]; return a; }
 
         static string Sha(byte[] bytes)
@@ -36,7 +36,7 @@ namespace Ski.Tests.Sim
         }
 
         [Test]
-        public void AxisPiecesAndCoreIndexMatchTheWeb()
+        public void AxisPiecesAndCoreIndexMatchTheBaseline()
         {
             var pieces = GroundBake.AxisPieces(Axis(World178));
             var expected = Json.Arr(Golden["pieces"]);
@@ -71,12 +71,12 @@ namespace Ski.Tests.Sim
         }
 
         [Test]
-        public void CoverAndHorizonHeightsMatchTheWeb()
+        public void CoverAndHorizonHeightsMatchTheBaseline()
         {
             var w = World178;
             var axis = Axis(w);
             var winter = new Winter(178);
-            // The web's snow: without the drifts over buried cabins (beyond the web game).
+            // The baseline's snow: without the drifts over buried cabins.
             var snow = (float[])w.Mesh.Snow.Clone();
             w.Drifts?.Undo(null, snow);
             w.Ridge?.Undo(null, snow);
@@ -85,7 +85,7 @@ namespace Ski.Tests.Sim
             Assert.That(cover.w, Is.EqualTo((int)Json.Num(c, "w")));
             Assert.That(Sha(cover.grid), Is.EqualTo(Json.Str(c, "grid")), "apronCover grid");
             Assert.That(Sha(GroundBake.CoverBytes(cover.grid)), Is.EqualTo(Json.Str(c, "bytes")), "coverTexture bytes");
-            // The web's ground: without the superpipe carved into it or the drifts (beyond the web game).
+            // The baseline's ground: without the superpipe carved into it or the drifts.
             var position = (float[])w.Mesh.Position.Clone();
             w.Pipe?.Uncarve(position);
             w.Drifts?.Undo(position, null);
@@ -95,7 +95,7 @@ namespace Ski.Tests.Sim
         }
 
         [Test]
-        public void RacePaintAndTurnArcsMatchTheWeb()
+        public void RacePaintAndTurnArcsMatchTheBaseline()
         {
             var w = World178;
             var race = GroundBake.RacePaint(w.Runs, w.Surface);
@@ -105,7 +105,7 @@ namespace Ski.Tests.Sim
             {
                 var e = Json.Obj(expected[k]);
                 var course = Json.Arr(e["course"]);
-                // The web writes these into GLSL with toFixed(5) (rhythm toFixed(6)).
+                // The goldens hold these to 5 places (the rhythm to 6).
                 Assert.That(race[k].Id, Is.EqualTo((int)Json.Num(e, "id")));
                 Assert.That(race[k].End, Is.EqualTo(Convert.ToDouble(course[0])).Within(6e-6), $"course {k} end");
                 Assert.That(race[k].First, Is.EqualTo(Convert.ToDouble(course[1])).Within(6e-6), $"course {k} first roll");
@@ -134,7 +134,7 @@ namespace Ski.Tests.Sim
         }
 
         [Test]
-        public void ShadowAndWindrowTexturesMatchTheWeb()
+        public void ShadowAndWindrowTexturesMatchTheBaseline()
         {
             var w = World178;
             var gates = RaceCourse.Shadows(w.Courses);

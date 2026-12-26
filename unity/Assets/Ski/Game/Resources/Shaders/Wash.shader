@@ -1,6 +1,6 @@
-// lights.mjs: the wash. The finished frame is multiplied toward moonlight (one pass over the whole screen, sky
+// The wash. The finished frame is multiplied toward moonlight (one pass over the whole screen, sky
 // included, after the world and its snow in the air, before the lamps). _SkiWash is the tint, already decoded to
-// linear: the web multiplies sRGB values, which is near enough a multiply of linear ones by the tint's linear value.
+// linear: multiplying sRGB values is near enough a multiply of linear ones by the tint's linear value.
 Shader "Ski/Wash"
 {
     SubShader

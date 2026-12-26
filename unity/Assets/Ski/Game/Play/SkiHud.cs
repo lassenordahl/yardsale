@@ -13,11 +13,11 @@ using UnityEngine.UIElements;
 namespace Ski.Game
 {
     /// <summary>
-    /// The game's shell, as /tools/ski/ draws it around and over the picture (index.html, view.js, feel-panel.js), in
+    /// The game's shell, around and over the picture, in
     /// UI Toolkit: the header (Mountain size, Feel), the footer (landmark drops, distance, the camera sliders, the help
     /// line), and on the picture the HUD line, the ski picker, the trick name, the hike hint, notes, the wipeout and
     /// finish cards, the signposts, the touch hints and the feel panel. The picture is drawn between header and footer
-    /// (the camera's rect), as the web's canvas sits in its main. C hides the chrome. Retained: what the shell says is
+    /// (the camera's rect). C hides the chrome. Retained: what the shell says is
     /// worked out engine-free (<see cref="ShellHud"/>, <see cref="ShellGuides"/>) and a label's text is only set when
     /// that changes, so a shell with nothing new to say makes no garbage.
     /// </summary>
@@ -51,7 +51,7 @@ namespace Ski.Game
         // at a phone's scale inside the safe area (MobileTier.Phone).
         readonly bool phone = MobileTier.Phone;
         PanelSettings panelSettings;
-        /// <summary>The phone's shell beyond the web game: how it is painted, its screens and its HUD (null on a desktop).</summary>
+        /// <summary>The phone's shell: how it is painted, its screens and its HUD (null on a desktop).</summary>
         Paintwork paint;
         MenuView menu;
         PhoneHud phoneHud;
@@ -111,7 +111,7 @@ namespace Ski.Game
         /// <summary>The picture's element, between header and footer.</summary>
         public VisualElement Picture => main;
 
-        /// <summary>The column under the HUD line, top left, for HUD pieces beyond the web game (<see cref="HudRace"/>).</summary>
+        /// <summary>The column under the HUD line, top left, for HUD pieces (<see cref="HudRace"/>).</summary>
         public VisualElement TopLeft => topLeft;
 
         /// <summary>The phone's screens (null off the phone layout).</summary>
@@ -246,7 +246,7 @@ namespace Ski.Game
         Guide MakeGuide(int side)
         {
             var g = new Guide { Element = Add(over, new VisualElement(), "guide", side == 0 ? "left" : "right", "hidden") };
-            // On the phone the sign is the way there (playtest 15); the web's only points.
+            // On the phone the sign is the way there (playtest 15); elsewhere it only points.
             // Its corner is where the thumbs steer from: a thumb put down there steers, and only a tap goes.
             if (phone)
             {
@@ -256,7 +256,7 @@ namespace Ski.Game
             }
             else g.Element.pickingMode = PickingMode.Ignore;
             g.Arrow = Add(g.Element, new VisualElement(), "arrow");
-            // A CSS triangle: border-left 16px solid #ffd23f over 8px transparent above and below.
+            // A triangle 16 wide and 16 tall, #ffd23f.
             g.Arrow.generateVisualContent += ctx =>
             {
                 var p = ctx.painter2D;
@@ -318,7 +318,7 @@ namespace Ski.Game
                 saveSizeAt = Time.unscaledTime + 0.5f;
             });
             sizeValue = Text(dials, ShellText.Size(s.SizePct, SkiSession.BaseRadiusFull), "value");
-            // view.js Time: the hour the mountain is shown at, kept across launches; N flips night and back.
+            // The hour the mountain is shown at, kept across launches; N flips night and back.
             Text(dials, "Time");
             timeSlider = Range(dials, 0, 24, (float)Stage.Time.Hour, v => Stage.SetHour(Math.Round(v * 4) / 4));
             timeValue = Text(dials, TimeText(Stage.Time.Hour), "value");
@@ -404,7 +404,7 @@ namespace Ski.Game
             }
             shell.Phone = TouchSkiInput.Present || phone;
             s.Phone = phone;
-            // The how-to card: the web's on a touch screen every time; the phone's own (no buttons to read instead) on
+            // The how-to card: on a touch screen every time; the phone's own (no buttons to read instead) on
             // the first run only, until the first thumb or a while of skiing, then it fades. Captures show it on asking.
             var showHowTo = phone ? ShotCapture.Requested ? LaunchArgs.Has("-ski-howto") : !SkiPrefs.HowToSeen() : shell.Phone;
             if (showHowTo)
@@ -421,7 +421,7 @@ namespace Ski.Game
             resolution.Game = Game;
         }
 
-        /// <summary>The phone's own shell over the web's pieces: its screens, its HUD, and the paint on all of it.</summary>
+        /// <summary>The phone's own shell over the shared pieces: its screens, its HUD, and the paint on all of it.</summary>
         void BuildPhone()
         {
             paint = new Paintwork(SkiPrefs.LoadSigns());
@@ -614,7 +614,7 @@ namespace Ski.Game
             }
         }
 
-        /// <summary>The how-to goes: at once on a desktop (the web's), with a fade on the phone, and is then not shown again.</summary>
+        /// <summary>The how-to goes: at once on a desktop, with a fade on the phone, and is then not shown again.</summary>
         void PutHowToAway(float now)
         {
             if (!phone) { howto.RemoveFromHierarchy(); howto = null; return; }
@@ -678,7 +678,7 @@ namespace Ski.Game
             if (saveSizeAt > 0 && now > saveSizeAt) { saveSizeAt = 0; SkiPrefs.SaveSize(Game.Session.SizePct); }
         }
 
-        /// <summary>The wheel sets the distance while skiing (view.js wheel → chooseDistance).</summary>
+        /// <summary>The wheel sets the distance while skiing.</summary>
         void Wheel()
         {
             var mouse = Mouse.current;
@@ -745,7 +745,7 @@ namespace Ski.Game
             }
         }
 
-        /// <summary>Where the camera draws a mountain point, in main's own units (three's project, for the signposts).</summary>
+        /// <summary>Where the camera draws a mountain point, in main's own units (for the signposts).</summary>
         sealed class View : IGuideView
         {
             readonly SkiHud hud;
@@ -768,7 +768,7 @@ namespace Ski.Game
         static FontAsset face;
         static bool faceTried;
 
-        /// <summary>ld.css's one monospace face, Berkeley Mono, where this machine has it (it is not ours to ship);
+        /// <summary>The one monospace face, Berkeley Mono, where this machine has it (it is not ours to ship);
         /// else Menlo; else Unity's own. Arrows and ↺ fall back to Apple Symbols.</summary>
         public static void Font(VisualElement root)
         {

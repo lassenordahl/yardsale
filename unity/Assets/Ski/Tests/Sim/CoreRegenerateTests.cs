@@ -5,7 +5,7 @@ using Ski.Sim.Mountain;
 
 namespace Ski.Tests.Sim
 {
-    /// <summary>mountain-seeds.test.mjs: the authored start is an exact cache of regenerated 178 terrain and snow.</summary>
+    /// <summary>The authored start is an exact cache of regenerated 178 terrain and snow.</summary>
     public class CoreRegenerateTests
     {
         [Test]
@@ -20,7 +20,7 @@ namespace Ski.Tests.Sim
         [Test]
         public void Seed178RegeneratesWinterBin()
         {
-            var cached = CoreGrid.FromBytes(System.IO.File.ReadAllBytes(Goldens.Web("static/tools/ski/winter.bin")));
+            var cached = CoreGrid.FromBytes(System.IO.File.ReadAllBytes(Goldens.Shipped("winter.bin")));
             var clock = Stopwatch.StartNew();
             var data = CoreGrid.Blank(cached.AxisCopy());
             Terrain.Regenerate(data, 178);

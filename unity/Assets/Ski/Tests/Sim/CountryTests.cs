@@ -25,7 +25,7 @@ namespace Ski.Tests.Sim
             foreach (PlaceKind kind in Enum.GetValues(typeof(PlaceKind)))
             {
                 var all = c.Places.FindAll(p => p.Kind == kind);
-                Console.WriteLine($"{kind}: {all.Count}, metres out {string.Join(" ", all.Select(p => (int)(JsMath.Hypot(p.X, p.Z) / M)).OrderBy(d => d))}, grade {all.Average(p => p.Grade):0.00}, crags {all.Sum(p => p.Crags.Count)}, trees {all.Sum(p => p.Trees.Count)}, huts {all.Sum(p => p.Huts.Count)}");
+                Console.WriteLine($"{kind}: {all.Count}, metres out {string.Join(" ", all.Select(p => (int)(Maths.Hypot(p.X, p.Z) / M)).OrderBy(d => d))}, grade {all.Average(p => p.Grade):0.00}, crags {all.Sum(p => p.Crags.Count)}, trees {all.Sum(p => p.Trees.Count)}, huts {all.Sum(p => p.Huts.Count)}");
                 if (kind != PlaceKind.Base) Assert.That(all.Count, Is.GreaterThanOrEqualTo(12), $"{kind}");
             }
             // "Why are you only placing like 20 things. We should be doing hundreds."
@@ -45,8 +45,8 @@ namespace Ski.Tests.Sim
                 var met = new HashSet<Place>();
                 for (var r = 31.0; r < 95; r += .5)
                 {
-                    foreach (var p in Country.Places) if (JsMath.Hypot(r * u - p.X, r * v - p.Z) < p.Reach + 60 * M) met.Add(p);
-                    if (Country.Places.Exists(p => JsMath.Hypot(r * u - p.X, r * v - p.Z) < p.Reach + 30 * M)) last = r;
+                    foreach (var p in Country.Places) if (Maths.Hypot(r * u - p.X, r * v - p.Z) < p.Reach + 60 * M) met.Add(p);
+                    if (Country.Places.Exists(p => Maths.Hypot(r * u - p.X, r * v - p.Z) < p.Reach + 30 * M)) last = r;
                     worst = Math.Max(worst, r - Math.Max(31, last));
                 }
                 gaps.Add(worst / M);
@@ -74,9 +74,9 @@ namespace Ski.Tests.Sim
                     var (x, z) = p.At(s, q);
                     // A cliff drop is one step of rock from side to side, and the way is off it: only what stands on it shuts it.
                     if (p.Kind != PlaceKind.Huck && Country.Shape(p, x, z, 0).Rock > .5) return false;
-                    foreach (var h in p.Huts) if (JsMath.Hypot(h[0] - x, h[1] - z) < 5 * M) return false;
-                    foreach (var t in p.Trees) if (JsMath.Hypot(t.x - x, t.z - z) < 1.6 * M) return false;
-                    foreach (var c in p.Crags) if (JsMath.Hypot(c.X - x, c.Z - z) < c.Radius + .8 * M) return false;
+                    foreach (var h in p.Huts) if (Maths.Hypot(h[0] - x, h[1] - z) < 5 * M) return false;
+                    foreach (var t in p.Trees) if (Maths.Hypot(t.x - x, t.z - z) < 1.6 * M) return false;
+                    foreach (var c in p.Crags) if (Maths.Hypot(c.X - x, c.Z - z) < c.Radius + .8 * M) return false;
                     return true;
                 }
                 int bare = 0, all = 0;
@@ -116,7 +116,7 @@ namespace Ski.Tests.Sim
             {
                 var p = places[i];
                 Assert.That(Math.Max(Math.Abs(p.X), Math.Abs(p.Z)) - p.Reach, Is.GreaterThan(30.2), "clear of the resort's ground");
-                for (var j = 0; j < i; j++) Assert.That(JsMath.Hypot(p.X - places[j].X, p.Z - places[j].Z), Is.GreaterThan(p.Reach + places[j].Reach), "no two overlap");
+                for (var j = 0; j < i; j++) Assert.That(Maths.Hypot(p.X - places[j].X, p.Z - places[j].Z), Is.GreaterThan(p.Reach + places[j].Reach), "no two overlap");
                 for (var k = 0; k < 24; k++)
                 {
                     var (x, z) = p.At(.995 * p.Radius * Math.Cos(k * Math.PI / 12), .995 * p.Radius * Math.Sin(k * Math.PI / 12));
@@ -143,7 +143,7 @@ namespace Ski.Tests.Sim
             foreach (var p in Country.Places)
             {
                 if (p.X < hi + p.Reach) continue;
-                // On the mesh's points it is the shape itself; the web's ground is under it.
+                // On the mesh's points it is the shape itself; the baseline's ground is under it.
                 double x = hi + Math.Round((p.X - hi) / step) * step, z = p.Z > hi ? hi + Math.Round((p.Z - hi) / step) * step : double.NaN;
                 if (double.IsNaN(z)) continue;
                 var y = without.Bare(x, z);

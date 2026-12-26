@@ -1,9 +1,9 @@
-// The painted structures (pigment.mjs brushes: cabins, lifts, guards, the snowcat, gates, fences, masts): vertex
-// colours drawn both sides, as three's MeshBasicMaterial({vertexColors, toneMapped:false}). The colours are already
-// linear (three's ColorManagement), so the sRGB target converts them on output as three does. They cast into the main
+// The painted structures (cabins, lifts, guards, the snowcat, gates, fences, masts): vertex
+// colours drawn both sides, unlit. The colours are already
+// linear, so the sRGB target converts them on output. They cast into the main
 // light's shadow map.
 //
-// Beyond the web game, the owner's ask to paint the models like the trail maps: a light "map grade" over the
+// A light "map grade" over the
 // strokes, as Niehues paints a lodge or a lift hut. The face turned from the sun, and anything in a shadow, goes a
 // cool blue-violet; the sunlit face warms a touch; the strongest pigments are muted a little toward the warm earth
 // tones of the painting. The strokes' own lit and shaded colours stay; the grade only tilts them.

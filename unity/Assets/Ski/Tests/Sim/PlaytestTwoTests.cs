@@ -11,13 +11,12 @@ using static Ski.Sim.Ride.Strips;
 namespace Ski.Tests.Sim
 {
     /// <summary>
-    /// The owner's second playtest (2026-12-21): departures from the web, each against the faithful port it departs
-    /// from, so a test fails if the departure is lost or the faithful port is no longer reachable.
+    /// The owner's second playtest (2026-12-21): changes to the ride, each against the baseline, so a test fails if the departure is lost or the baseline is no longer reachable.
     /// </summary>
     public sealed class PlaytestTwoTests
     {
         const double DEG = Math.PI / 180;
-        // Playtest 2's own tuning: the game now rides the web's pace and turns (PlaytestFiveTests); these hold what each
+        // Playtest 2's own tuning: the game now rides the baseline's pace and turns (PlaytestFiveTests); these hold what each
         // knob does.
         static RideTuning Owner => new() { Pace = 0.7, PowderGain = 1.3, PowderDragGain = 1.1, FloatGain = 0.9, PowderBlend = 4, RaceHook = true };
 
@@ -30,12 +29,12 @@ namespace Ski.Tests.Sim
         [TestCase(12, false)]
         [TestCase(22, false)]
         [TestCase(22, true)]
-        public void TheOwnersPaceIsSeventyPercentOfTheWebs(double deg, bool tuck)
+        public void TheOwnersPaceIsSeventyPercentOfTheBaselines(double deg, bool tuck)
         {
             double Speed(RideTuning t) => Ride(Plane(deg), 40, t, (_, _) => new RideInput { Tuck = tuck }).S.Speed;
-            double web = Speed(null), owner = Speed(Owner);
-            Console.WriteLine($"{deg}° {(tuck ? "tuck" : "upright")}: web {web:0.00} m/s, owner {owner:0.00} m/s");
-            Assert.That(owner / web, Is.InRange(0.68, 0.72), $"{deg}° {(tuck ? "tuck" : "upright")}: web {web:0.00} m/s, owner {owner:0.00} m/s");
+            double baseline = Speed(null), owner = Speed(Owner);
+            Console.WriteLine($"{deg}° {(tuck ? "tuck" : "upright")}: baseline {baseline:0.00} m/s, owner {owner:0.00} m/s");
+            Assert.That(owner / baseline, Is.InRange(0.68, 0.72), $"{deg}° {(tuck ? "tuck" : "upright")}: baseline {baseline:0.00} m/s, owner {owner:0.00} m/s");
         }
 
         [TestCase("allMountain")]
@@ -51,8 +50,8 @@ namespace Ski.Tests.Sim
             // departures; here only the pace.
             var pace = NoHook();
             pace.Quick = pace.TurnRadius = 1;
-            double web = Radius(null, 10), owner = Radius(pace, 7);
-            Assert.That(owner / web, Is.InRange(0.88, 1.12), $"{ski}: radius {web:0.00} m at 10 m/s (web), {owner:0.00} m at 7 m/s (owner)");
+            double baseline = Radius(null, 10), owner = Radius(pace, 7);
+            Assert.That(owner / baseline, Is.InRange(0.88, 1.12), $"{ski}: radius {baseline:0.00} m at 10 m/s (baseline), {owner:0.00} m at 7 m/s (owner)");
         }
 
         [Test]
@@ -64,12 +63,12 @@ namespace Ski.Tests.Sim
                 var land = r.Log.Find(RideEvent.Land);
                 return (land?.AirTime ?? 0, r.Log.Find(RideEvent.Takeoff)?.Speed ?? 0, land?.Quality ?? r.Log.Find(RideEvent.Crash)?.Reason ?? "none");
             }
-            var web = Jump(null);
+            var baseline = Jump(null);
             var owner = Jump(Owner);
-            Console.WriteLine($"kicker: takeoff {web.takeoff:0.0} → {owner.takeoff:0.0} m/s, airtime {web.air:0.00} → {owner.air:0.00} s, {owner.quality}");
+            Console.WriteLine($"kicker: takeoff {baseline.takeoff:0.0} → {owner.takeoff:0.0} m/s, airtime {baseline.air:0.00} → {owner.air:0.00} s, {owner.quality}");
             Assert.AreEqual("clean", owner.quality);
-            Assert.That(owner.takeoff / web.takeoff, Is.InRange(0.62, 0.78), $"takeoff {web.takeoff:0.0} → {owner.takeoff:0.0} m/s");
-            Assert.That(owner.air / web.air, Is.InRange(1.05, 1.35), $"airtime {web.air:0.00} → {owner.air:0.00} s");
+            Assert.That(owner.takeoff / baseline.takeoff, Is.InRange(0.62, 0.78), $"takeoff {baseline.takeoff:0.0} → {owner.takeoff:0.0} m/s");
+            Assert.That(owner.air / baseline.air, Is.InRange(1.05, 1.35), $"airtime {baseline.air:0.00} → {owner.air:0.00} s");
         }
 
         // --- 3. the race ski's hook ---
@@ -93,7 +92,7 @@ namespace Ski.Tests.Sim
         public void TheRaceSkiNoLongerHooksFarAcrossTheHillAtTheEndOfATurn()
         {
             double hooked = MaxOffFallLine(NoHook(), 0.9), owner = MaxOffFallLine(Owner, 0.9);
-            Console.WriteLine($"race turn held 0.9 s from the fall line: furthest off it {MaxOffFallLine(null, 0.9):0}° (web), {hooked:0}° (paced, no damping), {owner:0}° (owner)");
+            Console.WriteLine($"race turn held 0.9 s from the fall line: furthest off it {MaxOffFallLine(null, 0.9):0}° (baseline), {hooked:0}° (paced, no damping), {owner:0}° (owner)");
             Assert.That(hooked, Is.GreaterThan(70), $"the turn comes well round: {hooked:0}°");
             Assert.That(owner, Is.LessThan(hooked - 10), $"furthest off the fall line: {hooked:0}° without the damping, {owner:0}° with it");
             Assert.That(owner, Is.GreaterThan(55), $"a held turn still closes: {owner:0}°");
@@ -130,16 +129,16 @@ namespace Ski.Tests.Sim
         [Test]
         public void DeepPowderRidesDeeperAndSlower()
         {
-            double sinkWeb = 0, sinkOwner = 0;
-            var web = Ride(Plane(25, Deep), 12, null, frame: (r, lg) => { if (lg.T > 10) sinkWeb = Math.Max(sinkWeb, r.State.Sink); });
+            double sinkBaseline = 0, sinkOwner = 0;
+            var baseline = Ride(Plane(25, Deep), 12, null, frame: (r, lg) => { if (lg.T > 10) sinkBaseline = Math.Max(sinkBaseline, r.State.Sink); });
             var owner = Ride(Plane(25, Deep), 12, Owner, frame: (r, lg) => { if (lg.T > 10) sinkOwner = Math.Max(sinkOwner, r.State.Sink); });
             Assert.IsFalse(owner.S.Crashed);
-            Console.WriteLine($"25° deep powder: sink {sinkWeb:0.000} → {sinkOwner:0.000} m, speed {web.S.Speed:0.0} → {owner.S.Speed:0.0} m/s");
-            Assert.That(sinkOwner, Is.GreaterThan(sinkWeb * 1.3), $"sink {sinkWeb:0.000} m (web), {sinkOwner:0.000} m (owner)");
-            Assert.That(owner.S.Speed / web.S.Speed, Is.InRange(0.5, 0.7), $"slower than the pace alone makes it, and still rideable: {owner.S.Speed:0.0} m/s");
+            Console.WriteLine($"25° deep powder: sink {sinkBaseline:0.000} → {sinkOwner:0.000} m, speed {baseline.S.Speed:0.0} → {owner.S.Speed:0.0} m/s");
+            Assert.That(sinkOwner, Is.GreaterThan(sinkBaseline * 1.3), $"sink {sinkBaseline:0.000} m (baseline), {sinkOwner:0.000} m (owner)");
+            Assert.That(owner.S.Speed / baseline.S.Speed, Is.InRange(0.5, 0.7), $"slower than the pace alone makes it, and still rideable: {owner.S.Speed:0.0} m/s");
             // A gentle powder field is still skied, not waded.
             var gentle = Ride(Plane(14, Deep), 20, Owner, speed: 5);
-            Console.WriteLine($"14° deep powder: {gentle.S.Speed:0.0} m/s (web {Ride(Plane(14, Deep), 20, null, speed: 5).S.Speed:0.0})");
+            Console.WriteLine($"14° deep powder: {gentle.S.Speed:0.0} m/s (baseline {Ride(Plane(14, Deep), 20, null, speed: 5).S.Speed:0.0})");
             Assert.That(gentle.S.Speed, Is.GreaterThan(3), "a gentle powder field still goes");
         }
 
@@ -156,21 +155,21 @@ namespace Ski.Tests.Sim
                 last = s.Sink;
                 lastZ = s.P.Z;
             });
-            Assert.That(lastZ, Is.GreaterThan(60), $"rode across the change ({(t == null ? "web" : "owner")}, {(intoPowder ? "in" : "out")})");
+            Assert.That(lastZ, Is.GreaterThan(60), $"rode across the change ({(t == null ? "baseline" : "owner")}, {(intoPowder ? "in" : "out")})");
             return intoPowder ? (worst, 0) : (0, worst);
         }
 
         [Test]
         public void IntoAndOutOfPowderTheSkisSinkAndRiseWithoutAJolt()
         {
-            var webIn = Steps(null, true).into;
+            var baselineIn = Steps(null, true).into;
             var ownerIn = Steps(Owner, true).into;
-            var webOut = Steps(null, false).outOf;
+            var baselineOut = Steps(null, false).outOf;
             var ownerOut = Steps(Owner, false).outOf;
-            Console.WriteLine($"largest sink change in a frame: into powder {webIn:0.0000} m (web), {ownerIn:0.0000} m (owner); out of it {webOut:0.0000} m (web), {ownerOut:0.0000} m (owner)");
-            Assert.That(webOut, Is.GreaterThan(0.08), "the web's skis pop out of the snow in one step");
+            Console.WriteLine($"largest sink change in a frame: into powder {baselineIn:0.0000} m (baseline), {ownerIn:0.0000} m (owner); out of it {baselineOut:0.0000} m (baseline), {ownerOut:0.0000} m (owner)");
+            Assert.That(baselineOut, Is.GreaterThan(0.08), "the baseline's skis pop out of the snow in one step");
             Assert.That(ownerOut, Is.LessThan(0.02), "blended, they rise over a few metres");
-            Assert.That(ownerIn, Is.LessThan(webIn * 0.75), "and sink in over a few metres");
+            Assert.That(ownerIn, Is.LessThan(baselineIn * 0.75), "and sink in over a few metres");
             Assert.That(ownerIn, Is.LessThan(0.02));
         }
 
@@ -180,30 +179,30 @@ namespace Ski.Tests.Sim
         public void TheCameraSeesWiderAndDrawsTheSkierAtEightyFivePercent()
         {
             var cam = new CameraSettings();
-            var web = CameraSettings.Web();
-            Assert.AreEqual(1, CameraSettings.Scale(web.Lens, web.Distance), 1e-12, "the web's own camera is the measure");
+            var baseline = CameraSettings.Baseline();
+            Assert.AreEqual(1, CameraSettings.Scale(baseline.Lens, baseline.Distance), 1e-12, "the baseline's own camera is the measure");
             Assert.AreEqual(0.85, CameraSettings.Scale(cam.Lens, cam.Distance), 1e-9, "the skier is drawn 15% smaller");
             Assert.That(cam.Lens, Is.GreaterThanOrEqualTo(45), "a wider lens");
-            Assert.That(cam.Distance, Is.LessThan(web.Distance), "brought in, or the skier would be smaller still");
-            Assert.That(cam.Tilt, Is.LessThan(web.Tilt), "a flatter look, further ahead");
+            Assert.That(cam.Distance, Is.LessThan(baseline.Distance), "brought in, or the skier would be smaller still");
+            Assert.That(cam.Tilt, Is.LessThan(baseline.Tilt), "a flatter look, further ahead");
             var chase = new ChaseCam(cam);
             var at = new V3(3, 10, 4);
             chase.Update(at, 16.7, 16 / 9.0);
             Assert.AreEqual(cam.Distance, V3.Len(new V3(chase.Eye.X - at.X, chase.Eye.Y - at.Y, chase.Eye.Z - at.Z)), 1e-9);
             // More of the hill in the picture: wider round the skier, and further down the hill ahead of them (the camera
             // sits below the skier looking up the hill, so the way the skier goes is the bottom of the picture).
-            Assert.AreEqual(1 / 0.85, Math.Tan(cam.Lens * Math.PI / 360) * cam.Distance / (Math.Tan(web.Lens * Math.PI / 360) * web.Distance), 1e-9,
+            Assert.AreEqual(1 / 0.85, Math.Tan(cam.Lens * Math.PI / 360) * cam.Distance / (Math.Tan(baseline.Lens * Math.PI / 360) * baseline.Distance), 1e-9,
                 "the picture spans 1/0.85 as much hill at the skier");
             foreach (var slope in new[] { 10.0, 20, 30 })
             {
                 var now = ChaseCam.GroundSpan(cam.Tilt, cam.Lens, cam.High, cam.Distance, slope);
-                var was = ChaseCam.GroundSpan(web.Tilt, web.Lens, web.High, web.Distance, slope);
-                Console.WriteLine($"{slope}° hill in the picture: {was.ahead:0.00} ahead, {was.behind:0.00} behind (web); {now.ahead:0.00} ahead, {now.behind:0.00} behind (owner), units");
+                var was = ChaseCam.GroundSpan(baseline.Tilt, baseline.Lens, baseline.High, baseline.Distance, slope);
+                Console.WriteLine($"{slope}° hill in the picture: {was.ahead:0.00} ahead, {was.behind:0.00} behind (baseline); {now.ahead:0.00} ahead, {now.behind:0.00} behind (owner), units");
                 Assert.That(now.ahead, Is.GreaterThan(was.ahead * 1.2), $"{slope}°: further ahead");
                 // The tiles are wanted round the skier past what the picture shows of the hill.
                 Assert.That(chase.StreamRadius, Is.GreaterThan(Math.Max(now.ahead, now.behind)), $"{slope}°: streamed");
             }
-            var old = new ChaseCam(web);
+            var old = new ChaseCam(baseline);
             old.Update(at, 16.7, 16 / 9.0);
             Console.WriteLine($"stream radius {old.StreamRadius:0.0} → {chase.StreamRadius:0.0} units");
             Assert.That(chase.StreamRadius, Is.GreaterThan(old.StreamRadius), "a wider picture streams further round");
@@ -215,8 +214,8 @@ namespace Ski.Tests.Sim
         static SkierGround Ground178()
         {
             if (ground != null) return ground;
-            var world = WorldParityTests.Build(178, out _);
-            var axis = CoreGrid.FromBytes(System.IO.File.ReadAllBytes(Goldens.Web("static/tools/ski/winter.bin"))).AxisCopy();
+            var world = WorldGoldenTests.Build(178, out _);
+            var axis = CoreGrid.FromBytes(System.IO.File.ReadAllBytes(Goldens.Shipped("winter.bin"))).AxisCopy();
             ground = new SkierGround(world, axis);
             ground.RebuildSolids();
             return ground;
@@ -278,7 +277,7 @@ namespace Ski.Tests.Sim
         {
             if (fine != null) return fine;
             var g = Ground178();
-            var axis = CoreGrid.FromBytes(System.IO.File.ReadAllBytes(Goldens.Web("static/tools/ski/winter.bin"))).AxisCopy();
+            var axis = CoreGrid.FromBytes(System.IO.File.ReadAllBytes(Goldens.Shipped("winter.bin"))).AxisCopy();
             return fine = World.FineLitter(g.World, g.Cover, axis, g.Powder.DepthAt);
         }
 
@@ -355,14 +354,14 @@ namespace Ski.Tests.Sim
                 Ramps.Geometry(w.Bare, w.Ramps, true, new List<float>(), new List<float>(), weights, new List<int>(), groomed);
                 return weights;
             }
-            List<float> web = Weights(false), owner = Weights(true);
-            Assert.AreEqual(web.Count, owner.Count);
+            List<float> baseline = Weights(false), owner = Weights(true);
+            Assert.AreEqual(baseline.Count, owner.Count);
             int dropped = 0, kept = 0;
-            for (var i = 0; i < web.Count; i += 2)
+            for (var i = 0; i < baseline.Count; i += 2)
             {
-                Assert.That(owner[i], Is.LessThanOrEqualTo(web[i] + 1e-6), "never more in-run than the web's");
-                if (web[i] > .3) { if (Math.Abs(owner[i] - web[i]) < 1e-6) kept++; } // the deck itself
-                if (web[i] > .2 && owner[i] < .02) dropped++;
+                Assert.That(owner[i], Is.LessThanOrEqualTo(baseline[i] + 1e-6), "never more in-run than the baseline's");
+                if (baseline[i] > .3) { if (Math.Abs(owner[i] - baseline[i]) < 1e-6) kept++; } // the deck itself
+                if (baseline[i] > .2 && owner[i] < .02) dropped++;
             }
             Console.WriteLine($"{dropped} in-run vertices left to the groomed run, {kept} deck vertices unchanged");
             Assert.That(dropped, Is.GreaterThan(0), "some kicker on seed 178 is run into from a groomed run");

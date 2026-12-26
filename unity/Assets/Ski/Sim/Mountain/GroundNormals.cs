@@ -3,14 +3,14 @@ using System;
 namespace Ski.Sim.Mountain
 {
     /// <summary>
-    /// The ground's vertex normals, as three.js and core.mjs make them: <c>computeVertexNormals</c> (area-weighted face
+    /// The ground's vertex normals: <c>computeVertexNormals</c> (area-weighted face
     /// normals), <c>rimNormal</c> (the rim's normals from the height function, so neighbours agree), and
     /// <c>smoothNormals</c> (average over triangle neighbours, rim pinned). Float32 like the BufferAttributes.
     /// Positions here are in mountain units, sim frame.
     /// </summary>
     public static class GroundNormals
     {
-        /// <summary>three.js BufferGeometry.computeVertexNormals for an indexed geometry.</summary>
+        /// <summary>Area-weighted vertex normals of an indexed mesh.</summary>
         public static float[] Compute(float[] p, int[] idx, float[] normals = null)
         {
             var n = normals ?? new float[p.Length];
@@ -33,7 +33,7 @@ namespace Ski.Sim.Mountain
             return n;
         }
 
-        /// <summary>core.mjs rimNormal: the normal from central differences of bed + depth at two spans.</summary>
+        /// <summary>The normal from central differences of bed + depth at two spans.</summary>
         public static void Rim(Func<double, double, double> surface, double x, double z, float[] into, int at)
         {
             double nx = 0, nz = 0;
@@ -43,13 +43,13 @@ namespace Ski.Sim.Mountain
                 nz += (surface(x, z - e) - surface(x, z + e)) / (2 * e);
             }
             nx /= 2; nz /= 2;
-            var l = JsMath.Hypot(nx, 1, nz);
+            var l = Maths.Hypot(nx, 1, nz);
             into[at] = (float)(nx / l); into[at + 1] = (float)(1 / l); into[at + 2] = (float)(nz / l);
         }
 
         static readonly double[] Spans = { .17, .34 };
 
-        /// <summary>core.mjs rimNormals: every vertex on the bounding rim takes <see cref="Rim"/>.</summary>
+        /// <summary>Every vertex on the bounding rim takes <see cref="Rim"/>.</summary>
         public static void RimAll(float[] p, float[] n, Func<double, double, double> surface)
         {
             Bounds(p, out var x0, out var x1, out var z0, out var z1);
@@ -61,7 +61,7 @@ namespace Ski.Sim.Mountain
             }
         }
 
-        /// <summary>core.mjs smoothNormals: the mogul run's vertices (groom w near 2) keep their own normals.</summary>
+        /// <summary>The mogul run's vertices (groom w near 2) keep their own normals.</summary>
         public static void Smooth(float[] p, int[] idx, float[] n, int passes = 2, float[] groom = null) => Smooth(p, idx, n, passes, null, null, groom);
 
         /// <summary><see cref="Smooth(float[], int[], float[], int)"/> with caller-kept scratch (at least the vertex
@@ -95,7 +95,7 @@ namespace Ski.Sim.Mountain
                 {
                     if (pinned[i]) continue;
                     var j = 3 * i;
-                    var l = JsMath.Hypot(sum[j], sum[j + 1], sum[j + 2]);
+                    var l = Maths.Hypot(sum[j], sum[j + 1], sum[j + 2]);
                     if (l == 0) l = 1;
                     n[j] = (float)(sum[j] / l); n[j + 1] = (float)(sum[j + 1] / l); n[j + 2] = (float)(sum[j + 2] / l);
                 }

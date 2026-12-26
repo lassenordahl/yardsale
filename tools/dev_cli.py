@@ -1,6 +1,6 @@
 """Command catalog and argument routing for tools/dev. Standard library only.
 
-Ported from derailed's tools/dev_cli.py: the registry, the --brief runner (full log to artifacts/logs/, one RESULT:
+The registry, the --brief runner (full log to artifacts/logs/, one RESULT:
 line), help --json and --dry-run.
 """
 import json
@@ -44,13 +44,11 @@ COMMANDS = [
     Command("capture", "Run the built player with a capture flag and collect its screenshots", "tools/capture.py",
             notes="tools/dev capture <shot> [--size 720p] [--output DIR]; tools/dev capture --list"),
     Command("relief", "Hillshade map of the engine-free terrain, compiled with the bundled .NET runtime (--compare <rev>)", "tools/world-relief.py"),
-    Command("golden", "Regenerate a parity golden from the frozen web reference with node", "tools/golden.py",
-            notes="tools/dev golden <name>|all|--list"),
     Command("look compare", "Stitch two capture folders into before|after sheets", "tools/look-compare.py"),
-    Command("lint", "Repo rules: tests on game time, seeded randomness, an engine-free Sim, .meta parity", "tools/lint.py"),
+    Command("lint", "Repo rules: tests on game time, seeded randomness, an engine-free Sim, .meta files", "tools/lint.py"),
 ]
 
-LONG = frozenset({"test", "warm", "build", "build ios", "release ios", "verify startup", "capture", "check fast", "relief", "golden"})
+LONG = frozenset({"test", "warm", "build", "build ios", "release ios", "verify startup", "capture", "check fast", "relief"})
 NOTABLE = re.compile(r"error|fail|exception|traceback|refus|timed out|evidence:|passed", re.IGNORECASE)
 TAIL_LINES = 15
 PASS_LINES = 6

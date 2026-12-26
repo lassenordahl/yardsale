@@ -4,7 +4,7 @@ using Ski.Sim.World;
 
 namespace Ski.Sim.Paint
 {
-    /// <summary>tracks.mjs: animal trails through the forest snow, as quads with a dent (uv) and shade (lit wall, depth).</summary>
+    /// <summary>Animal trails through the forest snow, as quads with a dent (uv) and shade (lit wall, depth).</summary>
     public sealed class AnimalTracks
     {
         public readonly List<float> Pos = new(), Uv = new(), Shade = new();
@@ -16,8 +16,8 @@ namespace Ski.Sim.Paint
         public static AnimalTracks Build(Func<double, double, double> surface, List<Tree> trees, Placements.Blocked blocked, double seed = 178)
         {
             var o = new AnimalTracks();
-            var s = (uint)(JsMath.ToInt32(seed) ^ 0x7a11);
-            double Rand() => (s = (uint)(JsMath.Imul((int)s, 1664525) + 1013904223)) / 4294967296.0;
+            var s = (uint)(Maths.ToInt32(seed) ^ 0x7a11);
+            double Rand() => (s = (uint)(Maths.Imul((int)s, 1664525) + 1013904223)) / 4294967296.0;
             var cells = new Dictionary<double, List<Tree>>();
             static double Key(double x, double z) => Math.Floor(x / 2) * 4096 + Math.Floor(z / 2);
             foreach (var t in trees)
@@ -36,7 +36,7 @@ namespace Ski.Sim.Paint
                         if (!cells.TryGetValue(Key(x + 2 * i, z + 2 * j), out var list)) continue;
                         foreach (var t in list)
                         {
-                            double dx = t.X - x, dz = t.Z - z, d = JsMath.Hypot(dx, dz);
+                            double dx = t.X - x, dz = t.Z - z, d = Maths.Hypot(dx, dz);
                             if (d < .5 || d > 3.2) continue;
                             var v = (dx * hx + dz * hz) / d + .9 * Rand() - .12 * d;
                             if (v > score) { score = v; best = t; }
@@ -60,7 +60,7 @@ namespace Ski.Sim.Paint
                 }
                 o.Idx.Add(b); o.Idx.Add(b + 1); o.Idx.Add(b + 2); o.Idx.Add(b); o.Idx.Add(b + 2); o.Idx.Add(b + 3);
             }
-            var starts = trees.FindAll(t => JsMath.Hypot(t.X, t.Z) < 24);
+            var starts = trees.FindAll(t => Maths.Hypot(t.X, t.Z) < 24);
             var trails = Math.Min(95, starts.Count / 22);
             for (var n = 0; n < trails; n++)
             {
@@ -74,14 +74,14 @@ namespace Ski.Sim.Paint
                 for (var i = 0; i < steps && target != null; i++)
                 {
                     var tg = target.Value;
-                    double tx = tg.X + .09 * hz - x, tz = tg.Z - .09 * hx - z, td = JsMath.Hypot(tx, tz);
+                    double tx = tg.X + .09 * hz - x, tz = tg.Z - .09 * hx - z, td = Maths.Hypot(tx, tz);
                     if (td < .16) { target = NextTree(x, z, hx, hz); continue; }
                     const double turn = .22;
                     hx += turn * (tx / td - hx) + .05 * (Rand() - .5);
                     hz += turn * (tz / td - hz) + .05 * (Rand() - .5);
                     var weave = .09 * Math.Sin(i * stride * 8 + n);
                     (hx, hz) = (hx - weave * hz, hz + weave * hx);
-                    var hl = JsMath.Hypot(hx, hz);
+                    var hl = Maths.Hypot(hx, hz);
                     hx /= hl; hz /= hl;
                     x += hx * stride; z += hz * stride;
                     if (blocked(x, z, .06)) break;

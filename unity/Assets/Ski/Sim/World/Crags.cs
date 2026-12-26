@@ -43,11 +43,11 @@ namespace Ski.Sim.World
     }
 
     /// <summary>
-    /// Rock outcrops that stand out of the mountain (beyond the web game, the owner's ask: "more substantial rocks that
+    /// Rock outcrops that stand out of the mountain (the owner's ask: "more substantial rocks that
     /// come out of the mountain"). They go where the ground already shows rock: bare cover or steep, thin snow. They keep
     /// off everything built or groomed (runs, catwalks, lifts and their loading areas, cabins, guards, kickers, the
     /// pipe, ponds, cliff jumps, ice) and off every tree. The skier runs into them as into rock (<see cref="Mountain.SkierGround"/>):
-    /// a crash with chips, as bare steep rock throws on the web.
+    /// a crash with chips, as bare steep rock throws in the baseline.
     /// </summary>
     public static class Crags
     {
@@ -62,7 +62,7 @@ namespace Ski.Sim.World
             if (crags == null) return false;
             foreach (var c in crags)
             {
-                if (JsMath.Hypot(x - c.X, z - c.Z) > c.Radius + pad) continue;
+                if (Maths.Hypot(x - c.X, z - c.Z) > c.Radius + pad) continue;
                 foreach (var p in c.Pieces)
                     if (InPiece(p, x, z, pad)) return true;
             }
@@ -98,7 +98,7 @@ namespace Ski.Sim.World
         public static List<Crag> Plan(Func<double, double, double> surface, Func<double, double, double> cover, Placements.Blocked closed,
             IReadOnlyList<Tree> trees, double seed, double reach = 26, int most = Most)
         {
-            var s = (uint)(JsMath.ToInt32(seed) ^ 0x0c4a9);
+            var s = (uint)(Maths.ToInt32(seed) ^ 0x0c4a9);
             double Rand() => (s = 1664525u * s + 1013904223u) / 4294967296.0;
             // Rock first: every open cell of the core is looked at once, scored by how much rock already shows and how steep.
             var found = new List<(double x, double z, double dx, double dz, double grade, double score)>();
@@ -109,10 +109,10 @@ namespace Ski.Sim.World
                 {
                     double x = (i + .2 + .6 * Rand()) * cell, z = (j + .2 + .6 * Rand()) * cell;
                     var jitter = Rand();
-                    if (JsMath.Hypot(x, z) < 3) continue; // the summit, where everyone drops in
+                    if (Maths.Hypot(x, z) < 3) continue; // the summit, where everyone drops in
                     const double e = .3;
                     double gx = surface(x - e, z) - surface(x + e, z), gz = surface(x, z - e) - surface(x, z + e);
-                    var d = JsMath.Hypot(gx, gz);
+                    var d = Maths.Hypot(gx, gz);
                     if (d == 0) continue;
                     var grade = d / (2 * e);
                     var share = BareShare(cover, x, z, .3);
@@ -128,7 +128,7 @@ namespace Ski.Sim.World
                 var crag = Shape(surface, f.x, f.z, f.dx, f.dz, f.grade, Rand);
                 if (crags.FindAll(c => c.Kind == crag.Kind).Count >= KindShare * most) continue;
                 if (!Clear(crag, closed, trees)) continue;
-                if (crags.Exists(c => JsMath.Hypot(c.X - crag.X, c.Z - crag.Z) < c.Radius + crag.Radius + .5)) continue;
+                if (crags.Exists(c => Maths.Hypot(c.X - crag.X, c.Z - crag.Z) < c.Radius + crag.Radius + .5)) continue;
                 crags.Add(crag);
             }
             return crags;
@@ -265,7 +265,7 @@ namespace Ski.Sim.World
                 }
             }
             double radius = 0;
-            foreach (var p in crag.Pieces) radius = Math.Max(radius, JsMath.Hypot(p.X - x, p.Z - z) + 1.15 * Math.Max(p.A, p.B));
+            foreach (var p in crag.Pieces) radius = Math.Max(radius, Maths.Hypot(p.X - x, p.Z - z) + 1.15 * Math.Max(p.A, p.B));
             crag.Radius = radius;
             return crag;
         }
@@ -286,7 +286,7 @@ namespace Ski.Sim.World
             if (trees != null)
                 foreach (var t in trees)
                 {
-                    if (JsMath.Hypot(t.X - crag.X, t.Z - crag.Z) > crag.Radius + .1) continue;
+                    if (Maths.Hypot(t.X - crag.X, t.Z - crag.Z) > crag.Radius + .1) continue;
                     foreach (var p in crag.Pieces)
                         if (InPiece(p, t.X, t.Z, .06)) return false;
                 }

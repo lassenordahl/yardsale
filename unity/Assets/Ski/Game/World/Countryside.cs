@@ -25,7 +25,7 @@ namespace Ski.Game
         public List<NightLights.Lit> Lit;
         public SolidGrid Grid;
 
-        /// <summary>The web's huts are a toy's size beside the skier; here people live in them.</summary>
+        /// <summary>The resort's huts are a toy's size beside the skier; here people live in them.</summary>
         const double HutSize = 2.7;
 
         public static PlaceBuild Build(Place p, SkierGround ground)
@@ -106,7 +106,7 @@ namespace Ski.Game
         public void Show(double px, double pz, double radius)
         {
             double dx = to.X - from.X, dz = to.Z - from.Z, t = Math.Min(1, Math.Max(0, ((px - from.X) * dx + (pz - from.Z) * dz) / (dx * dx + dz * dz)));
-            var near = JsMath.Hypot(px - from.X - t * dx, pz - from.Z - t * dz) < radius;
+            var near = Maths.Hypot(px - from.X - t * dx, pz - from.Z - t * dz) < radius;
             if (stand.activeSelf != near) stand.SetActive(near);
         }
 
@@ -120,7 +120,7 @@ namespace Ski.Game
             ground.TrimCaches();
             LiftPoint a = route[0], c = route[route.Count - 1];
             (b.from, b.to) = (a, c);
-            (b.x, b.z, b.reach) = ((a.X + c.X) / 2, (a.Z + c.Z) / 2, JsMath.Hypot(a.X - c.X, a.Z - c.Z) / 2 + 1);
+            (b.x, b.z, b.reach) = ((a.X + c.X) / 2, (a.Z + c.Z) / 2, Maths.Hypot(a.X - c.X, a.Z - c.Z) / 2 + 1);
             return b;
         }
 
@@ -161,7 +161,7 @@ namespace Ski.Game
                 var b = new PaintedMeshes.Batch { Name = p.Name };
                 b.Add(p);
                 Trail.Point a = t.Line[from], c = t.Line[Math.Min(to, t.Line.Length - 1)], m = t.Line[Math.Min((from + to) / 2, t.Line.Length - 1)];
-                w.built.Add((b, m.X, m.Z, 1 + Math.Max(JsMath.Hypot(a.X - m.X, a.Z - m.Z), JsMath.Hypot(c.X - m.X, c.Z - m.Z))));
+                w.built.Add((b, m.X, m.Z, 1 + Math.Max(Maths.Hypot(a.X - m.X, a.Z - m.Z), Maths.Hypot(c.X - m.X, c.Z - m.Z))));
             }
             foreach (var t in country.Trails.List)
             {
@@ -184,7 +184,7 @@ namespace Ski.Game
                 w.races.Add((course, gates, finish, end.Banners));
                 double lx = 1e9, hx = -1e9, lz = 1e9, hz = -1e9;
                 foreach (var f in course.Feet) { lx = Math.Min(lx, f.X); hx = Math.Max(hx, f.X); lz = Math.Min(lz, f.Z); hz = Math.Max(hz, f.Z); }
-                w.built.Add((null, (lx + hx) / 2, (lz + hz) / 2, JsMath.Hypot(hx - lx, hz - lz) / 2 + 2));
+                w.built.Add((null, (lx + hx) / 2, (lz + hz) / 2, Maths.Hypot(hx - lx, hz - lz) / 2 + 2));
             }
             for (var k = 0; k < w.models.Length; k++) (w.models[k] = new PaintedMeshes.Batch { Name = "Car " + k }).Add(VillagePaint.DrivenCar(k), local: true);
             ground.TrimCaches();

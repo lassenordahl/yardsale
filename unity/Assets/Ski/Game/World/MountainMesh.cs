@@ -8,7 +8,7 @@ namespace Ski.Game
     /// <summary>
     /// A mesh kept in mountain units, drawn under a transform that mirrors and scales it into the scene (the one place
     /// besides <see cref="Units"/> that knows the conversion: it is the same one). Shaders on such meshes read the
-    /// object-space normal as the mountain's own and light in the web game's frame.
+    /// object-space normal as the mountain's own and light in the mountain's frame.
     /// </summary>
     public static class MountainMesh
     {
@@ -35,7 +35,7 @@ namespace Ski.Game
             return r;
         }
 
-        /// <summary>three's computeVertexNormals (area-weighted face normals summed per vertex), in the mountain frame.</summary>
+        /// <summary>Area-weighted face normals summed per vertex, in the mountain frame.</summary>
         static void RecalculateThreeNormals(Mesh mesh, Vector3[] v, List<int> idx)
         {
             var n = new Vector3[v.Length];

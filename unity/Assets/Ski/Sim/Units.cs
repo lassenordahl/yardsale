@@ -1,15 +1,15 @@
 namespace Ski.Sim
 {
     /// <summary>
-    /// The one place mountain units meet the Unity scene. The simulation runs in the web game's mountain units
-    /// (<c>METRE = 0.075</c>: one metre is 0.075 units), in doubles, in three.js's right-handed frame (y up). The Unity
+    /// The one place mountain units meet the Unity scene. The simulation runs in mountain units
+    /// (<c>METRE = 0.075</c>: one metre is 0.075 units), in doubles, in a right-handed frame (y up). The Unity
     /// scene is in metres and left-handed, so z is mirrored: scene = (x, y, -z) / METRE. Headings mirror with it, and
     /// so does triangle winding: reverse every triangle that crosses over (Ski.Game.GroundMeshes.Flip).
     /// Convert here and only here.
     /// </summary>
     public static class Units
     {
-        /// <summary>Mountain units per metre (winter.mjs / view.js METRE).</summary>
+        /// <summary>Mountain units per metre.</summary>
         public const double Metre = 0.075;
 
         public static double ToMetres(double units) => units / Metre;

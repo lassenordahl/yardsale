@@ -43,8 +43,8 @@ namespace Ski.Tests.Sim
             {
                 double first = Answer(Before(), slope, speed, 8, ski), firstNow = Answer(Then(), slope, speed, 8, ski);
                 double turn = Answer(Before(), slope, speed, 45, ski), turnNow = Answer(Then(), slope, speed, 45, ski);
-                var web = Answer(null, slope, speed / .7, 45, ski);
-                Console.WriteLine($"{ski}, {slope}° at {speed} m/s: 8° in {first:0.00} → {firstNow:0.00} s, 45° in {turn:0.00} → {turnNow:0.00} s (web at its own pace {web:0.00})");
+                var baseline = Answer(null, slope, speed / .7, 45, ski);
+                Console.WriteLine($"{ski}, {slope}° at {speed} m/s: 8° in {first:0.00} → {firstNow:0.00} s, 45° in {turn:0.00} → {turnNow:0.00} s (baseline at its own pace {baseline:0.00})");
                 Assert.That(firstNow, Is.LessThan(first * .85), $"{ski}: the first of the turn");
                 Assert.That(turnNow, Is.LessThan(turn * .85), $"{ski}: a turn");
             }
@@ -66,7 +66,7 @@ namespace Ski.Tests.Sim
         [Test]
         public void ThePhoneDrawsTheSkierBigger()
         {
-            // Before: the wider lens at half the desktop's distance, 0.85 of the web's phone.
+            // Before: the wider lens at half the desktop's distance, 0.85 of the baseline's phone.
             Assert.AreEqual(CameraSettings.DistanceFor(CameraSettings.OwnerLens) / 2, CameraSettings.PhoneDistance(CameraSettings.SkierScale), 1e-9);
             var ratio = CameraSettings.PhoneDistance(CameraSettings.SkierScale) / CameraSettings.PhoneDistance(CameraSettings.PhoneMid);
             Console.WriteLine($"phone distance {CameraSettings.PhoneDistance(CameraSettings.SkierScale):0.00} → {CameraSettings.PhoneDistance(CameraSettings.PhoneMid):0.00}, the skier {ratio:0.00} times as big");

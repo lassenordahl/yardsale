@@ -12,19 +12,16 @@ game's code have been run on the Mac; signing and a real iPhone have not. For th
 - **Quality**: a `Mobile` quality level, the default on iPhone (and Android), drawn by its own URP asset
   `Assets/Ski/Settings/SkiURPMobile.asset`: MSAA 2×, no HDR, main-light shadows 1024² over 2 cascades to 160 m,
   no depth texture, FSR 1 for upscaling. The picture is drawn at most 1500 pixels on its long side and paced down
-  further when frames run late (`HudResolution`, the web's rule for phones). 60 fps (`Application.targetFrameRate`).
+  further when frames run late (`HudResolution`). 60 fps (`Application.targetFrameRate`).
 - **Budgets** (`MobileTier`, `MobileBudget`): the ground's shade bake at 2048² (16 MB, not 64), tiles generated
   on half the cores (3 on a 6-core iPhone), the screen kept awake while playing.
-- **Controls**: none drawn. The phone is held upright and skied with the web game's thumb gestures anywhere on the
+- **Controls**: none drawn. The phone is held upright and skied with thumb gestures anywhere on the
   screen (`ShellTouch`, read by `TouchSkiInput` behind `DeviceSkiInput`):
-  - hold a side of the screen to turn toward it;
-  - drag that thumb down to slide and check speed (the further, the harder; in the air, flip forward);
-  - push a thumb up to tuck (from a standstill: hike uphill; in the air, flip back);
-  - hold both thumbs to crouch, let go to pop;
-  - flick a thumb up to jump (harder flicks jump higher): both thumbs is a straight pop, one thumb pushes off one leg
-    and starts a spin toward that side;
-  - both thumbs swept down when slow: a pole push;
-  - in the air a held side spins;
+  - hold a side of the screen to turn toward it, and pull further out to turn harder;
+  - drag that thumb down to slide and check speed (the further, the harder); push it up to tuck (from a standstill: hike);
+  - hold both sides to crouch, let go to pop: together is a straight jump, one after the other pushes off one leg and
+    starts a spin;
+  - in the air, pull to turn or flip: a thumb held still does nothing;
   - after a wipeout, tap anywhere to stand up.
 - **Title and menus** (`MenuView`, `MenuFlow`): solid signs, coloured by what they are about, over a painting of the
   real mountain, in one of three resort sign styles (Settings, Signs). Title: Drop in, Trails, Skis, Settings. Pause: a button at the top left inside the
@@ -35,7 +32,7 @@ game's code have been run on the Mac; signing and a real iPhone have not. For th
   as a line down the left edge with the metres to go, and the signposts in the bottom corners. These are see-through. The
   avalanche beacon at the top right marks the spot; the skis under it open a tray to swap skis; the arrow, once there is a beacon, goes back to it. The shell is scaled to about 0.18 mm a unit, inside the safe area.
 - **Camera upright**: the lens spans the screen's width and the skier sits a little above the middle, so more of the
-  slope coming toward the camera shows. The distance is Close, Medium (the default: the skier is drawn 2.5 times as big as on the web) or
+  slope coming toward the camera shows. The distance is Close, Medium (the default: the skier is drawn 2.5 times the baseline's size) or
   Far (`CameraSettings.Phone*`).
 
 ## Build and run on the iPhone (on the Mac)
@@ -72,11 +69,11 @@ If something goes wrong in Xcode, the Unity part of the log is in Xcode's consol
   rather than stutter. Xcode's Debug navigator shows FPS, CPU, memory and thermal state.
 - **Memory**: Xcode's memory gauge. The Windows player peaks at about 1.1 GB working set on the mobile tier; on a
   4 GB iPhone the limit is about 2 GB, on 6 GB and up about 3 GB. A jetsam kill shows as the app vanishing.
-- **Controls**: both thumbs at once (hold left and right: crouch, let go: pop), a flick up with one thumb and with two,
+- **Controls**: both thumbs at once (hold left and right: crouch, let go: pop), letting go one side after the other,
   dragging down to slide, pause with a thumb already steering, each screen and Back, a pin and a legend line on the
   trail map, a ski, each setting. The Dynamic Island and the home bar should not cover anything; the
   phone should stay upright when turned.
-- **Feel of the gestures**: the web's thresholds in CSS pixels (a flick is 42 px in 140 ms) at 160 dpi a CSS pixel;
+- **Feel of the gestures**: the thresholds are in points of 160 to the inch (a flick is 42 in 140 ms);
   whether they suit a real thumb on glass is untested.
 - **Heat**: ski for five minutes. iOS lowers the frame rate itself when the phone runs hot
   (`adjustIOSFPSUsingThermalState`: 30 fps when serious, 15 when critical).

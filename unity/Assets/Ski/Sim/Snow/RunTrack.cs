@@ -71,7 +71,7 @@ namespace Ski.Sim.Snow
         public void Step(RiderState s, bool riding)
         {
             if (!riding || !s.Grounded) { Lift(); return; }
-            var d = JsMath.Hypot(s.P.X - lastX, s.P.Z - lastZ);
+            var d = Maths.Hypot(s.P.X - lastX, s.P.Z - lastZ);
             // Further than a key can say: a lift, or a teleport.
             if (down && d > (RunTrack.MaxStep - 2) * RunTrack.TexelM) Lift();
             if (down && d < RunTrack.KeyM || count == keys.Length) return;

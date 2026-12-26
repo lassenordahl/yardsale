@@ -67,7 +67,7 @@ namespace Ski.Tests.Sim
                 for (double x = -hi; x <= hi; x += 1)
                     for (double z = -hi; z <= hi; z += 1)
                     {
-                        var r = JsMath.Hypot(x, z);
+                        var r = Maths.Hypot(x, z);
                         if (r < lo || r > hi) continue;
                         var y = Land.At(x, z);
                         sums.TryGetValue((int)r, out var s);
@@ -76,7 +76,7 @@ namespace Ski.Tests.Sim
                     }
                 double mean = all.Average(p => p.y), spread = all.Average(p => (p.y - mean) * (p.y - mean)), left = all.Average(p => Math.Pow(p.y - sums[p.r].y / sums[p.r].n, 2));
                 Console.WriteLine($"{lo / M:0}-{hi / M:0} m out: a cone explains {100 * (1 - left / spread):0}%");
-                Assert.That(1 - left / spread, Is.LessThan(.8)); // the web's: 96 to 98%
+                Assert.That(1 - left / spread, Is.LessThan(.8)); // the baseline's: 96 to 98%
             }
             // Round every ring the ground goes up and down over several ridges.
             // The first ring is on the shoulders of the summit crest itself (27 out to either hand, the open bowl between): fewer there.
@@ -150,7 +150,7 @@ namespace Ski.Tests.Sim
                     const double e = .3;
                     double nx = RangeWorld.Snow.Surface(x - e, z) - RangeWorld.Snow.Surface(x + e, z), nz = RangeWorld.Snow.Surface(x, z - e) - RangeWorld.Snow.Surface(x, z + e), l = Math.Sqrt(nx * nx + nz * nz + 4 * e * e);
                     var thick = Woods.At(x, z, y, nx / l, 2 * e / l, nz / l, out var gold, out _);
-                    var ring = (int)(JsMath.Hypot(x, z) / 6);
+                    var ring = (int)(Maths.Hypot(x, z) / 6);
                     trees.TryGetValue(ring, out var t);
                     trees[ring] = (t.wood + (thick > .3 ? 1 : 0), t.all + 1);
                     points.Add((ring, thick > .3));
@@ -172,18 +172,18 @@ namespace Ski.Tests.Sim
             Assert.That(c.Bases.Count, Is.GreaterThanOrEqualTo(4));
             foreach (var b in c.Bases)
             {
-                var own = Enumerable.Range(0, c.Lifts.Count).Where(k => JsMath.Hypot(c.Lifts[k][0].X - b.X, c.Lifts[k][0].Z - b.Z) < b.Reach + 1).ToList();
+                var own = Enumerable.Range(0, c.Lifts.Count).Where(k => Maths.Hypot(c.Lifts[k][0].X - b.X, c.Lifts[k][0].Z - b.Z) < b.Reach + 1).ToList();
                 Assert.That(own, Is.Not.Empty, $"village {b.Index} has a lift");
                 Assert.That(own.Any(c.ReachesSummit), $"village {b.Index} reaches the summit");
                 // Each change is a catwalk from the one's top to the other's foot.
                 for (var k = own.First(c.ReachesSummit); c.Climbs[k] >= 0; k = c.Climbs[k])
                 {
                     LiftPoint top = c.Lifts[k][^1], foot = c.Lifts[c.Climbs[k]][0];
-                    var walk = c.Trails.List.Find(t => t.Catwalk && JsMath.Hypot(t.Line[0].X - top.X, t.Line[0].Z - top.Z) < 1.5 && JsMath.Hypot(t.Line[^1].X - foot.X, t.Line[^1].Z - foot.Z) < 1.5);
+                    var walk = c.Trails.List.Find(t => t.Catwalk && Maths.Hypot(t.Line[0].X - top.X, t.Line[0].Z - top.Z) < 1.5 && Maths.Hypot(t.Line[^1].X - foot.X, t.Line[^1].Z - foot.Z) < 1.5);
                     Assert.That(walk, Is.Not.Null, $"from lift {k} on to {c.Climbs[k]}");
                 }
             }
-            foreach (var l in c.Lifts.Where((_, k) => c.Climbs[k] == -1)) Assert.That(JsMath.Hypot(l[^1].X, l[^1].Z) / M, Is.LessThan(110), "to the summit itself");
+            foreach (var l in c.Lifts.Where((_, k) => c.Climbs[k] == -1)) Assert.That(Maths.Hypot(l[^1].X, l[^1].Z) / M, Is.LessThan(110), "to the summit itself");
         }
 
         /// <summary>The resort marks what it grooms: every trail goes down all the way, and comes out at a village or a lift.</summary>
@@ -197,7 +197,7 @@ namespace Ski.Tests.Sim
             {
                 for (var k = 1; k < t.Line.Length; k++) Assert.That(t.Line[k].Y, Is.LessThan(t.Line[k - 1].Y), $"{t.Name} at {t.Line[k].S / M:0} m");
                 var end = t.Line[^1];
-                Assert.That(c.Bases.Exists(b => JsMath.Hypot(b.X - end.X, b.Z - end.Z) < b.Reach) || c.Lifts.Exists(l => JsMath.Hypot(l[0].X - end.X, l[0].Z - end.Z) < 2), $"{t.Name} ends somewhere");
+                Assert.That(c.Bases.Exists(b => Maths.Hypot(b.X - end.X, b.Z - end.Z) < b.Reach) || c.Lifts.Exists(l => Maths.Hypot(l[0].X - end.X, l[0].Z - end.Z) < 2), $"{t.Name} ends somewhere");
                 Assert.That(t.By, Is.EqualTo(TrailMarker.Resort));
             }
             foreach (TrailGrade g in Enum.GetValues(typeof(TrailGrade))) Assert.That(runs.Count(t => t.Grade == g && !t.Catwalk), Is.GreaterThan(0), $"{g}");
@@ -229,7 +229,7 @@ namespace Ski.Tests.Sim
                         session.Frame(1 / 60.0, default, Math.Atan2(wp.X, wp.Z), 0);
                     }
                     var at = session.WorldPosition();
-                    Console.WriteLine($"{b.Index}: finished {session.Finished} after {f / 60.0:0} s, {session.LeftM(at.X, at.Z):0} m up, {JsMath.Hypot(at.X, at.Z) / M:0} m out, crash {session.Crash?.Reason}");
+                    Console.WriteLine($"{b.Index}: finished {session.Finished} after {f / 60.0:0} s, {session.LeftM(at.X, at.Z):0} m up, {Maths.Hypot(at.X, at.Z) / M:0} m out, crash {session.Crash?.Reason}");
                     if (session.Finished) { ended++; Assert.That(session.LeftM(at.X, at.Z), Is.LessThan(6)); }
                 }
                 Assert.That(ended, Is.GreaterThanOrEqualTo(c.Bases.Count - 1));
@@ -253,11 +253,11 @@ namespace Ski.Tests.Sim
                 for (var t = 1; t < 400; t++)
                 {
                     var p = traffic.At(k, t);
-                    if (p.Size > .99 && was.Size > .99) Assert.That(JsMath.Hypot(p.X - was.X, p.Z - was.Z) / M, Is.LessThan(16), $"car {k} at {t} s does not jump");
+                    if (p.Size > .99 && was.Size > .99) Assert.That(Maths.Hypot(p.X - was.X, p.Z - was.Z) / M, Is.LessThan(16), $"car {k} at {t} s does not jump");
                     was = p;
                     if (k > 0) continue;
-                    if (JsMath.Hypot(p.X - c.Bases[0].X, p.Z - c.Bases[0].Z) < 9) near++;
-                    if (JsMath.Hypot(p.X - far.X, p.Z - far.Z) < 9) gone++;
+                    if (Maths.Hypot(p.X - c.Bases[0].X, p.Z - c.Bases[0].Z) < 9) near++;
+                    if (Maths.Hypot(p.X - far.X, p.Z - far.Z) < 9) gone++;
                 }
             }
             Assert.That(near, Is.GreaterThan(0)); Assert.That(gone, Is.GreaterThan(0));

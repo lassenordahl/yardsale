@@ -1,7 +1,7 @@
-// lights.mjs: the pools of light on the snow under each bank of lamps, added on after the wash.
+// The pools of light on the snow under each bank of lamps, added on after the wash.
 // uv.x is how much light falls there, every lamp's together (NightLights.Drape: the snow's own triangles). _SkiLamps: how far up the lamps are.
-// The web adds this colour to an sRGB frame; added to a linear one it is left undecoded, which is near what that sum
-// looks like over dark washed snow (decoded, the pools came out a dull yellow; see docs/port-status.md, M8-lights).
+// This sRGB colour is added to a linear frame undecoded, which is near what an sRGB sum
+// looks like over dark washed snow (decoded, the pools came out a dull yellow).
 Shader "Ski/NightPools"
 {
     SubShader
@@ -18,7 +18,7 @@ Shader "Ski/NightPools"
             #pragma vertex vert
             #pragma fragment frag
             #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Core.hlsl"
-            float _FleckOff; // the web's per-pixel fleck: off on a phone, where upscaling turns it into diagonal lines (MobileTier)
+            float _FleckOff; // the per-pixel fleck: off on a phone, where upscaling turns it into diagonal lines (MobileTier)
             float _SkiLamps;
             struct Attributes { float4 positionOS : POSITION; float2 uv : TEXCOORD0; };
             struct Varyings { float4 positionCS : SV_POSITION; float light : TEXCOORD0; };

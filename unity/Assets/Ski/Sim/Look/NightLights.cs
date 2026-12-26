@@ -5,14 +5,14 @@ using Ski.Sim.Paint;
 namespace Ski.Sim.Look
 {
     /// <summary>
-    /// lights.mjs nightLights, the geometry: a pool of light draped on the snow under each bank of lamps (longer across
+    /// A pool of light draped on the snow under each bank of lamps (longer across
     /// the piste than along it: the bank is a row), with a fall-off from 1 at the middle to 0 at the rim; the glows at the
     /// lamp heads, a faint haze over each pool, and the cabin windows. Mountain units.
     /// </summary>
     public static class NightLights
     {
         public const int Sectors = 28, Rings = 7;
-        /// <summary>lights.mjs: sprite sizes (units across) and strengths of the heads, the haze and the windows.</summary>
+        /// <summary>Sprite sizes (units across) and strengths of the heads, the haze and the windows.</summary>
         public const double HeadSize = .56, HeadStrength = 1, HazeSize = 1.2, HazeStrength = .06, WindowSize = .2, WindowStrength = 1;
 
         public sealed class Pools
@@ -27,7 +27,7 @@ namespace Ski.Sim.Look
             foreach (var lamp in lamps)
             {
                 var b = g.Pos.Count / 3;
-                double ax = lamp.Tx - lamp.X, az = lamp.Tz - lamp.Z, al = JsMath.Hypot(ax, az);
+                double ax = lamp.Tx - lamp.X, az = lamp.Tz - lamp.Z, al = Maths.Hypot(ax, az);
                 if (al == 0) al = 1;
                 double fx = ax / al, fz = az / al;
                 g.Pos.Add((float)lamp.Tx); g.Pos.Add((float)(lamp.Ty + .004)); g.Pos.Add((float)lamp.Tz);
@@ -86,7 +86,7 @@ namespace Ski.Sim.Look
                     if (!near.TryGetValue(Cell(x, z, cell), out var list)) continue;
                     foreach (var lamp in list)
                     {
-                        double ax = lamp.Tx - lamp.X, az = lamp.Tz - lamp.Z, al = JsMath.Hypot(ax, az), dx = x - lamp.Tx, dz = z - lamp.Tz;
+                        double ax = lamp.Tx - lamp.X, az = lamp.Tz - lamp.Z, al = Maths.Hypot(ax, az), dx = x - lamp.Tx, dz = z - lamp.Tz;
                         if (al == 0) al = 1;
                         double u = (dx * ax + dz * az) / al / Along, v = (dz * ax - dx * az) / al / Across, f = 1 - Math.Sqrt(u * u + v * v);
                         if (f <= 0) continue;
@@ -131,7 +131,7 @@ namespace Ski.Sim.Look
             return (heads, haze);
         }
 
-        /// <summary>world.mjs: a lit window at each cabin.</summary>
+        /// <summary>A lit window at each cabin.</summary>
         public static List<(double x, double y, double z)> Windows(IEnumerable<double[]> cabins, Func<double, double, double> surface)
         {
             var w = new List<(double, double, double)>();

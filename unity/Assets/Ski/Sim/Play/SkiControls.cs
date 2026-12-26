@@ -8,10 +8,10 @@ namespace Ski.Sim.Play
     {
         public bool Left, Right, Up, Down, Shift, Space;
 
-        // The touch half of view.js readSkiInput (ShellTouch); zero from the keys.
-        /// <summary>How far the deepest thumb is dragged down, 0..1: the web's analogue slide.</summary>
+        // From the touch screen (ShellTouch); zero from the keys.
+        /// <summary>How far the deepest thumb is dragged down, 0..1: an analogue slide.</summary>
         public double Slide;
-        /// <summary>A thumb pushed or dragged past 34 CSS px: -1 up, +1 down (in the air, a flip).</summary>
+        /// <summary>A thumb pushed or dragged past 34 points: -1 up, +1 down (in the air, a flip).</summary>
         public int Flip;
         /// <summary>How much further than a plain hold the turning thumb is pulled out to its side, 0..1 (playtest 14).</summary>
         public double Hard;
@@ -34,7 +34,7 @@ namespace Ski.Sim.Play
     }
 
     /// <summary>
-    /// view.js readSkiInput, the keyboard half: turns held keys into rider input. ←/→ steer toward that side of the
+    /// Turns held keys into rider input. ←/→ steer toward that side of the
     /// screen whichever way the skier faces; Shift or ↓ slides; ↓ alone when slow poles; ↑ tucks, or from a standstill
     /// hikes; Space crouches and pops on release. In the air ←/→ spin and ↑/↓ flip.
     /// </summary>
@@ -44,19 +44,19 @@ namespace Ski.Sim.Play
         bool hasSteerLatch;
         double latchScreen, latchSteer;
 
-        /// <summary>Which way the skier turns (+1 their right) for a screen side (+1 right) (view.js steerFor).</summary>
+        /// <summary>Which way the skier turns (+1 their right) for a screen side (+1 right).</summary>
         static double SteerFor(double screen, double orbitDeg) => Math.Abs(orbitDeg) > 90 ? screen : -screen;
 
         /// <summary>Where a held side points the skis, radians from straight down: across, and a little up the hill.</summary>
         const double AcrossScreen = 1.6;
-        /// <summary>How far ahead a turn is judged to have come round to the held side (s; 0: the web's).</summary>
+        /// <summary>How far ahead a turn is judged to have come round to the held side (s; 0: the baseline's).</summary>
         public double Settle;
         const double TooFar = .35;
         /// <summary>How much further round a hard pull asks the skis to come.</summary>
         const double HardRound = .3;
         /// <summary>How far past a traverse the screen's side may point before the snow's own traverse takes over.</summary>
         const double UphillSlack = 0.12;
-        /// <summary>Off: every held side is read against the screen alone, as the web version does.</summary>
+        /// <summary>Off: every held side is read against the screen alone, as the baseline does.</summary>
         public bool HoldOnSnow = true;
         double fallLine, snowSide;
         bool hasFallLine;
@@ -101,7 +101,7 @@ namespace Ski.Sim.Play
         /// <param name="orbitDeg">The camera's orbit slider, degrees.</param>
         /// <param name="dt">Seconds since the last read, for easing the fall line.</param>
         /// <param name="hillHeading">The yaw straight down the hill the skier is on, taken broadly (not bump by bump).</param>
-        /// <param name="hillSlope">That hill's steepness, rise over run; 0 keeps every side on the screen (the web's rule).</param>
+        /// <param name="hillSlope">That hill's steepness, rise over run; 0 keeps every side on the screen (the baseline's rule).</param>
         public RideInput Read(in HeldKeys k, RiderState st, bool wipedOut, double camAngle, double orbitDeg, double dt = 1 / 60.0, double hillHeading = 0, double hillSlope = 0)
         {
             bool screenLeft = k.Left, screenRight = k.Right, up = k.Up, down = k.Down;

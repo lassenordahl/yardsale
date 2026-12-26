@@ -4,7 +4,7 @@ using UnityEngine;
 namespace Ski.Game
 {
     /// <summary>
-    /// three's RoundedBoxGeometry(w, l, d, segments, radius) in spirit: a box whose edges and corners are rounded to the
+    /// A box whose edges and corners are rounded to the
     /// radius, smooth normals on the rounding, and each face mapped 0..1 so the paint's ink line runs round its edge.
     /// </summary>
     public static class RoundedBox

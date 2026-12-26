@@ -9,13 +9,13 @@ using Ski.Sim.World;
 
 namespace Ski.Tests.Sim
 {
-    /// <summary>solids.mjs on seed 178: a lift's towers and terminals stop a skier, the cable overhead does not.</summary>
+    /// <summary>A lift's towers and terminals stop a skier, the cable overhead does not.</summary>
     public class SolidsTests
     {
         [Test]
         public void TowersAreSolidAndTheCableOverheadIsNot()
         {
-            var world = WorldParityTests.Build(178, out _);
+            var world = WorldGoldenTests.Build(178, out _);
             var route = world.Routes[0];
             var line = LiftLine.Build(route, world.Surface, 0xc6442c);
             var grid = SolidGrid.Build(new List<(Painted, bool)> { (line.Mesh, false) }, world.Surface, .4 * Units.Metre, 1.7 * Units.Metre);
@@ -37,12 +37,12 @@ namespace Ski.Tests.Sim
         [Test]
         public void TheSkiersGroundStopsAtACabinWallAndATreeTrunk()
         {
-            var world = WorldParityTests.Build(178, out _);
+            var world = WorldGoldenTests.Build(178, out _);
             var cabin = world.Cabins[0];
             var layers = Cabin.Build(world.Surface, cabin[0], cabin[1], cabin[2], cabin.Length > 3 ? cabin[3] : 178);
             var list = new List<(Painted, bool)>();
             foreach (var l in layers) list.Add((l, false));
-            var axis = CoreGrid.FromBytes(File.ReadAllBytes(Goldens.Web("static/tools/ski/winter.bin"))).AxisCopy();
+            var axis = CoreGrid.FromBytes(File.ReadAllBytes(Goldens.Shipped("winter.bin"))).AxisCopy();
             var ground = new SkierGround(world, axis) { Built = SolidGrid.Build(list, world.Surface, .4 * Units.Metre, 1.7 * Units.Metre) };
             const double M = Units.Metre;
             double cx = cabin[0], cz = cabin[1];

@@ -5,7 +5,7 @@ using Ski.Sim.Ride;
 namespace Ski.Sim.Play
 {
     /// <summary>
-    /// feel-panel.js without the DOM: the feel numbers kept as the web keeps them in localStorage
+    /// The feel numbers as they are kept between sessions
     /// (<c>ski-feel-v2</c>: <c>{ v: 2, feel: { key: value, ...only what differs from default }, ski, savedAt }</c>), the
     /// slider's snapping to its step, and resetting. The game saves the same shape as JSON in persistentDataPath.
     /// </summary>
@@ -27,10 +27,10 @@ namespace Ski.Sim.Play
             return Math.Round(v, 6);
         }
 
-        /// <summary>feel-panel.js set: one number, from the panel.</summary>
+        /// <summary>One number, from the panel.</summary>
         public static void Set(Feel feel, FeelDef d, double value) => d.Set(feel, value);
 
-        /// <summary>Reset all: every number back to feel.mjs's default.</summary>
+        /// <summary>Reset all: every number back to its default.</summary>
         public static void Reset(Feel feel)
         {
             foreach (var d in Feel.Table) d.Set(feel, d.V);
@@ -43,7 +43,7 @@ namespace Ski.Sim.Play
             return n;
         }
 
-        /// <summary>persist(): what is written, only the numbers that differ from their defaults.</summary>
+        /// <summary>What is written, only the numbers that differ from their defaults.</summary>
         public static Dictionary<string, object> Save(Feel feel, string ski, double savedAtMs)
         {
             var changed = new Dictionary<string, object>();
@@ -72,7 +72,7 @@ namespace Ski.Sim.Play
             return ski != null && Array.IndexOf(Skis.Ids, ski) >= 0 ? ski : Skis.DefaultSki;
         }
 
-        /// <summary>Copy: what differs from the defaults, as JSON (feel-panel.js's Copy button).</summary>
+        /// <summary>Copy: what differs from the defaults, as JSON.</summary>
         public static string Copy(Feel feel, string ski)
         {
             var changed = new Dictionary<string, object>();
@@ -81,7 +81,7 @@ namespace Ski.Sim.Play
             return Json.Write(new Dictionary<string, object> { ["ski"] = ski, ["feel"] = changed });
         }
 
-        /// <summary>FEEL_GROUPS: the groups in the order their first number appears in feel.mjs.</summary>
+        /// <summary>The groups, in the order their first number appears in the table.</summary>
         public static List<string> Groups()
         {
             var groups = new List<string>();

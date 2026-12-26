@@ -3,7 +3,7 @@ using System.Text.RegularExpressions;
 
 namespace Ski.Sim.Mountain
 {
-    /// <summary>terrain.mjs: the seed parser and regenerate(buffer, seed), which fills the core grid's heights and snow.</summary>
+    /// <summary>The seed parser and regenerate(buffer, seed), which fills the core grid's heights and snow.</summary>
     public static class Terrain
     {
         public static double ParseSeed(string value)
@@ -31,7 +31,7 @@ namespace Ski.Sim.Mountain
             const double step = 9.0 / 105;
             double Coord(double x)
             {
-                var i = JsMath.Round((x + 4.5) / step);
+                var i = Maths.Round((x + 4.5) / step);
                 return i >= 0 && i <= 105 ? x : i * step - 4.5;
             }
             void Store(int i, Layers l)
@@ -44,14 +44,14 @@ namespace Ski.Sim.Mountain
                 {
                     double x = data[i], z = data[j];
                     var a = H.RawLayers(Coord(x), Coord(z));
-                    if (JsMath.Hypot(x - powder.X, z - powder.Z) < 5 && (double)(float)a.Depth >= .025 && PowderEligible(H, x, z, powder))
+                    if (Maths.Hypot(x - powder.X, z - powder.Z) < 5 && (double)(float)a.Depth >= .025 && PowderEligible(H, x, z, powder))
                     {
                         var b = H.LayersAt(x, z);
                         if ((float)b.Depth != (float)a.Depth) a = b;
                     }
                     Store(j * n + i, a);
                     if (i < n - 1 && j < n - 1)
-                        Store(n * n + j * (n - 1) + i, H.LayersAt(JsMath.Fround((x + data[i + 1]) / 2), JsMath.Fround((z + data[j + 1]) / 2)));
+                        Store(n * n + j * (n - 1) + i, H.LayersAt(Maths.Fround((x + data[i + 1]) / 2), Maths.Fround((z + data[j + 1]) / 2)));
                 }
             return data;
         }

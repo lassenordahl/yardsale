@@ -52,7 +52,7 @@ namespace Ski.Game
                 if (!game.Session.WipedOut) { Debug.LogError($"[Ski] Crash shot: never hit a {into}."); continue; }
                 var from = game.Session.WorldPosition();
                 var v = game.Session.S.V;
-                var vh = JsMath.Hypot(v.X, v.Z);
+                var vh = Maths.Hypot(v.X, v.Z);
                 double most = 0;
                 var at = 0;
                 foreach (var frame in new[] { 1, 6, 12, 20, 32, 60, 120 })
@@ -82,7 +82,7 @@ namespace Ski.Game
                 foreach (var c in ((SolidGrid)g.Built).Near(0, 0, 20, 100000))
                 {
                     var top = (c.Hi - g.SurfaceY(c.X, c.Z)) / M;
-                    if (!c.Rock && top > .6 && top < 1.25 && JsMath.Hypot(c.X, c.Z) > 4) list.Add((c.X, c.Z));
+                    if (!c.Rock && top > .6 && top < 1.25 && Maths.Hypot(c.X, c.Z) > 4) list.Add((c.X, c.Z));
                 }
                 // One in every so many: neighbours are the same fence.
                 for (var i = 0; i < list.Count; i += System.Math.Max(1, list.Count / 14)) yield return list[i];

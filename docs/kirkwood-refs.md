@@ -1,7 +1,7 @@
 # Kirkwood references: rocks, lift terminals, buried cabins, trail-map paint
 
 Notes and links only: no image is in the repo (most are copyrighted). The crags, lift areas and drifted
-cabins (`docs/port-status.md`, "Kirkwood dressing") were built from these.
+cabins were built from these.
 
 
 **Licences.** Wikimedia Commons files show their licence. Everything else (liftblog.com, FirstTracks forum, SnowBrains, teresco.org, Flickr, James Niehues shop and the resort PDF) is copyrighted. Use it as private reference only, and do not ship it or post it.

@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Draw the signs beyond the web game into PNGs the game loads: the finish banner.
+"""Draw the signs into PNGs the game loads: the finish banner.
 
 Arial Black (macOS or Windows path). Run again only if it changes. The parks' and the superpipe's banners are the
 sponsor's: sponsor.py.

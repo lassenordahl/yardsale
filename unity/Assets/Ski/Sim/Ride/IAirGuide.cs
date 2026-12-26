@@ -3,7 +3,7 @@ namespace Ski.Sim.Ride
     /// <summary>
     /// Ground that steers a flight once in a while (the superpipe holds a launch off its wall in the pipe's plane).
     /// The rider asks the terrain for it (a terrain that is not one never guides), once a sub-step in the air, after
-    /// the spin and before gravity. Beyond the web game.
+    /// the spin and before gravity.
     /// </summary>
     public interface IAirGuide
     {

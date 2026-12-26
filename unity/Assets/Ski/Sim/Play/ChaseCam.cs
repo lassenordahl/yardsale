@@ -4,46 +4,45 @@ using Ski.Sim.Ride;
 namespace Ski.Sim.Play
 {
     /// <summary>
-    /// The camera sliders (view.js CAMERA_RANGE), kept between sessions. The defaults depart from view.js
-    /// CAMERA_DEFAULT (playtest 2): a wider lens, a flatter look and the skier a little above the middle, so more of
+    /// The camera sliders, kept between sessions. The defaults (playtest 2) have a wider lens, a flatter look and the skier a little above the middle, so more of
     /// the hill round and ahead of the skier is in view, with the camera brought in so the skier is drawn
-    /// <see cref="SkierScale"/> of the web's size.
+    /// <see cref="SkierScale"/> of the baseline's size.
     /// The skier itself is not scaled: its size is the simulation's (ragdoll, tracks, spray, shadow), so the framing does it.
     /// </summary>
     public sealed class CameraSettings
     {
-        /// <summary>view.js CAMERA_DEFAULT and SKI_DISTANCE on desktop: the faithful port's camera.</summary>
-        public const double WebTilt = 55.7, WebLens = 32, WebDistance = 11;
-        /// <summary>How big the skier is drawn against the web's camera.</summary>
+        /// <summary>The baseline camera.</summary>
+        public const double BaselineTilt = 55.7, BaselineLens = 32, BaselineDistance = 11;
+        /// <summary>How big the skier is drawn against the baseline's camera.</summary>
         public const double SkierScale = 0.85;
         public const double OwnerLens = 48, OwnerTilt = 52;
 
         /// <summary>The skier sits a little above the middle of the picture, so more of the hill ahead is in it.</summary>
         public const double OwnerHigh = 0.3;
 
-        /// <summary>How big the skier is drawn on a phone against the web's phone camera (playtest 3: "too zoomed out").
+        /// <summary>How big the skier is drawn on a phone against the baseline's phone camera (playtest 3: "too zoomed out").
         /// The three framings the settings offer, near to far.</summary>
         public const double PhoneClose = 3.4, PhoneMid = 2.5, PhoneFar = 1.7;
-        /// <summary>view.js SKI_DISTANCE: the web holds a phone twice as close as a desktop.</summary>
-        public const double PhoneWebDistance = 5.5;
+        /// <summary>The baseline holds a phone twice as close as a desktop.</summary>
+        public const double PhoneBaselineDistance = 5.5;
 
-        /// <summary>The phone's distance for a skier drawn <paramref name="scale"/> of the size the web's phone draws it.</summary>
-        public static double PhoneDistance(double scale) => DistanceFor(OwnerLens, scale) * PhoneWebDistance / WebDistance;
+        /// <summary>The phone's distance for a skier drawn <paramref name="scale"/> of the size the baseline's phone draws it.</summary>
+        public static double PhoneDistance(double scale) => DistanceFor(OwnerLens, scale) * PhoneBaselineDistance / BaselineDistance;
 
         public double Tilt = OwnerTilt, Orbit = 0, Lens = OwnerLens, High = OwnerHigh;
         /// <summary>Distance from the skier in mountain units.</summary>
         public double Distance = DistanceFor(OwnerLens);
 
         /// <summary>The distance at which a lens of <paramref name="lensDeg"/> draws the skier at <see cref="SkierScale"/>
-        /// of the web's size (on-screen size goes as 1 / (distance · tan(fov / 2))).</summary>
+        /// of the baseline's size (on-screen size goes as 1 / (distance · tan(fov / 2))).</summary>
         public static double DistanceFor(double lensDeg, double scale = SkierScale) =>
-            WebDistance * Math.Tan(WebLens * Math.PI / 360) / (scale * Math.Tan(lensDeg * Math.PI / 360));
+            BaselineDistance * Math.Tan(BaselineLens * Math.PI / 360) / (scale * Math.Tan(lensDeg * Math.PI / 360));
 
-        /// <summary>How big the skier is drawn against the web's camera: 1 / (distance · tan(fov / 2)), relative.</summary>
+        /// <summary>How big the skier is drawn against the baseline's camera: 1 / (distance · tan(fov / 2)), relative.</summary>
         public static double Scale(double lensDeg, double distance) =>
-            WebDistance * Math.Tan(WebLens * Math.PI / 360) / (distance * Math.Tan(lensDeg * Math.PI / 360));
+            BaselineDistance * Math.Tan(BaselineLens * Math.PI / 360) / (distance * Math.Tan(lensDeg * Math.PI / 360));
 
-        public static CameraSettings Web() => new() { Tilt = WebTilt, Lens = WebLens, Distance = WebDistance, High = 0 };
+        public static CameraSettings Baseline() => new() { Tilt = BaselineTilt, Lens = BaselineLens, Distance = BaselineDistance, High = 0 };
 
         public static readonly (string key, double min, double max)[] Ranges =
             { ("tilt", 15, 88), ("orbit", -180, 180), ("lens", 18, 70), ("high", -1, 1), ("distance", 0.8, 14) };
@@ -59,14 +58,14 @@ namespace Ski.Sim.Play
     }
 
     /// <summary>
-    /// view.js's ski camera: a chase-orbit that sits up the hill from the skier, on the line from the summit, eased round
+    /// A chase-orbit that sits up the hill from the skier, on the line from the summit, eased round
     /// as the skier moves. Everything in mountain units; the adapter converts the pose to the scene.
     /// </summary>
     public sealed class ChaseCam
     {
         public readonly CameraSettings Cam;
         public double Angle, CamY, Distance;
-        /// <summary>Looked at from straight down the hill this skier is on, taken broadly (playtest 15). Null: the web's, from the line
+        /// <summary>Looked at from straight down the hill this skier is on, taken broadly (playtest 15). Null: the baseline's, from the line
         /// through the summit, which on a mountain of ridges looks along the slope from its side.</summary>
         public SkiSession Hill;
         double fallX, fallZ, turning;
@@ -76,16 +75,16 @@ namespace Ski.Sim.Play
         bool init;
 
         public V3 Eye, Target;
-        /// <summary>Extra pitch down after looking at the target, radians (view.js rotateX(-atan(high·tan(fov/2)))).</summary>
+        /// <summary>Extra pitch down after looking at the target, radians (rotateX(-atan(high·tan(fov/2)))).</summary>
         public double PitchDown;
-        /// <summary>How far round the skier the tiles must be in (view.js streamRadius).</summary>
+        /// <summary>How far round the skier the tiles must be in.</summary>
         public double StreamRadius;
         /// <summary>The camera's vertical field of view, degrees: the lens on a wide screen; on a tall one (a phone held
         /// upright) the lens spans the short side, the width, so the skier is drawn as big and the extra height shows
-        /// slope (beyond the web game, which is landscape).</summary>
+        /// slope (which is landscape).</summary>
         public double Fov = 32;
 
-        // --- the jump (beyond the web game; all 0 is the web's camera) ---
+        // --- the jump (all 0 is the baseline's camera) ---
         /// <summary>How high the skier is off the snow below (mountain units), and how full the crouch's charge is.</summary>
         public double Air, Charge;
         /// <summary>The most of a flight the camera leaves to be seen (mountain units): it stays down by the snow while the
@@ -116,7 +115,7 @@ namespace Ski.Sim.Play
         {
             double tilt = tiltDeg * Math.PI / 180, half = lensDeg * Math.PI / 360;
             var h = Math.Max(-.8, Math.Min(.8, .6 * high));
-            var pitch = Math.Atan(h * Math.Tan(half)); // view.js high: the extra look down
+            var pitch = Math.Atan(h * Math.Tan(half)); // The extra look down
             double back = distance * Math.Cos(tilt), up = distance * Math.Sin(tilt), ts = Math.Tan(slopeDeg * Math.PI / 180);
             // Where a ray that far below the horizon meets the snow, measured up the hill from the skier.
             double Meet(double down) => down >= Math.PI / 2 ? -back : (up - Math.Tan(down) * back) / (Math.Tan(down) + ts);
@@ -144,7 +143,7 @@ namespace Ski.Sim.Play
             if (Hill != null)
             {
                 Hill.LieOfTheLand(out fallX, out fallZ);
-                if (JsMath.Hypot(fallX, fallZ) > .02) Angle = Math.Atan2(fallX, fallZ);
+                if (Maths.Hypot(fallX, fallZ) > .02) Angle = Math.Atan2(fallX, fallZ);
             }
             CamY = wp.Y;
             below = lean = near = kick = kicked = 0;
@@ -160,7 +159,7 @@ namespace Ski.Sim.Play
             var k = 1 - Math.Exp(-dt / FallFor);
             fallX += (x - fallX) * k;
             fallZ += (z - fallZ) * k;
-            var steep = Math.Min(1, Math.Max(0, (JsMath.Hypot(fallX, fallZ) - .03) / .12));
+            var steep = Math.Min(1, Math.Max(0, (Maths.Hypot(fallX, fallZ) - .03) / .12));
             var off = WrapAngleDelta(Math.Atan2(fallX, fallZ), Angle);
             off = Math.Sign(off) * Math.Max(0, Math.Abs(off) - Still);
             var want = Math.Max(-MostTurn, Math.Min(MostTurn, off * 2.2)) * steep;
@@ -171,7 +170,7 @@ namespace Ski.Sim.Play
         /// <param name="wp">The skier's world position (skier.worldPosition), mountain units.</param>
         public void Update(V3 wp, double dtMs, double aspect)
         {
-            var r = JsMath.Hypot(wp.X, wp.Z);
+            var r = Maths.Hypot(wp.X, wp.Z);
             if (!init) Snap(wp);
             else
             {
@@ -203,7 +202,7 @@ namespace Ski.Sim.Play
         }
     }
 
-    /// <summary>The chase camera on a screen taller than it is wide (beyond the web game).</summary>
+    /// <summary>The chase camera on a screen taller than it is wide.</summary>
     public static class Portrait
     {
         /// <summary>How far up the screen the skier is lifted at full portrait (a fraction of the half height).</summary>

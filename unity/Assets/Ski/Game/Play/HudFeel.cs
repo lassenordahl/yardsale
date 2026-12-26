@@ -7,7 +7,7 @@ using UnityEngine.UIElements;
 namespace Ski.Game
 {
     /// <summary>
-    /// feel-panel.js in UI Toolkit: one slider per number of feel.mjs, grouped as the web groups them (Speed and Turn
+    /// One slider per feel number, in groups (Speed and Turn
     /// open), each with its value, a ↺ back to the default and its about line, changed rows in yellow, applied live to
     /// the rider. Reset all, and Copy (what differs, as JSON, to the clipboard). Kept in persistentDataPath as
     /// ski-feel-v2.json half a second after the last change, with the ski the picker chose. Built on first open.

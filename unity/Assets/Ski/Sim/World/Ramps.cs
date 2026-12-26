@@ -10,20 +10,20 @@ namespace Ski.Sim.World
         public double? LipGrade;
         public float[] Bed;
         public bool Park;
-        /// <summary>How many times ramps.mjs's kicker this one is, every way (<see cref="Ramps.Bigger"/> in the game; 1: the web's).</summary>
+        /// <summary>How many times the baseline kicker this one is, every way (<see cref="Ramps.Bigger"/> in the game; 1: the baseline's).</summary>
         public double Size = 1;
-        /// <summary>Playtest 15 ("they don't have as much of a swing up as I want"): the deck sweeps up to a lip that points at the sky, <see cref="Ramps.Up"/>. Not in ramps.mjs.</summary>
+        /// <summary>Playtest 15 ("they don't have as much of a swing up as I want"): the deck sweeps up to a lip that points at the sky, <see cref="Ramps.Up"/>.</summary>
         public bool Swing;
     }
 
-    /// <summary>ramps.mjs: park-sized kickers built into the slope, and the deck the skier rides.</summary>
+    /// <summary>Park-sized kickers built into the slope, and the deck the skier rides.</summary>
     public static class Ramps
     {
         public const double K = 3;
         public const double Width = .19 * K;
         const double Length = .21 * K;
         public const int Rows = 90, Cols = 20, LipRow = 80;
-        /// <summary>Playtest 11, not in ramps.mjs: "all terrain objects need to be a bit larger". The same shape, so the same angle off
+        /// <summary>Playtest 11: "all terrain objects need to be a bit larger". The same shape, so the same angle off
         /// the lip, from a taller and longer deck.</summary>
         public const double Bigger = 1.3;
         const double RunIn = .8 * K, Apron = .1 * K, BedStep = .05 * K;
@@ -36,12 +36,12 @@ namespace Ski.Sim.World
             return t * t * (3 - 2 * t);
         }
 
-        public static double Kick(double grade) => grade + .22 - .25 * JsMath.Max(0, grade - .4);
+        public static double Kick(double grade) => grade + .22 - .25 * Maths.Max(0, grade - .4);
 
         /// <summary>How much longer a swinging deck is: room to bend you round.</summary>
         const double Sweep = 1.25;
         /// <summary>How steeply the lip of a swinging deck points up, over level (rise by run): some 24 degrees, less where the hill is too steep for a deck that tall.</summary>
-        public static double Up(double grade) => .48 - .35 * JsMath.Max(0, grade - .5);
+        public static double Up(double grade) => .48 - .35 * Maths.Max(0, grade - .5);
         /// <summary>The site as the game builds it: bigger, and swinging.</summary>
         public static RampSite Built(RampSite site) { site.Size = Bigger; site.Swing = true; return site; }
 
@@ -52,23 +52,23 @@ namespace Ski.Sim.World
         {
             var size = site.Size;
             double grade = site.LipGrade ?? site.Grade, length = Length * size * (site.Swing ? Sweep : 1);
-            var t = JsMath.Min(1, JsMath.Max(0, 1 + s / length));
+            var t = Maths.Min(1, Maths.Max(0, 1 + s / length));
             var rise = length * (site.Swing ? grade + Up(grade) : Kick(grade)) * .5 * t * t;
             var face = Bed(site, s) + rise;
             var back = Ease(1 - s / (Apron * size));
             var margin = Width * size / 2 - .024 * K * (1 - back) - .01 * K * (1 - t) + .002 * K * Math.Sin(58 / K * s + 60 / K * q);
             var blend = Ease(t * 2) * back * Ease((margin - Math.Abs(q)) / (.046 * K));
             var lane = Ease((s + RunIn) / (.22 * K)) * back * Ease((Width * size * .46 - Math.Abs(q)) / (.05 * K));
-            var packed = JsMath.Max(ground, Bed(site, s));
+            var packed = Maths.Max(ground, Bed(site, s));
             var b = ground + lane * (packed - ground);
-            return new Deck { Y = b - .002 * (1 - lane) + blend * (JsMath.Max(b + .001, face) - b + .002 * (1 - lane)), Blend = blend, Lane = lane };
+            return new Deck { Y = b - .002 * (1 - lane) + blend * (Maths.Max(b + .001, face) - b + .002 * (1 - lane)), Blend = blend, Lane = lane };
         }
 
         static double Bed(RampSite site, double s)
         {
             var b = site.Bed;
             if (b == null || s >= 0) return site.Y - site.Grade * s;
-            var u = JsMath.Min(b.Length - 1.001, -s / BedStep);
+            var u = Maths.Min(b.Length - 1.001, -s / BedStep);
             var i = (int)u;
             return b[i] + ((double)b[i + 1] - b[i]) * (u - i);
         }
@@ -83,19 +83,19 @@ namespace Ski.Sim.World
                 foreach (var q in new[] { -.4, -.2, 0, .2, .4 })
                 {
                     var (u, v) = Point(site, -i * BedStep, q * Width);
-                    y = JsMath.Max(y, grid.Sample(u, v).y);
+                    y = Maths.Max(y, grid.Sample(u, v).y);
                 }
                 top[i] = (float)y;
             }
             var b = (float[])top.Clone();
-            for (var i = 1; i < n; i++) b[i] = (float)JsMath.Max(b[i], b[i - 1] + .14 * BedStep);
+            for (var i = 1; i < n; i++) b[i] = (float)Maths.Max(b[i], b[i - 1] + .14 * BedStep);
             for (var pass = 0; pass < 6; pass++)
-                for (var i = 1; i < n - 1; i++) b[i] = (float)JsMath.Max(top[i], JsMath.Max(b[i], ((double)b[i - 1] + b[i + 1]) / 2));
+                for (var i = 1; i < n - 1; i++) b[i] = (float)Maths.Max(top[i], Maths.Max(b[i], ((double)b[i - 1] + b[i + 1]) / 2));
             site.Bed = b;
             site.Y = b[0];
             site.LipGrade = ((double)b[4] - b[0]) / (4 * BedStep);
             double fill = 0;
-            for (var i = 0; i < n; i++) fill = JsMath.Max(fill, (double)b[i] - top[i]);
+            for (var i = 0; i < n; i++) fill = Maths.Max(fill, (double)b[i] - top[i]);
             return fill;
         }
 
@@ -110,7 +110,7 @@ namespace Ski.Sim.World
             return DeckOf(site, s, q, ground);
         }
 
-        /// <summary>The core grid as ramps.mjs reads it: bilinear-with-centre interpolation of y and snow.</summary>
+        /// <summary>The core grid, bilinear-with-centre interpolation of y and snow.</summary>
         public sealed class Grid
         {
             readonly float[] p, snow, groom;
@@ -153,9 +153,9 @@ namespace Ski.Sim.World
             {
                 var a = j * nx + i;
                 double Get(int k) => arr[stride * k + offset];
-                var m = core ? JsMath.Min(JsMath.Min(u, v), JsMath.Min(1 - u, 1 - v)) : 0;
+                var m = core ? Maths.Min(Maths.Min(u, v), Maths.Min(1 - u, 1 - v)) : 0;
                 var b = u + v < 1 ? (1 - u - v) * Get(a) : (u + v - 1) * Get(a + nx + 1);
-                return b + (JsMath.Min(u, 1 - v) - m) * Get(a + 1) + (JsMath.Min(v, 1 - u) - m) * Get(a + nx) +
+                return b + (Maths.Min(u, 1 - v) - m) * Get(a + 1) + (Maths.Min(v, 1 - u) - m) * Get(a + nx) +
                        (core ? 2 * m * Get(nx * nz + j * (nx - 1) + i) : 0);
             }
 
@@ -165,7 +165,7 @@ namespace Ski.Sim.World
                 if (groom == null) return 0;
                 var (i, u) = Lower(x, nx, true);
                 var (j, v) = Lower(z, nz, false);
-                var t = JsMath.Min(1, JsMath.Max(0, (Interpolate(groom, 4, 2, i, j, u, v) - .02) / .94));
+                var t = Maths.Min(1, Maths.Max(0, (Interpolate(groom, 4, 2, i, j, u, v) - .02) / .94));
                 return t * t * (3 - 2 * t);
             }
         }
@@ -177,7 +177,7 @@ namespace Ski.Sim.World
             const double e = .3 * K;
             var dx = grid.Sample(x - e, z).y - grid.Sample(x + e, z).y;
             var dz = grid.Sample(x, z - e).y - grid.Sample(x, z + e).y;
-            double d = JsMath.Hypot(dx, dz), grade = d / (2 * e);
+            double d = Maths.Hypot(dx, dz), grade = d / (2 * e);
             if (grade < .3 || grade > .9) return null;
             var site = new RampSite { X = x, Z = z, Dx = dx / d, Dz = dz / d, Grade = grade, Y = grid.Sample(x, z).y };
             foreach (var q in new[] { 0, -.09 * K, .09 * K })
@@ -205,7 +205,7 @@ namespace Ski.Sim.World
         {
             var dx = grid.Sample(x - .16, z).y - grid.Sample(x + .16, z).y;
             var dz = grid.Sample(x, z - .16).y - grid.Sample(x, z + .16).y;
-            double d = JsMath.Hypot(dx, dz), grade = d / .32;
+            double d = Maths.Hypot(dx, dz), grade = d / .32;
             if (grade < .14 || grade > .66) return null;
             var site = new RampSite { X = x, Z = z, Dx = dx / d, Dz = dz / d, Grade = grade, Y = grid.Sample(x, z).y };
             foreach (var q in new[] { 0, -.09 * K, .09 * K })
@@ -230,15 +230,15 @@ namespace Ski.Sim.World
             return site;
         }
 
-        /// <summary>ramps.mjs rampSites for a streamed tile: at most one kicker, seeded by the tile's corner.</summary>
+        /// <summary>At most one kicker, seeded by the tile's corner.</summary>
         public static List<RampSite> TileSites(GroundMesh g, List<(double x, double y, double z, double h)> trees, Func<double, double, bool> blocked)
         {
             var grid = new Grid(g, false);
             var sites = new List<RampSite>();
             double w = grid.X1 - grid.X0, h = grid.Z1 - grid.Z0, left = grid.X0, top = grid.Z0;
             if (Math.Min(w, h) < 1.8 * K) return sites;
-            var seed = JsMath.Imul(JsMath.ToInt32(JsMath.Round(left * 100)), 374761393) ^ JsMath.Imul(JsMath.ToInt32(JsMath.Round(top * 100)), 668265263);
-            double Next() => (uint)(seed = JsMath.Imul(seed, 1664525) + 1013904223) / 4294967296.0;
+            var seed = Maths.Imul(Maths.ToInt32(Maths.Round(left * 100)), 374761393) ^ Maths.Imul(Maths.ToInt32(Maths.Round(top * 100)), 668265263);
+            double Next() => (uint)(seed = Maths.Imul(seed, 1664525) + 1013904223) / 4294967296.0;
             if (Next() > .65) return sites;
             for (var k = 0; k < 95; k++)
             {
@@ -263,17 +263,17 @@ namespace Ski.Sim.World
             {
                 if (Chute.InIce(x, z, chute) || blocked(x, z)) return true;
                 foreach (var (ox, oz) in obstacles)
-                    if (JsMath.Pow(x - ox, 2) + JsMath.Pow(z - oz, 2) < JsMath.Pow(.8 + .1 * K, 2)) return true;
+                    if (Maths.Pow(x - ox, 2) + Maths.Pow(z - oz, 2) < Maths.Pow(.8 + .1 * K, 2)) return true;
                 return false;
             }
             var grid = new Grid(g, true);
-            var seed = JsMath.ToInt32((uint)(178L * 2654435761L % 4294967296L));
-            double Next() => (uint)(seed = JsMath.Imul(seed, 1664525) + 1013904223) / 4294967296.0;
+            var seed = Maths.ToInt32((uint)(178L * 2654435761L % 4294967296L));
+            double Next() => (uint)(seed = Maths.Imul(seed, 1664525) + 1013904223) / 4294967296.0;
             var found = new List<RampSite>();
             for (var k = 0; k < 9000; k++)
             {
                 double x = grid.X0 + 1.2 * K + Next() * (grid.X1 - grid.X0 - 2.4 * K), z = grid.Z0 + 1.2 * K + Next() * (grid.Z1 - grid.Z0 - 2.4 * K);
-                if (JsMath.Hypot(x, z) < 2.2) continue;
+                if (Maths.Hypot(x, z) < 2.2) continue;
                 var site = FitCore(grid, x, z, trees, Closed, piste);
                 if (site != null) found.Add(site);
             }
@@ -291,7 +291,7 @@ namespace Ski.Sim.World
             }
             void Take(RampSite site, double gap)
             {
-                if (sites.Count < most && sites.TrueForAll(p => JsMath.Pow(p.X - site.X, 2) + JsMath.Pow(p.Z - site.Z, 2) > gap * gap) && Crest(site)) sites.Add(site);
+                if (sites.Count < most && sites.TrueForAll(p => Maths.Pow(p.X - site.X, 2) + Maths.Pow(p.Z - site.Z, 2) > gap * gap) && Crest(site)) sites.Add(site);
             }
             for (var k = 0; k < 6000 && beside.Count > 0; k++)
             {
@@ -307,7 +307,7 @@ namespace Ski.Sim.World
         }
 
         /// <summary>rampGeometry: the deck mesh rows for every site (positions, uv, weight (alpha, q), indices).
-        /// <paramref name="groomedRunIn"/> (playtest 2, not in ramps.mjs): where the in-run is on a groomed run its packed
+        /// <paramref name="groomedRunIn"/> (playtest 2): where the in-run is on a groomed run its packed
         /// lane is not drawn, so the run's own corduroy leads up to the lip.</summary>
         public static void Geometry(GroundMesh g, List<RampSite> sites, bool core, List<float> pos, List<float> uv, List<float> weights, List<int> indices,
             bool groomedRunIn = false)
@@ -329,7 +329,7 @@ namespace Ski.Sim.World
                         var ground = groundAt(x, z);
                         var d = DeckOf(site, s, q, ground);
                         var lane = groomed != null ? d.Lane * (1 - groomed(x, z)) : d.Lane;
-                        var alpha = JsMath.Max(d.Blend, .42 * lane);
+                        var alpha = Maths.Max(d.Blend, .42 * lane);
                         weights.Add((float)alpha); weights.Add((float)q);
                         var a = pos.Count / 3;
                         pos.Add((float)x); pos.Add((float)d.Y); pos.Add((float)z);

@@ -3,7 +3,7 @@ using System.Collections.Generic;
 
 namespace Ski.Sim.Pose
 {
-    /// <summary>A library pose: local rotations (LOCALS order) and the stance correction (pose/library.mjs).</summary>
+    /// <summary>A library pose: local rotations (LOCALS order) and the stance correction.</summary>
     public sealed class PoseData
     {
         public readonly Quat[] Local = new Quat[Skeleton.LocalCount];
@@ -26,7 +26,7 @@ namespace Ski.Sim.Pose
     }
 
     /// <summary>
-    /// The pose library (pose/library.mjs buildLibrary), read from its baked form: reference/scripts/golden-pose.mjs
+    /// The pose library, read from its baked form:
     /// runs poses.json through buildLibrary once and writes every key's rotations, which is all the game needs.
     /// </summary>
     public sealed class PoseLibrary
@@ -62,7 +62,7 @@ namespace Ski.Sim.Pose
         public static string MirrorKey(string key) => key.EndsWith("s") ? key : key.EndsWith("m") ? key.Substring(0, key.Length - 1) : key + "m";
     }
 
-    /// <summary>pose/frame.mjs: the flat stance frame and the root that follows from it.</summary>
+    /// <summary>The flat stance frame and the root that follows from it.</summary>
     public static class Frame
     {
         /// <summary>stanceFrame(J, {up: "flat"}).q: stance axes to the joints' frame.</summary>

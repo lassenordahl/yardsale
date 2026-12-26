@@ -6,7 +6,7 @@ using Ski.Sim.Ride;
 namespace Ski.Tests.Sim
 {
     /// <summary>
-    /// A held side on ground that falls across the screen. Read against the screen alone (the web's rule) it points the
+    /// A held side on ground that falls across the screen. Read against the screen alone (the baseline's rule) it points the
     /// skis up the snow they are on: they climb, stall and drop. Read against the snow it is a traverse.
     /// </summary>
     public sealed class SideSlopeTests
@@ -49,9 +49,9 @@ namespace Ski.Tests.Sim
         {
             foreach (var deg in new[] { 12.0, 20, 28 })
             {
-                Held web = Hold(deg, 0, false), now = Hold(deg, 0, true);
-                Assert.AreEqual(web.OffFall, now.OffFall, 1e-12, $"{deg}°");
-                Assert.AreEqual(web.Slowest, now.Slowest, 1e-12, $"{deg}°");
+                Held baseline = Hold(deg, 0, false), now = Hold(deg, 0, true);
+                Assert.AreEqual(baseline.OffFall, now.OffFall, 1e-12, $"{deg}°");
+                Assert.AreEqual(baseline.Slowest, now.Slowest, 1e-12, $"{deg}°");
             }
         }
 
@@ -61,14 +61,14 @@ namespace Ski.Tests.Sim
             foreach (var deg in new[] { 12.0, 20, 28 })
                 foreach (var across in new[] { 45.0, 90 })
                 {
-                    var web = Hold(deg, across, false);
+                    var baseline = Hold(deg, across, false);
                     var now = Hold(deg, across, true);
-                    Console.WriteLine($"{deg}° falling {across}° round the screen: screen rule {web.OffFall:0}° off the fall line at {web.Slowest:0.0} m/s; on the snow {now.OffFall:0}° at {now.Slowest:0.0}..{now.Fastest:0.0} m/s");
-                    Assert.That(Math.Abs(web.OffFall) > 125, $"the screen rule points up the hill ({web.OffFall:0}°)");
+                    Console.WriteLine($"{deg}° falling {across}° round the screen: screen rule {baseline.OffFall:0}° off the fall line at {baseline.Slowest:0.0} m/s; on the snow {now.OffFall:0}° at {now.Slowest:0.0}..{now.Fastest:0.0} m/s");
+                    Assert.That(Math.Abs(baseline.OffFall) > 125, $"the screen rule points up the hill ({baseline.OffFall:0}°)");
                     Assert.IsFalse(now.Crashed);
                     Assert.That(Math.Abs(now.OffFall), Is.InRange(86, 94), $"{deg}°/{across}°: held across the snow");
                     Assert.That(now.Fastest - now.Slowest < 0.6, $"{deg}°/{across}°: at a steady pace ({now.Slowest:0.0}..{now.Fastest:0.0})");
-                    Assert.That(now.Slowest > web.Slowest + 1, "and not ground to a crawl up the hill");
+                    Assert.That(now.Slowest > baseline.Slowest + 1, "and not ground to a crawl up the hill");
                     Assert.That(now.SteerTravel < 0.5, $"{deg}°/{across}°: the skis are not sawed back and forth ({now.SteerTravel:0.00})");
                 }
         }
@@ -77,11 +77,11 @@ namespace Ski.Tests.Sim
         public void TheFlatAndTheDownhillSideStayOnTheScreen()
         {
             // Nearly flat: no fall line worth the name.
-            Held web = Hold(3, 90, false), now = Hold(3, 90, true);
-            Assert.AreEqual(web.OffFall, now.OffFall, 1e-12);
+            Held baseline = Hold(3, 90, false), now = Hold(3, 90, true);
+            Assert.AreEqual(baseline.OffFall, now.OffFall, 1e-12);
             // The slope falls to screen-left and left is held: straight down it, as before.
-            web = Hold(20, -90, false); now = Hold(20, -90, true);
-            Assert.AreEqual(web.OffFall, now.OffFall, 1e-12);
+            baseline = Hold(20, -90, false); now = Hold(20, -90, true);
+            Assert.AreEqual(baseline.OffFall, now.OffFall, 1e-12);
         }
     }
 }

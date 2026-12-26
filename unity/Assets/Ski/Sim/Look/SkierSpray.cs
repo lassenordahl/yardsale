@@ -4,8 +4,8 @@ using Ski.Sim.Ride;
 namespace Ski.Sim.Look
 {
     /// <summary>
-    /// The skier's snow in the air (mountain/skier.mjs): the spray pool, the shade a cloud of it lays on the snow (its
-    /// own pool, drawn under the snow in the air), <see cref="Emit"/> (skier.mjs emitSpray) for landings, crashes, gate
+    /// The skier's snow in the air: the spray pool, the shade a cloud of it lays on the snow (its
+    /// own pool, drawn under the snow in the air), <see cref="Emit"/> for landings, crashes, gate
     /// hits and the rest, and <see cref="Ride"/>, the "snow in the air" part of stampRide: what leaves the snow by what
     /// the snow is and what the skis are doing to it. Mountain units throughout. Allocation-free.
     /// </summary>
@@ -16,7 +16,7 @@ namespace Ski.Sim.Look
         public readonly Spray Spray, Shade;
         double emitDebt;
 
-        /// <summary>0 is the web's snow in the air. Up to 1 (playtest 3: "too hard to see, it should trail a bit more
+        /// <summary>0 is the baseline's snow in the air. Up to 1 (playtest 3: "too hard to see, it should trail a bit more
         /// behind"), what the skis throw is left behind them instead of carried along, lasts longer, lays a clear shade
         /// on the snow, and a plume hangs in the air behind the tails at any speed.</summary>
         public double Trail;
@@ -41,7 +41,7 @@ namespace Ski.Sim.Look
             if (Surface != null) Ride(dt, state, slip, @out, l, r, wp.X, wp.Z, Surface);
         }
 
-        /// <summary>skier.mjs emitSpray: throw <paramref name="count"/> puffs from a point (mountain units) with a velocity (units/s).</summary>
+        /// <summary>Throw <paramref name="count"/> puffs from a point (mountain units) with a velocity (units/s).</summary>
         public void Emit(double x, double y, double z, double vx, double vy, double vz, int count, double spread, double grey, in SprayLook look) =>
             Spray.Emit(x, y, z, vx, vy, vz, count, spread, grey, look);
 
@@ -95,7 +95,7 @@ namespace Ski.Sim.Look
             emitDebt -= ticks;
             sx = Math.Cos(s.Yaw);
             sz = -Math.Sin(s.Yaw); // the skier's left
-            var vh = JsMath.Hypot(s.V.X, s.V.Z);
+            var vh = Maths.Hypot(s.V.X, s.V.Z);
             if (vh == 0 || double.IsNaN(vh)) vh = 1;
             fx = s.V.X / vh;
             fz = s.V.Z / vh;

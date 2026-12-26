@@ -85,7 +85,7 @@ namespace Ski.Sim.Paint
             for (var s = 0.0; s <= park.Run.Length; s += .05)
             {
                 var a = park.Run.At(s);
-                var d = JsMath.Hypot(a.X - ramp.X, a.Z - ramp.Z);
+                var d = Maths.Hypot(a.X - ramp.X, a.Z - ramp.Z);
                 if (d < near) { near = d; best = s; }
             }
             return best;
@@ -174,8 +174,8 @@ namespace Ski.Sim.Paint
         static bool Free(WorldResult w, double x, double z)
         {
             var r = CanRadius + .5 * M;
-            foreach (var t in w.Trees) if (JsMath.Hypot(t.X - x, t.Z - z) < r + .1) return false;
-            foreach (var l in w.Lamps) if (!l.Dim && JsMath.Hypot(l.X - x, l.Z - z) < r + .03) return false;
+            foreach (var t in w.Trees) if (Maths.Hypot(t.X - x, t.Z - z) < r + .1) return false;
+            foreach (var l in w.Lamps) if (!l.Dim && Maths.Hypot(l.X - x, l.Z - z) < r + .03) return false;
             return !w.NearLift(x, z, r) && !w.Ponds.Inside(x, z, r) && !global::Ski.Sim.World.World.OnDeck(w, x, z) && !w.Runs.Exists(run => !IsPark(w, run) && Groom.OnRun(new List<Run> { run }, x, z, r));
         }
 

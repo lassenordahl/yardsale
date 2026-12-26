@@ -11,7 +11,7 @@ using UnityEngine;
 namespace Ski.Game
 {
     /// <summary>
-    /// The 512² core (view.js unpack + world.mjs rimNormals/smoothNormals), loaded from StreamingAssets/ski/range.bin (tools/world-relief.py --core)
+    /// The 512² core, loaded from StreamingAssets/ski/range.bin (tools/world-relief.py --core)
     /// for seed 178 or regenerated for other seeds (a Burst job over the grid's rows, <see cref="RegenerateJob"/>),
     /// normals worked out once over the whole grid on a worker thread, then cut into chunks of <see cref="Chunk"/>²
     /// cells so each can be culled.
@@ -33,17 +33,17 @@ namespace Ski.Game
             return terrain;
         }
 
-        /// <summary>The prepared world (world.mjs prepareWorld and its furniture), once <see cref="Ready"/>.</summary>
+        /// <summary>The prepared world, once <see cref="Ready"/>.</summary>
         public WorldResult World { get; private set; }
         /// <summary>The resort's painted structures, batched in scene space, waiting for <see cref="Resort"/>.</summary>
         public ResortBuild Resort { get; private set; }
         public double PrepareMs { get; private set; }
         /// <summary>How long regenerating the grid for a seed other than 178 took (0 for 178).</summary>
         public double RegenerateMs { get; private set; }
-        /// <summary>Buried spruce tops and what lies in the open snow (debris.mjs).</summary>
+        /// <summary>Buried spruce tops and what lies in the open snow.</summary>
         public Ski.Sim.World.Tree[] Tips { get; private set; }
         public List<Ski.Sim.World.Debris.Item> Litter { get; private set; }
-        /// <summary>The loose snow depth over the core (powder.mjs), shared with the skier's ground.</summary>
+        /// <summary>The loose snow depth over the core, shared with the skier's ground.</summary>
         public Ski.Sim.Mountain.Powder Powder { get; private set; }
 
         /// <summary>The finished ground, for building things on off the main thread: one worker at a time (it keeps memos).</summary>
@@ -64,7 +64,7 @@ namespace Ski.Game
             CoreGrid regenerated = null;
             if (seed != 178)
             {
-                // terrain.mjs regenerate on the job threads: rows in parallel, one memo cache per thread.
+                // Rows in parallel, one memo cache per thread.
                 var started = DateTime.UtcNow;
                 var data = new NativeArray<float>(CoreGrid.Blank(CoreGrid.FromBytes(read.Result).AxisCopy()), Allocator.Persistent);
                 var caches = TerrainCaches.Create(Ski.BurstTerrain.WinterCache.RowKnotCapacity);
@@ -97,7 +97,7 @@ namespace Ski.Game
         (CoreGrid, WorldResult, List<GroundMeshes.Part>, ResortBuild) Prepare(double seed, string dir, byte[] bytes, CoreGrid regenerated)
         {
             var started = DateTime.UtcNow;
-            // Beyond the web game: the places and lifts of the mountain below the resort, planned over the same generator as
+            // The places and lifts of the mountain below the resort, planned over the same generator as
             // the tiles while the resort is laid out (it does not depend on it).
             var land = new Massif(seed);
             List<List<LiftPoint>> express;
@@ -114,7 +114,7 @@ namespace Ski.Game
             var world = Ski.Sim.World.World.Prepare(GroundMesh.FromGrid(grid), seed, file => File.ReadAllText(Path.Combine(dir, file)), ridges: true, express: express);
             Ski.Sim.World.World.Furnish(world);
             var prepared = DateTime.UtcNow;
-            // world.mjs build: rim normals from the height function, then two smoothing passes (the moguls kept sharp).
+            // Rim normals from the height function, then two smoothing passes (the moguls kept sharp).
             var mesh = world.Mesh;
             var p = mesh.Position;
             var normals = mesh.Normal;
@@ -122,7 +122,7 @@ namespace Ski.Game
             GroundNormals.Smooth(p, mesh.Index, normals, 2, mesh.Groom);
             var normalsDone = DateTime.UtcNow;
             var parts = Chunks(mesh, grid.AxisCopy());
-            // benches.mjs outcrops: rock at the lift stations, drawn with the ground's own material (no cover map).
+            // Rock at the lift stations, drawn with the ground's own material (no cover map).
             var (stone, stoneSnow) = Benches.Outcrops(world.H, world.Routes);
             if (stone.Length > 0)
             {
@@ -132,7 +132,7 @@ namespace Ski.Game
             }
             var chunked = DateTime.UtcNow;
             var coreAxis = grid.AxisCopy();
-            // Beyond the web game: rock outcrops where the ground shows rock (before the litter, which keeps off them).
+            // Rock outcrops where the ground shows rock (before the litter, which keeps off them).
             Ski.Sim.World.World.PlaceCrags(world, (x, z) => SkierGround.CoverAt(coreAxis, mesh.Snow, winter, x, z));
             var (tips, litter) = Ski.Sim.World.World.Litter(world, (x, z) => SkierGround.CoverAt(coreAxis, mesh.Snow, winter, x, z), coreAxis);
             Tips = tips.ToArray();

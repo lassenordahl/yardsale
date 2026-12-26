@@ -4,7 +4,7 @@ using System.Collections.Generic;
 namespace Ski.Sim.World
 {
     /// <summary>
-    /// Beyond the web game, asked for by the owner: the summit as a mountain's. The web's ends in a smooth 60 degree cone,
+    /// The summit as a mountain's. The baseline ends in a smooth 60 degree cone,
     /// 25 m high on 38 degree slopes. This takes it off and puts a bent rocky ridge there: two horns with a snowy notch
     /// between them, where the skier drops in, ribs running down from them, and open snow between the ribs. It has run out
     /// into the mountain's own slopes <see cref="Reach"/> units out, and lets everything built up there stand as it stood.
@@ -54,12 +54,12 @@ namespace Ski.Sim.World
             return Smooth(clear / GullyWall);
         }
 
-        /// <summary>What the ridge moved, to see the web's summit again (parity checks).</summary>
+        /// <summary>What the ridge moved, to see the baseline's summit again.</summary>
         public static BuriedCabins.Drifts Shape(WorldResult w)
         {
             var undo = new BuriedCabins.Drifts();
             var top = double.NegativeInfinity;
-            for (var i = 0; i < w.Mesh.Count; i++) if (JsMath.Hypot(w.Mesh.X(i), w.Mesh.Z(i)) < .6) top = Math.Max(top, w.Mesh.Y(i));
+            for (var i = 0; i < w.Mesh.Count; i++) if (Maths.Hypot(w.Mesh.X(i), w.Mesh.Z(i)) < .6) top = Math.Max(top, w.Mesh.Y(i));
             var stands = Stands(w);
             Shape(w.Mesh, top, stands, undo);
             if (w.Bare != w.Mesh) Shape(w.Bare, top, stands, null);
@@ -70,7 +70,7 @@ namespace Ski.Sim.World
         static List<(double x, double z, double near, double far)> Stands(WorldResult w)
         {
             var list = new List<(double x, double z, double near, double far)>();
-            void Add(double x, double z, double near, double far) { if (JsMath.Hypot(x, z) < Reach + far) list.Add((x, z, near, far)); }
+            void Add(double x, double z, double near, double far) { if (Maths.Hypot(x, z) < Reach + far) list.Add((x, z, near, far)); }
             foreach (var route in w.Routes) foreach (var p in route) Add(p.X, p.Z, .55, 1.0);
             foreach (var c in w.Cabins) Add(c[0], c[1], .5, .85);
             foreach (var g in w.Guards) Add(g.X, g.Z, .5, .9);
@@ -84,10 +84,10 @@ namespace Ski.Sim.World
             var touched = new HashSet<int>();
             for (var i = 0; i < g.Count; i++)
             {
-                double x = p[3 * i], z = p[3 * i + 2], r = JsMath.Hypot(x, z);
+                double x = p[3 * i], z = p[3 * i + 2], r = Maths.Hypot(x, z);
                 if (r >= Reach) continue;
                 var w = 1 - Smooth((r - .85 * Reach) / (.15 * Reach));
-                foreach (var s in stands) w *= Smooth((JsMath.Hypot(x - s.x, z - s.z) - s.near) / (s.far - s.near));
+                foreach (var s in stands) w *= Smooth((Maths.Hypot(x - s.x, z - s.z) - s.near) / (s.far - s.near));
                 if (w <= 0) continue;
                 var down = Height(x / M, z / M, (p[3 * i + 1] - top) / M, out var rock);
                 undo?.Record(i, p[3 * i + 1], g.Snow[i]);

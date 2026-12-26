@@ -3,7 +3,7 @@ using UnityEngine.InputSystem;
 
 namespace Ski.Game
 {
-    /// <summary>The one-shot commands of view.js's key handler (and, beyond it, RaceRestart: back to the course's start).</summary>
+    /// <summary>The one-shot commands (RaceRestart: back to the course's start).</summary>
     public enum SkiCommand { Restart, Beacon, ClearBeacon, Summit, Feel, Night, Ski1, Ski2, Ski3, StandUp, CameraPanel, RaceRestart, Sound }
 
     /// <summary>Input behind an adapter: the game asks for held keys and commands (keyboard, touch: DeviceSkiInput; scripted).</summary>
@@ -13,7 +13,7 @@ namespace Ski.Game
         bool Pressed(SkiCommand command);
     }
 
-    /// <summary>The keyboard, through the Input System (view.js keydown / keyup).</summary>
+    /// <summary>The keyboard, through the Input System.</summary>
     public sealed class KeyboardSkiInput : ISkiInput
     {
         public HeldKeys Held()

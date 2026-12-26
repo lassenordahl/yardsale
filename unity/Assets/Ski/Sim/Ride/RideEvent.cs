@@ -1,7 +1,7 @@
 namespace Ski.Sim.Ride
 {
     /// <summary>
-    /// rider.mjs events, one class for all kinds. Type is the JS type string ("crash", "brush", "takeoff", "pop",
+    /// Events, one class for all kinds. Type is a string ("crash", "brush", "takeoff", "pop",
     /// "land", "pole"); the other fields are set for the kinds that carry them.
     /// </summary>
     public sealed class RideEvent

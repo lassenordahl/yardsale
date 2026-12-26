@@ -3,7 +3,7 @@ using Ski.Sim.Ride;
 
 namespace Ski.Sim.Pose
 {
-    /// <summary>A race gate about to be met (mountain/skier.mjs gateCue): reach then block. Kind "slalom" or "gs".</summary>
+    /// <summary>A race gate about to be met: reach then block. Kind "slalom" or "gs".</summary>
     public struct GateCue
     {
         public double W, Punch;
@@ -12,7 +12,7 @@ namespace Ski.Sim.Pose
     }
 
     /// <summary>
-    /// ride/animate.mjs createAnimator: what the body is doing from what the rider is doing. Picks library poses, blends
+    /// What the body is doing from what the rider is doing. Picks library poses, blends
     /// them, then fixes the legs so both skis run parallel and each foot reaches its snow. Joints come out in the stance
     /// frame (+x the skier's left, +y off the snow, +z where the skis point, origin between the ankles), metres.
     /// No allocation per update: blends go through a fixed pool.
@@ -63,7 +63,7 @@ namespace Ski.Sim.Pose
 
         /// <summary>The joints of the last update, stance frame.</summary>
         public readonly Vec[] J = new Vec[Skeleton.JointCount];
-        /// <summary>Stand as racers do (playtest 14; false: the web's poses alone): <see cref="RaceStance"/>.</summary>
+        /// <summary>Stand as racers do (playtest 14; false: the baseline's poses alone): <see cref="RaceStance"/>.</summary>
         public bool Racing;
         double _race, _tilt, _rise;
         /// <summary>How clear of the snow the hips, a knee and a hand are kept in a turn (m).</summary>

@@ -310,7 +310,7 @@ namespace Ski.Game
             var s = game.Session;
             s.Drop("Course");
             var w0 = s.WorldPosition();
-            s.SizePct = (JsMath.Hypot(w0.X, w0.Z) + 3) / SkiSession.BaseRadiusFull * 100;
+            s.SizePct = (Maths.Hypot(w0.X, w0.Z) + 3) / SkiSession.BaseRadiusFull * 100;
             for (var frame = 0; frame < 60 * 240 && !s.Finished; frame++)
             {
                 var left = Math.Floor(frame / 90.0) % 2 == 0;

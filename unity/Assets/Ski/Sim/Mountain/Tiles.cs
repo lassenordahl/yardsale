@@ -4,7 +4,7 @@ using System.Collections.Generic;
 namespace Ski.Sim.Mountain
 {
     /// <summary>
-    /// tiles.mjs: the outer tiles around the core. Within the original patch use its nonuniform vertex spacing on both
+    /// The outer tiles around the core. Within the original patch use its nonuniform vertex spacing on both
     /// axes; beyond it, strips 4 units wide with 24 subdivisions. Tile (i, j) for i, j in [0, 15) is the core itself.
     /// </summary>
     public static class Tiles
@@ -15,7 +15,7 @@ namespace Ski.Sim.Mountain
         {
             if (k >= 0 && k < Strips)
             {
-                int Start(int i) => (int)JsMath.Round((axis.Length - 1) * (double)i / Strips);
+                int Start(int i) => (int)Maths.Round((axis.Length - 1) * (double)i / Strips);
                 int a = Start(k), b = Start(k + 1) + 1;
                 var slice = new float[b - a];
                 Array.Copy(axis, a, slice, 0, slice.Length);
@@ -43,8 +43,8 @@ namespace Ski.Sim.Mountain
         {
             if (k >= 0 && k < Strips)
             {
-                first = axis[(int)JsMath.Round((axis.Length - 1) * (double)k / Strips)];
-                last = axis[(int)JsMath.Round((axis.Length - 1) * (double)(k + 1) / Strips)];
+                first = axis[(int)Maths.Round((axis.Length - 1) * (double)k / Strips)];
+                last = axis[(int)Maths.Round((axis.Length - 1) * (double)(k + 1) / Strips)];
                 return;
             }
             var low = k < 0;
@@ -70,7 +70,7 @@ namespace Ski.Sim.Mountain
         static void Test(float[] axis, double value, double radius, int i, List<(int, double)> result)
         {
             StripEnds(axis, i, out var a0, out var a1);
-            var d = JsMath.Max(JsMath.Max(0, a0 - value), value - a1);
+            var d = Maths.Max(Maths.Max(0, a0 - value), value - a1);
             if (d < radius) result.Add((i, d));
         }
 
@@ -98,7 +98,7 @@ namespace Ski.Sim.Mountain
                 foreach (var (j, dz) in zs)
                 {
                     if (i >= 0 && i < Strips && j >= 0 && j < Strips) continue;
-                    var distance = JsMath.Hypot(dx, dz);
+                    var distance = Maths.Hypot(dx, dz);
                     if (distance < radius) result.Add(new Near { I = i, J = j, Distance = distance });
                 }
             result.Sort(ByDistance.Instance);

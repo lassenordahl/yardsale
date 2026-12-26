@@ -9,12 +9,12 @@ namespace Ski.Sim.World
         public double X, Z, Dx, Dz, Grade, Drop, Rough;
     }
 
-    /// <summary>cliffs.mjs: bands of rock to ski off, built as a bench above an even pitch.</summary>
+    /// <summary>Bands of rock to ski off, built as a bench above an even pitch.</summary>
     public static class Cliffs
     {
         public const double Bench = 3.2, Face = .2, Half = 1.25, Landing = 4;
 
-        static double Clamp(double v, double a = 0, double b = 1) => JsMath.Max(a, JsMath.Min(b, v));
+        static double Clamp(double v, double a = 0, double b = 1) => Maths.Max(a, Maths.Min(b, v));
         static double Ease(double t) { t = Clamp(t); return t * t * (3 - 2 * t); }
 
         /// <summary>Where (x, z) sits on a cliff: s down the hill from its edge, q across.</summary>
@@ -37,15 +37,15 @@ namespace Ski.Sim.World
 
         public static List<CliffSite> Sites(Func<double, double, double> h, double seed, Placements.Blocked closed, int most = 7, double reach = 26)
         {
-            var s = (uint)(JsMath.ToInt32(seed) ^ 0xc11ff);
-            double Rand() => (s = (uint)(JsMath.Imul((int)s, 1664525) + 1013904223)) / 4294967296.0;
+            var s = (uint)(Maths.ToInt32(seed) ^ 0xc11ff);
+            double Rand() => (s = (uint)(Maths.Imul((int)s, 1664525) + 1013904223)) / 4294967296.0;
             var found = new List<CliffSite>();
             for (var k = 0; k < 9000; k++)
             {
                 double a = Rand() * 2 * Math.PI, r = 7 + Rand() * (reach - 7 - Landing);
                 double x = r * Math.Sin(a), z = r * Math.Cos(a);
                 const double e = .6;
-                double gx = h(x - e, z) - h(x + e, z), gz = h(x, z - e) - h(x, z + e), d = JsMath.Hypot(gx, gz), grade = d / (2 * e);
+                double gx = h(x - e, z) - h(x + e, z), gz = h(x, z - e) - h(x, z + e), d = Maths.Hypot(gx, gz), grade = d / (2 * e);
                 if (grade < .24 || grade > .7) continue;
                 var site = new CliffSite { X = x, Z = z, Dx = gx / d, Dz = gz / d, Grade = grade, Drop = .3 + .16 * Rand() };
                 // The pitch has to hold its line from the top of the bench to the foot of the landing, right across.
@@ -55,17 +55,17 @@ namespace Ski.Sim.World
                     foreach (var q in new[] { -Half, 0, Half })
                     {
                         double u = x + t * site.Dx + q * site.Dz, v = z + t * site.Dz - q * site.Dx;
-                        if (JsMath.Max(Math.Abs(u), Math.Abs(v)) > reach + 1.5 || closed(u, v, .7)) { ok = false; break; }
-                        rough = JsMath.Max(rough, Math.Abs(h(u, v) - (h(x, z) - grade * t)));
+                        if (Maths.Max(Math.Abs(u), Math.Abs(v)) > reach + 1.5 || closed(u, v, .7)) { ok = false; break; }
+                        rough = Maths.Max(rough, Math.Abs(h(u, v) - (h(x, z) - grade * t)));
                     }
                 if (ok && rough < 1) { site.Rough = rough; found.Add(site); }
             }
-            JsArray.Sort(found, (p, q) => p.Rough - q.Rough);
+            Sorting.Sort(found, (p, q) => p.Rough - q.Rough);
             var sites = new List<CliffSite>();
             foreach (var c in found)
             {
                 if (sites.Count >= most) break;
-                if (sites.TrueForAll(p => JsMath.Hypot(p.X - c.X, p.Z - c.Z) > 6.5)) sites.Add(c);
+                if (sites.TrueForAll(p => Maths.Hypot(p.X - c.X, p.Z - c.Z) > 6.5)) sites.Add(c);
             }
             return sites;
         }
@@ -90,7 +90,7 @@ namespace Ski.Sim.World
                     var rise = s < 0 ? Ease(1 + s / Bench) : 1 - s / Face;
                     p[3 * i + 1] = (float)(p[3 * i + 1] + site.Drop * rise * across);
                     // Rock on the face: too steep to hold snow.
-                    if (s > -.04 && across > .5) snow[i] = (float)JsMath.Min(snow[i], .002);
+                    if (s > -.04 && across > .5) snow[i] = (float)Maths.Min(snow[i], .002);
                 }
             }
         }

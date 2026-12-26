@@ -85,7 +85,7 @@ namespace Ski.Game
                 var desktop = System.Array.IndexOf(QualitySettings.names, "Ultra");
                 if (desktop >= 0) QualitySettings.SetQualityLevel(desktop, true);
             }
-            // The web's per-pixel fleck is finer than the eye at full resolution; a phone draws fewer pixels and
+            // The baseline's per-pixel fleck is finer than the eye at full resolution; a phone draws fewer pixels and
             // sharpens them up (FSR), which drew it as diagonal lines over everything (playtest 3).
             Shader.SetGlobalFloat("_FleckOff", Active ? 1 : 0);
             if (Handheld)

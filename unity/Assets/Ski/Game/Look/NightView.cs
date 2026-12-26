@@ -9,10 +9,10 @@ using UnityEngine.Rendering;
 namespace Ski.Game
 {
     /// <summary>
-    /// lights.mjs nightLights, drawn: the pools of light on the snow under every lamp on the mountain, the glows at the
+    /// The pools of light on the snow under every lamp on the mountain, the glows at the
     /// lamp heads, a faint haze over each pool (so a skier in it is lit too) and the cabin windows. They show as the
     /// lamps come up (<see cref="Stage.Time"/>); the wash over the whole frame is the <see cref="Stage"/>'s.
-    /// Not here yet: the lamps that follow the skier over the streamed outer mountain (view.js roamLights).
+    /// Not here yet: the lamps that follow the skier over the streamed outer mountain.
     /// </summary>
     public sealed class NightView : MonoBehaviour
     {

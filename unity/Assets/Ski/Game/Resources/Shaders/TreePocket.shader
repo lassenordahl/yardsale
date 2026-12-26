@@ -1,4 +1,4 @@
-// trees.mjs pocket: the scalloped hollow of snow round each trunk, following the slope, see-through at its rim.
+// The scalloped hollow of snow round each trunk, following the slope, see-through at its rim.
 // Instances are (x, y, z, h) and (yaw, dx, dz, light) in mountain units.
 Shader "Ski/TreePocket"
 {

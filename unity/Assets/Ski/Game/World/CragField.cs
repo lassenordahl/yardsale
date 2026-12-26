@@ -6,7 +6,7 @@ using UnityEngine.Rendering;
 namespace Ski.Game
 {
     /// <summary>
-    /// The crags (beyond the web game) in the scene: their faceted mesh cut into a few static batches by area, kept in
+    /// The crags in the scene: their faceted mesh cut into a few static batches by area, kept in
     /// mountain units under the mirroring transform (<see cref="MountainMesh"/>), drawn with Rock.shader, which paints
     /// each plane with a brush. A handful of draws; nothing moves, nothing is made a frame.
     /// </summary>

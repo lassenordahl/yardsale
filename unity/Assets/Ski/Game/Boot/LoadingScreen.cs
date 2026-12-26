@@ -6,7 +6,7 @@ namespace Ski.Game
     /// <summary>
     /// What is on the screen while the mountain is built (several seconds, longer on a phone): the name and a line that
     /// moves, over the sky's colour, so a launch never looks hung. It takes itself away when the game is ready, and
-    /// says so when the mountain could not be built. (The web page writes "Loading slope…" in its status line.)
+    /// says so when the mountain could not be built.
     /// </summary>
     public sealed class LoadingScreen : MonoBehaviour
     {

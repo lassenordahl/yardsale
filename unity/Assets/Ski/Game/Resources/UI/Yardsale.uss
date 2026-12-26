@@ -83,7 +83,7 @@
 .run-beacon.hidden { display: none; }
 .run-left.hidden { display: none; }
 
-/* The web shell's pieces, on the phone: where they go. Their print is Paintwork's. */
+/* The shared pieces, on the phone: where they go. Their print is Paintwork's. */
 .phone .top-left { left: 0; right: 0; top: 44px; align-items: center; }
 .phone .top-left .hud { display: none; }
 .phone .race { padding: 5px 11px 6px 11px; margin-top: 0; min-width: 92px; align-items: center; }
@@ -119,7 +119,7 @@
 .crash.hidden { display: none; }
 .on-corner { position: absolute; left: -8px; top: -7px; }
 .phone .trick { font-size: 15px; padding: 8px 14px; top: 36%; }
-/* The feel panel is a workbench, not a sign: the web's, in the middle, with the HUD out of its way. */
+/* The feel panel is a workbench, not a sign: in the middle, with the HUD out of its way. */
 .phone .feel { top: 60px; left: 20px; right: 20px; width: auto; max-width: none; }
 .phone .feel Scroller { display: none; }
 .phone .feel-open .pause-button, .phone .feel-open .speed-place, .phone .feel-open .guide, .phone .feel-open .top-left, .phone .feel-open .key-sign, .phone .feel-open .run { display: none; }

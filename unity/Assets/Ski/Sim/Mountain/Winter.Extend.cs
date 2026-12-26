@@ -3,7 +3,7 @@ using System.Collections.Generic;
 
 namespace Ski.Sim.Mountain
 {
-    /// <summary>winter.mjs extendSurface: flanks warped by a branching ray tree, and 11 landform types.</summary>
+    /// <summary>Flanks warped by a branching ray tree, and 11 landform types.</summary>
     public sealed partial class Winter
     {
         readonly double core, width;
@@ -94,7 +94,7 @@ namespace Ski.Sim.Mountain
             var profile = Profile(variant ? Relative(type) : type);
             var d = 8 + 7 * band + ((useed & 255) / 255.0 - .5) * .7;
             var angle = axes[root] + (axes[next] + (next != 0 ? 0 : Math.PI * 2) - axes[root]) * fork / count;
-            double sn = JsMath.Cos(angle), c = JsMath.Sin(angle), u = (((useed >> 8) & 255) / 255.0 - .5) * .84;
+            double sn = Maths.Cos(angle), c = Maths.Sin(angle), u = (((useed >> 8) & 255) / 255.0 - .5) * .84;
             var tilt = (((useed >> 16) & 255) / 255.0 - .5) * .36;
             double x = d * sn + u * c, z = d * c - u * sn;
             var site = new Site
@@ -121,7 +121,7 @@ namespace Ski.Sim.Mountain
             return site;
         }
 
-        /// <summary>winter.mjs nearby(x, z): the sites whose landforms reach (x, z), with their weights.</summary>
+        /// <summary>The sites whose landforms reach (x, z), with their weights.</summary>
         public List<Local> Nearby(double x, double z)
         {
             var list = new List<Local>(6);
@@ -147,28 +147,28 @@ namespace Ski.Sim.Mountain
         public void NearbyInto(double x, double z, List<Local> list)
         {
             list.Clear();
-            var r = JsMath.Hypot(x, z);
+            var r = Maths.Hypot(x, z);
             if (r < 2.5) return;
-            var a = JsMath.Atan2(z, x);
+            var a = Maths.Atan2(z, x);
             if (a < axes[0]) a += Math.PI * 2;
             var root = 0;
             while (root < axes.Length - 1 && a >= axes[root + 1]) root++;
             var span = (root + 1 < axes.Length ? axes[root + 1] : axes[0] + Math.PI * 2) - axes[root];
             var f = root + (a - axes[root]) / span;
-            for (var b = (int)JsMath.Max(0, Math.Ceiling((r - 13.5) / 7)); b <= Math.Floor((r - 2.5) / 7); b++)
+            for (var b = (int)Maths.Max(0, Math.Ceiling((r - 13.5) / 7)); b <= Math.Floor((r - 2.5) / 7); b++)
             {
-                var center = (int)JsMath.Round(f * (b + 1));
+                var center = (int)Maths.Round(f * (b + 1));
                 for (var i = center - 1; i <= center + 1; i++)
                 {
                     var site = SiteAt(b, i);
                     double dx = x - site.X, dz = z - site.Z;
-                    var radius = JsMath.Hypot(dx, dz);
+                    var radius = Maths.Hypot(dx, dz);
                     if (radius >= 5) continue;
                     var t = (dx * site.S + dz * site.C) / site.Size;
                     var q = (dx * site.C - dz * site.S) / site.Size - site.Tilt * t;
-                    var reach = JsMath.Min(4.5, 5.25 * site.Size);
-                    var across = JsMath.Min(3.8, 4.9 * site.Size);
-                    var edge = JsMath.Hypot(t * site.Size / reach, q * site.Size / across);
+                    var reach = Maths.Min(4.5, 5.25 * site.Size);
+                    var across = Maths.Min(3.8, 4.9 * site.Size);
+                    var edge = Maths.Hypot(t * site.Size / reach, q * site.Size / across);
                     var w = Ease((1 - edge) / .71) * Ease((5 - radius) / 1.4);
                     list.Add(new Local { Site = site, T = t, Q = q, W = w, Climate = Ease((5 - radius) / 3.8) });
                 }
@@ -178,7 +178,7 @@ namespace Ski.Sim.Mountain
         double Local(Site site, double a, double b) => Fbm(a + (site.Seed & 65535), b + (site.Seed >> 16));
 
         static double BlendMax(double a, double b, double k) =>
-            JsMath.Max(a, b) + k * .25 * JsMath.Pow(JsMath.Max(0, 1 - Math.Abs(a - b) / k), 2);
+            Maths.Max(a, b) + k * .25 * Maths.Pow(Maths.Max(0, 1 - Math.Abs(a - b) / k), 2);
 
         static readonly double[][] pillowMounds =
         {
@@ -205,24 +205,24 @@ namespace Ski.Sim.Mountain
             const double crest = 0;
             double v = q - .28 * n, fine = .12 * n + .055 * jag;
             var cross = q + .26 * warp + .14 * n;
-            var snow = -.084 * q * q + .105 * JsMath.Sin(1.75 * q + .42 * t) + .06 * n + .02 * jag;
+            var snow = -.084 * q * q + .105 * Maths.Sin(1.75 * q + .42 * t) + .06 * n + .02 * jag;
             double h = 0;
             switch (site.Id)
             {
                 case 1:
                 {
-                    var l = q - .39 * JsMath.Sin(t * 1.1) - .23 * warp - .14 * n;
+                    var l = q - .39 * Maths.Sin(t * 1.1) - .23 * warp - .14 * n;
                     h = crest + .22 - (l < 0 ? -.94 * l : .38 * l + .12 * l * l) + .12 * rock + Ease(-l) * (.23 * spur + .18 * jag) + .13 * G(l / .39);
                     break;
                 }
                 case 2:
-                    h = snow + .12 * Local(site, q * .36 + .08 * t, d * .15) + .055 * JsMath.Sin(q * 2.15 + .55 * t + .6 * warp);
+                    h = snow + .12 * Local(site, q * .36 + .08 * t, d * .15) + .055 * Maths.Sin(q * 2.15 + .55 * t + .6 * warp);
                     break;
                 case 3:
                 {
-                    double w = 1.16 + .32 * Local(site, d * .5, 3) + .35 * Ease(t / 2), l = q - .42 * JsMath.Sin(t * .91) + .11 * warp;
+                    double w = 1.16 + .32 * Local(site, d * .5, 3) + .35 * Ease(t / 2), l = q - .42 * Maths.Sin(t * .91) + .11 * warp;
                     var wall = Ease((Math.Abs(l) - .36 * w) / (1.22 * w));
-                    h = snow - .56 + wall * (1.21 + .25 * rock + .12 * spur + .19 * JsMath.Sign(l)) * G((t - .23 * l) / 3.27) + .05 * jag * wall;
+                    h = snow - .56 + wall * (1.21 + .25 * rock + .12 * spur + .19 * Maths.Sign(l)) * G((t - .23 * l) / 3.27) + .05 * jag * wall;
                     break;
                 }
                 case 4:
@@ -232,7 +232,7 @@ namespace Ski.Sim.Mountain
                     {
                         double cx = m[0], cy = m[1], rx = m[2], ry = m[3], H = m[4];
                         double dx = (cross - cx + .11 * t) / rx, dy = (t - cy + .16 * n) / ry;
-                        mound = BlendMax(mound, 1.13 * H * JsMath.Exp(-1.18 * dx * dx - dy * dy * (dy > 0 ? 3.6 : 1.25)), .056);
+                        mound = BlendMax(mound, 1.13 * H * Maths.Exp(-1.18 * dx * dx - dy * dy * (dy > 0 ? 3.6 : 1.25)), .056);
                     }
                     double cap = 0;
                     foreach (var m in pillowCaps)
@@ -246,7 +246,7 @@ namespace Ski.Sim.Mountain
                 }
                 case 5:
                 {
-                    var l = t + .27 * rock + .24 * JsMath.Sin(1.9 * q) + .09 * jag + .16;
+                    var l = t + .27 * rock + .24 * Maths.Sin(1.9 * q) + .09 * jag + .16;
                     var cap = G((q + .26 * l) / 2.03);
                     h = snow + cap * (.11 * G(l / 1.23) - .22 * Ease((l + .04) / .08) * G(l / .87) + .04 * jag * G(l / .15)) + .08 * G((l - .78) / .57);
                     break;
@@ -255,8 +255,8 @@ namespace Ski.Sim.Mountain
                 {
                     // A common crown fans out into unequal buttresses, leaving a low traverse.
                     double fork = Ease((t + 2.68) / 3.68), axis = q + .16 * t - .14 * n;
-                    var left = axis + 1.88 * fork + .12 * JsMath.Sin(1.4 * t);
-                    var right = axis - 1.63 * fork - .15 * JsMath.Sin(.86 * t);
+                    var left = axis + 1.88 * fork + .12 * Maths.Sin(1.4 * t);
+                    var right = axis - 1.63 * fork - .15 * Maths.Sin(.86 * t);
                     var a = 1.19 * G(left / (.68 + .24 * fork));
                     var b = 1.02 * G(right / (.94 + .08 * fork)) * G((t - .53) / 2.12);
                     h = crest - .56 - .058 * q * q + BlendMax(a, b, .51) + .42 * G((t - .1) / 1.08) + .12 * G((t + 1) / .85) * G(q / .8) + fine + .1 * rock + .13 * spur * Ease(Math.Abs(q));
@@ -264,17 +264,17 @@ namespace Ski.Sim.Mountain
                 }
                 case 7:
                 {
-                    var l = (cross - .96 * JsMath.Sin(t * .88)) / (.78 + .38 * Ease(Math.Abs(t) / 2));
+                    var l = (cross - .96 * Maths.Sin(t * .88)) / (.78 + .38 * Ease(Math.Abs(t) / 2));
                     h = snow + .11 - .91 * G(l) * G(t / 2.74) + .14 * rock * Ease(Math.Abs(l));
                     break;
                 }
                 case 8:
                 {
                     // Unequal cirque walls fade into an open, downhill-running outlet.
-                    var axis = q + .23 * t - .13 * JsMath.Sin(.92 * t);
+                    var axis = q + .23 * t - .13 * Maths.Sin(.92 * t);
                     var span = 1.99 + .4 * Ease((t + 1.9) / 2.5);
                     var l = axis / span;
-                    var radius = JsMath.Hypot(l, JsMath.Min(0, t - .27 + .16 * axis) / 2.16);
+                    var radius = Maths.Hypot(l, Maths.Min(0, t - .27 + .16 * axis) / 2.16);
                     var arch = G((radius - 1 + .044 * warp) / .45);
                     var walls = Ease((3.25 - t - .32 * axis) / 3.3);
                     var floor = -.51 * Ease((t + 2.65) / 2.54) + .29 * l * l;
@@ -283,13 +283,13 @@ namespace Ski.Sim.Mountain
                 }
                 case 11:
                 {
-                    var l = t + .34 * JsMath.Sin(q * 1.82) + .11 * warp + .28 * q;
+                    var l = t + .34 * Maths.Sin(q * 1.82) + .11 * warp + .28 * q;
                     h = snow + .14 * G(l / (l < 0 ? .93 : .18)) * G((v - .35) / 1.54) + .035 * G(l / (l < 0 ? .21 : .039)) * G(v / .58);
                     break;
                 }
                 case 12:
                 {
-                    var m = Ease((Local(site, q * .48, d * .31) + .31) / .9) * Ease(Math.Abs(q - .57 * JsMath.Sin(.94 * t)) / 1.23);
+                    var m = Ease((Local(site, q * .48, d * .31) + .31) / .9) * Ease(Math.Abs(q - .57 * Maths.Sin(.94 * t)) / 1.23);
                     h = snow + m * (.27 + .018 * spur) - .12 + .14 * G((q - 1.78) / .86) * G(t / 1.24);
                     break;
                 }
@@ -311,7 +311,7 @@ namespace Ski.Sim.Mountain
         // A seeded tree of rays in world space, independent of view direction.
         void BuildBranch(double x, double z, double angle, int depth, int key)
         {
-            double dx = JsMath.Cos(angle), dz = JsMath.Sin(angle);
+            double dx = Maths.Cos(angle), dz = Maths.Sin(angle);
             branches.Add(new Branch { X = x, Z = z, Dx = dx, Dz = dz, Penalty = .12 * depth });
             if (depth == 3) return;
             var length = (depth != 0 ? 3.2 : 1.9) + 3 * (.5 + .5 * Fbm(key, 83));
@@ -322,7 +322,7 @@ namespace Ski.Sim.Mountain
 
         double FlankAt(double x, double z, List<Local> locals)
         {
-            var r = JsMath.Hypot(x, z);
+            var r = Maths.Hypot(x, z);
             if (r <= core && Land == null) return Original(x, z);
             double warp = Fbm(.24 * x + 4, .24 * z + 7), spur = Fbm(.22 * x - 17, .22 * z + 6);
             var amp = Ease(r / 4);
@@ -334,7 +334,7 @@ namespace Ski.Sim.Mountain
                 var b = branches[k];
                 double u = X - b.X, v = Z - b.Z, along = u * b.Dx + v * b.Dz;
                 var distance = along < 0 ? Math.Sqrt(u * u + v * v) : Math.Abs(u * b.Dz - v * b.Dx);
-                gap = JsMath.Min(gap, distance + b.Penalty);
+                gap = Maths.Min(gap, distance + b.Penalty);
             }
             var rock = Fbm(x * GScale + 7.3, z * GScale - 2.1);
             var detail = 1.3 * warp + .99 * spur + .47 * rock - .65 * Math.Abs(Fbm(X * .61, Z * .61));
@@ -359,10 +359,10 @@ namespace Ski.Sim.Mountain
                 var change = Landform(local.Site, local.T, local.Q, rock, warp, spur) - flank;
                 // Limit the grade introduced where a shoulder meets an existing gully.
                 var limit = .78 + 1.65 * local.W;
-                delta += rise * local.W * limit * JsMath.Tanh(change / limit);
+                delta += rise * local.W * limit * Maths.Tanh(change / limit);
                 total += local.W;
             }
-            return flank + delta / JsMath.Max(1, total);
+            return flank + delta / Maths.Max(1, total);
         }
 
         /// <summary>extendSurface's surface(x, z, locals): the graded ground before snow (H.grade).</summary>
@@ -375,7 +375,7 @@ namespace Ski.Sim.Mountain
 
         public static double Datum(double x, double z)
         {
-            var drop = .73 * JsMath.Hypot(x, z);
+            var drop = .73 * Maths.Hypot(x, z);
             return -drop * drop / (drop + .6 * GHeight + .001);
         }
     }

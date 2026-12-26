@@ -5,7 +5,7 @@ using Ski.Sim.Ride;
 namespace Ski.Tests.Sim
 {
     /// <summary>
-    /// The scripted runs of reference/scripts/golden-rider.mjs SCENARIOS, by the same names: keep the two in step.
+    /// The scripted runs tests/goldens/rider-traces.json was recorded from, by the same names.
     /// Each runs 20 s through <see cref="Strips.Run"/> and samples every 6th frame (0.1 s), and the crash frame.
     /// </summary>
     public static class RiderTraces

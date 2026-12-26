@@ -4,7 +4,7 @@ using System.Collections.Generic;
 namespace Ski.Sim.World
 {
     /// <summary>
-    /// berms.mjs: the windrow a snowcat leaves along each side of a groomed run, as a height field on a .02 grid that
+    /// The windrow a snowcat leaves along each side of a groomed run, as a height field on a .02 grid that
     /// the skier rides over and the ground shader lights (bermTexture). Built once from the runs.
     /// </summary>
     public sealed class Berms
@@ -78,7 +78,7 @@ namespace Ski.Sim.World
                         {
                             double x = a.Ex + (c.Ex - a.Ex) * f + a.Ax * u, z = a.Ez + (c.Ez - a.Ez) * f + a.Az * u;
                             var h = (a.W + (c.W - a.W) * f) * Profile(u, a.S + (c.S - a.S) * f, run.Id);
-                            var k = (int)JsMath.Round((z - z0) / cell) * b.Nx + (int)JsMath.Round((x - x0) / cell);
+                            var k = (int)Maths.Round((z - z0) / cell) * b.Nx + (int)Maths.Round((x - x0) / cell);
                             if (h > b.Field[k]) b.Field[k] = (float)h;
                         }
                 }

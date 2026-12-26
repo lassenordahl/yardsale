@@ -5,7 +5,7 @@ using Ski.Sim.Mountain;
 namespace Ski.Sim.World
 {
     /// <summary>
-    /// Beyond the web game, asked for by the owner ("why do tree forests feel like a disc ... like Colorado and Utah"):
+    /// Asked for by the owner ("why do tree forests feel like a disc ... like Colorado and Utah"):
     /// where trees grow and which. It reads the land, not the distance from anywhere: a ragged treeline that climbs the
     /// ridges and drops in the hollows, closed woods broken by meandering glades, nothing where it is steep, spruce and
     /// fir on the shady sides, stone pine and wind-bent spruce near the treeline, and groves of golden aspen on the sunny

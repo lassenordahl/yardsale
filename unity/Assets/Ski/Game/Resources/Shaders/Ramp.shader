@@ -1,4 +1,4 @@
-// The kicker decks and their packed in-runs. Departs from ramps.mjs paint() (playtest 2): no painted art on the face.
+// The kicker decks and their packed in-runs. No painted art on the face.
 // A kicker is snow shaped by the cats, so it is lit and shaded exactly as the ground draws a groomed run (the same
 // sky and sun ramp, the same terrain and contact shadows worked out at the deck's own height, the same tiller
 // corduroy and fleck), and only its shape tells it from the snow round it. The mesh is in mountain units under a

@@ -3,7 +3,7 @@ using System.Collections.Generic;
 
 namespace Ski.Sim.Paint
 {
-    /// <summary>pigment.mjs: the painted timber huts and their snow roofs.</summary>
+    /// <summary>The painted timber huts and their snow roofs.</summary>
     public static class Cabin
     {
         public static readonly uint[] Ember = { 0xd37943, 0xde8148, 0xd98b50, 0xca6940, 0xda7943 };
@@ -73,8 +73,8 @@ namespace Ski.Sim.Paint
         public static List<Painted> Build(Func<double, double, double> heightAt, double x, double z, double yaw, double seedIn = 178)
         {
             var group = new List<Painted>();
-            var seed = JsMath.ToInt32(seedIn);
-            double Rand() => (uint)(seed = JsMath.Imul(seed, 1664525) + 1013904223) / 4294967296.0;
+            var seed = Maths.ToInt32(seedIn);
+            double Rand() => (uint)(seed = Maths.Imul(seed, 1664525) + 1013904223) / 4294967296.0;
             double Jitter(double a) => (2 * Rand() - 1) * a;
             uint Choose(uint[] a) => a[(int)Math.Floor(Rand() * a.Length)];
             var roofSeed = seed;

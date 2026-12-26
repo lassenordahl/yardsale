@@ -1,7 +1,7 @@
-// world.mjs bake(): a scene drawn from the orthographic sun camera with only its depth kept, for the ground's contact
+// A scene drawn from the orthographic sun camera with only its depth kept, for the ground's contact
 // (structures, `occ`) and relief (ramps and outcrops) shadows. GroundShading draws each caster once with this shader
-// into an RFloat target; the colour is the web's depth texture value, (light · p).z · .5 + .5, in the mountain frame,
-// so the ground compares against exactly what three's depth map would hold. Double-sided, as the web's override.
+// into an RFloat target; the colour is the depth value, (light · p).z · .5 + .5, in the mountain frame,
+// so the ground compares against exactly that. Double-sided.
 Shader "Hidden/Ski/GroundDepth"
 {
     SubShader
@@ -16,7 +16,7 @@ Shader "Hidden/Ski/GroundDepth"
 
             #define METRE 0.075
             float4x4 _GroundBakeClip; // scene → this platform's clip space (GL.GetGPUProjectionMatrix of the sun camera)
-            float4x4 _GroundBakeView; // mountain → GL clip, three's projectionMatrix · matrixWorldInverse
+            float4x4 _GroundBakeView; // mountain → GL clip
 
             struct Attributes { float4 positionOS : POSITION; };
             struct Varyings { float4 positionCS : SV_POSITION; float depth : TEXCOORD0; };

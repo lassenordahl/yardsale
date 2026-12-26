@@ -3,7 +3,7 @@ using System.Collections.Generic;
 
 namespace Ski.Sim.World
 {
-    /// <summary>seed-runs.mjs: three surveyed runs for a mountain other than 178.</summary>
+    /// <summary>Three surveyed runs for a mountain other than 178.</summary>
     public static class SeedRuns
     {
         sealed class Lane
@@ -30,17 +30,17 @@ namespace Ski.Sim.World
                 if (blocked(x, z, 1.17)) return null;
                 var y = h(x, z);
                 heights.Add(y);
-                var cross = JsMath.Max(Math.Abs(h(x + .45 * dz, z - .45 * dx) - y), Math.Abs(h(x - .45 * dz, z + .45 * dx) - y));
-                cost += JsMath.Pow(cross, 2) + 5 * JsMath.Pow(JsMath.Max(0, cross - .35), 2);
+                var cross = Maths.Max(Math.Abs(h(x + .45 * dz, z - .45 * dx) - y), Math.Abs(h(x - .45 * dz, z + .45 * dx) - y));
+                cost += Maths.Pow(cross, 2) + 5 * Maths.Pow(Maths.Max(0, cross - .35), 2);
                 if (i == 0) continue;
                 var grade = (heights[i - 1] - y) / step;
                 if (weight < .75 && (grade < .1 || grade > 1.6)) cost += 80;
-                cost += JsMath.Pow(grade - .57, 2) * (1 + 6 * (1 - weight));
+                cost += Maths.Pow(grade - .57, 2) * (1 + 6 * (1 - weight));
                 if (grade < .05 || grade > 1.1) cost += 3 * (1 - weight);
                 if (weight == 1 && grade > .16 && grade < .9) quiet += step;
                 else quiet = 0;
-                longest = JsMath.Max(longest, quiet);
-                if (Math.Abs(s - 3) < .3) cost += 2 * JsMath.Pow(grade - .45, 2);
+                longest = Maths.Max(longest, quiet);
+                if (Math.Abs(s - 3) < .3) cost += 2 * Maths.Pow(grade - .45, 2);
             }
             if (heights[0] - heights[n] < 3) return null;
             return new Lane { Points = points, Run = run, Cost = cost, Longest = longest };
@@ -64,9 +64,9 @@ namespace Ski.Sim.World
                     {
                         double t = i / 8.0, x = p.X + t * (q.X - p.X), z = p.Z + t * (q.Z - p.Z);
                         if (blocked(x, z, .6)) { error = double.PositiveInfinity; break; }
-                        error = JsMath.Max(error, Math.Abs(h(x, z) - y + t * drop));
+                        error = Maths.Max(error, Math.Abs(h(x, z) - y + t * drop));
                     }
-                    best = JsMath.Min(best, error);
+                    best = Maths.Min(best, error);
                 }
             }
             return best;
@@ -74,8 +74,8 @@ namespace Ski.Sim.World
 
         public static List<Run> Plan(Func<double, double, double> h, double seedIn, Placements.Blocked blocked)
         {
-            var seed = JsMath.ToInt32(seedIn);
-            double Random() => (uint)(seed = JsMath.Imul(seed, 1664525) + 1013904223) / 4294967296.0;
+            var seed = Maths.ToInt32(seedIn);
+            double Random() => (uint)(seed = Maths.Imul(seed, 1664525) + 1013904223) / 4294967296.0;
             var pairs = new List<(double angle, Lane[] lanes, double cost)>();
             var fields = new List<Lane>();
             var rotation = Random() * 2 * Math.PI;
@@ -104,14 +104,14 @@ namespace Ski.Sim.World
                 if (lanes[0] != null && lanes[1] != null)
                 {
                     var sorted = new List<Lane>(lanes);
-                    JsArray.Sort(sorted, (a, b) => a.Cost - b.Cost);
+                    Sorting.Sort(sorted, (a, b) => a.Cost - b.Cost);
                     var contour = Crossing(sorted[0].Run, sorted[1].Run, h, blocked);
-                    pairs.Add((angle, sorted.ToArray(), sorted[0].Cost + sorted[1].Cost + 200 * JsMath.Min(.6, contour)));
+                    pairs.Add((angle, sorted.ToArray(), sorted[0].Cost + sorted[1].Cost + 200 * Maths.Min(.6, contour)));
                 }
             }
-            double Score(Lane f) => f.Cost + 8 * JsMath.Max(0, 3 - f.Longest);
-            JsArray.Sort(fields, (a, b) => Score(a) - Score(b));
-            JsArray.Sort(pairs, (a, b) => a.cost - b.cost);
+            double Score(Lane f) => f.Cost + 8 * Maths.Max(0, 3 - f.Longest);
+            Sorting.Sort(fields, (a, b) => Score(a) - Score(b));
+            Sorting.Sort(pairs, (a, b) => a.cost - b.cost);
             foreach (var (angle, lanes, _) in pairs)
             {
                 var field = fields.Find(f => Math.Cos(f.Angle - angle) < .3);

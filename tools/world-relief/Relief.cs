@@ -8,7 +8,7 @@ using Ski.Sim.Mountain;
 
 static class Relief
 {
-    // The core's grid on the game's own land, kept as the web's winter.bin is (its axis is taken from that file).
+    // The core's grid on the game's own land, laid out as winter.bin is (its axis is taken from that file).
     static int Core(string axisFrom, string output, double seed)
     {
         var data = CoreGrid.Blank(CoreGrid.FromBytes(File.ReadAllBytes(axisFrom)).AxisCopy());

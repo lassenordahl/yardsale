@@ -7,7 +7,7 @@ using Ski.Sim.Ride;
 namespace Ski.Sim.Play
 {
     /// <summary>
-    /// The skier's body while riding (mountain/skier.mjs poseRide and stampRide): the animator's joints stood on the
+    /// The skier's body while riding: the animator's joints stood on the
     /// rider's frame in the world, and the skis pressed into the snowfield. Rider metres throughout; the snowfield takes
     /// mountain units. Allocation-free per frame.
     /// </summary>
@@ -174,7 +174,7 @@ namespace Ski.Sim.Play
             {
                 var a = Joints[side == 0 ? Skeleton.LAnkle : Skeleton.RAnkle];
                 var t = Joints[side == 0 ? Skeleton.LToe : Skeleton.RToe];
-                double hx = t.X - a.X, hz = t.Z - a.Z, hl = JsMath.Hypot(hx, hz);
+                double hx = t.X - a.X, hz = t.Z - a.Z, hl = Maths.Hypot(hx, hz);
                 if (hl == 0) hl = 1;
                 double ax = hx / hl, az = hz / hl;
                 SkiEnds cur;

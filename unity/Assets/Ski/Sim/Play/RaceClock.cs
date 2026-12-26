@@ -6,7 +6,7 @@ using Ski.Sim.World;
 namespace Ski.Sim.Play
 {
     /// <summary>
-    /// A time trial on the race courses, beyond the web game (the owner's ask): the clock starts when the skier crosses
+    /// A time trial on the race courses: the clock starts when the skier crosses
     /// a course's first gate, stops at its finish line (<see cref="FinishLine"/>), and keeps the best time per course for
     /// the session. A restart puts the skier just above the first gate with the clock reset. Engine-free and
     /// allocation-free per step; positions are mountain units.
@@ -112,8 +112,8 @@ namespace Ski.Sim.Play
         /// <summary>One frame: the skier's feet moved to (x, z) (mountain units) over dt seconds.</summary>
         public void Step(double dt, double x, double z)
         {
-            AtStart = Active != null && JsMath.Hypot(x - Active.Start.X, z - Active.Start.Z) < 5;
-            if (!has || JsMath.Hypot(x - lastX, z - lastZ) > Teleport)
+            AtStart = Active != null && Maths.Hypot(x - Active.Start.X, z - Active.Start.Z) < 5;
+            if (!has || Maths.Hypot(x - lastX, z - lastZ) > Teleport)
             {
                 if (has && State == Phase.Running) Abandon();
                 has = true;

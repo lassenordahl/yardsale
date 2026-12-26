@@ -14,7 +14,7 @@ using Tree = Ski.Sim.World.Tree;
 namespace Ski.Game
 {
     /// <summary>
-    /// The crash ragdoll in PhysX (the Jolt body of skier/physics/body/ and the crash half of mountain/skier.mjs). The
+    /// The crash ragdoll in PhysX. The
     /// rules — the parts, joints, muscles, seeding, tumble and the snow under the body — are in <see cref="Ragdoll"/>;
     /// this builds them as rigidbodies and ConfigurableJoints, steps them at 1/480 s while the skier is down, and
     /// writes the 17 joints back into the <see cref="SkierBody"/> for the rig to draw.
@@ -94,7 +94,7 @@ namespace Ski.Game
             bodyMat = new PhysicsMaterial("Ragdoll body") { dynamicFriction = 0.4f, staticFriction = 0.4f, bounciness = 0.05f,
                 frictionCombine = PhysicsMaterialCombine.Average, bounceCombine = PhysicsMaterialCombine.Maximum };
             // An attached ski glides along its length; PhysX has no grain to friction, so it glides every way (a
-            // departure: the web runs the full snow model on attached skis).
+            // not the full snow model).
             skiMat = new PhysicsMaterial("Ragdoll ski") { dynamicFriction = 0.08f, staticFriction = 0.1f, bounciness = 0.05f,
                 frictionCombine = PhysicsMaterialCombine.Minimum, bounceCombine = PhysicsMaterialCombine.Maximum };
             groundMat = new PhysicsMaterial("Ragdoll ground") { dynamicFriction = 0.4f, staticFriction = 0.4f, bounciness = 0.05f,
@@ -151,7 +151,7 @@ namespace Ski.Game
             }
             for (var g = 0; g < Ragdoll.Yardsale.Length; g++) dentKeys[Ragdoll.Count + g] = Ragdoll.Yardsale[g].Name;
 
-            // Jointed neighbours, and attached skis against the body, pass through each other (index.mjs disablePair).
+            // Jointed neighbours, and attached skis against the body, pass through each other.
             Ignore(Ragdoll.Pelvis, Ragdoll.Torso);
             Ignore(Ragdoll.Torso, Ragdoll.Head);
             Ignore(Ragdoll.Pelvis, Ragdoll.LThigh);
@@ -262,7 +262,7 @@ namespace Ski.Game
             for (var k = 0; k < joints.Length; k++) joints[k].targetRotation = Quaternion.Inverse(S(Ragdoll.ProtectiveTarget(Ragdoll.Joints[k])));
         }
 
-        // --- the ground (skier.mjs ensurePatch, buildPatch) ---
+        // --- the ground ---
 
         /// <summary>Keep a patch sampled ahead of the skier while they ride, a slice a frame.</summary>
         void KeepPatchAhead()
@@ -272,9 +272,9 @@ namespace Ski.Game
             {
                 var s = session.S;
                 var at = liveBuilt ? live : null;
-                if (at != null && JsMath.Hypot(s.P.X - at.OX / M, s.P.Z - at.OZ / M) < RagdollPatch.RecenterDist) return;
+                if (at != null && Maths.Hypot(s.P.X - at.OX / M, s.P.Z - at.OZ / M) < RagdollPatch.RecenterDist) return;
                 // Centre it a little ahead, where a crash would carry the skier.
-                var vh = JsMath.Hypot(s.V.X, s.V.Z);
+                var vh = Maths.Hypot(s.V.X, s.V.Z);
                 if (vh == 0) vh = 1;
                 var lead = System.Math.Min(14, vh);
                 next.Begin(ground, (s.P.X + s.V.X / vh * lead) * M, (s.P.Z + s.V.Z / vh * lead) * M);
@@ -444,12 +444,12 @@ namespace Ski.Game
             }
             if (!Holding)
             {
-                // skier.mjs 'falling': the ground under the crash must be there first.
+                // Falling: the ground under the crash must be there first.
                 Finish();
                 var p = session.S.P;
                 if (!(liveBuilt && live.Holds(p.X, p.Z, 8)))
                 {
-                    if (!sampling || !(JsMath.Hypot(p.X - next.OX / M, p.Z - next.OZ / M) < RagdollPatch.Half - 8))
+                    if (!sampling || !(Maths.Hypot(p.X - next.OX / M, p.Z - next.OZ / M) < RagdollPatch.Half - 8))
                     {
                         next.Begin(session.Ground, p.X * M, p.Z * M);
                         sampling = true;
@@ -527,7 +527,7 @@ namespace Ski.Game
             {
                 if (!box.enabled) continue;
                 var at = box.transform.position;
-                if (JsMath.Hypot(at.x - p.X, -at.z - p.Z) > 2.2) continue;
+                if (Maths.Hypot(at.x - p.X, -at.z - p.Z) > 2.2) continue;
                 var top = at.y + box.size.y / 2 - (p.Y + 0.3);
                 if (top <= 0 || top > Ragdoll.Chest) continue;
                 sagged.Add((box, at));
@@ -667,7 +667,7 @@ namespace Ski.Game
             Stamp();
             // The body has rolled toward the edge of its ground: sample fresh ground around it, a slice a frame.
             var p = bodies[Ragdoll.Pelvis].position;
-            if (JsMath.Hypot(p.x - live.OX / M, -p.z - live.OZ / M) > RagdollPatch.Half - 14)
+            if (Maths.Hypot(p.x - live.OX / M, -p.z - live.OZ / M) > RagdollPatch.Half - 14)
             {
                 if (!sampling) { next.Begin(session.Ground, p.x * M, -p.z * M); sampling = true; }
                 if (SampleSlice(4)) Swap();
@@ -812,7 +812,7 @@ namespace Ski.Game
             if (depthM > 0.03 && spray != null)
             {
                 var v = body.linearVelocity;
-                var sp = JsMath.Hypot(v.x, v.z);
+                var sp = Maths.Hypot(v.x, v.z);
                 if (sp > 2.5 && spray.Rng.Next() < 0.25)
                     spray.Emit(mx, session.Ground.SurfaceY(mx, mz) + 0.004, mz, v.x * 0.25 * M, (0.6 + sp * 0.08) * M, -v.z * 0.25 * M, 2, 2.4, 1,
                         session.Ground.SnowAtMountain(mx, mz).Depth > 0.2 ? Ski.Sim.Look.SprayLook.Plume : Ski.Sim.Look.SprayLook.Edge);

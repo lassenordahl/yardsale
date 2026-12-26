@@ -6,15 +6,14 @@ using UnityEngine.InputSystem;
 namespace Ski.Game
 {
     /// <summary>
-    /// The touch screen, through the Input System, read into <see cref="ShellTouch"/> (view.js's canvas pointer
-    /// handlers): a finger that comes down on the picture holds that side of the screen; fingers on the shell's buttons
+    /// The touch screen, through the Input System, read into <see cref="ShellTouch"/>: a finger that comes down on the picture holds that side of the screen; fingers on the shell's buttons
     /// are left to the buttons. Compiled everywhere; it reads nothing where there is no touch screen.
     /// </summary>
     public sealed class TouchSkiInput : ISkiInput
     {
         ShellTouch touch;
         /// <summary>Made on first use: <see cref="SkiGame"/> builds its input in a field initializer, where iOS refuses
-        /// Screen.dpi. The web's thresholds are CSS pixels; a phone's CSS pixel is about a 160-dpi pixel.</summary>
+        /// Screen.dpi. The thresholds are points: about a 160-dpi pixel.</summary>
         public ShellTouch Touch => touch ??= MobileTier.Phone
             ? new ShellTouch(PixelScale()) { Sticks = true }
             : new ShellTouch(PixelScale());
@@ -75,7 +74,7 @@ namespace Ski.Game
                 if (!t.press.isPressed) continue;
                 var id = t.touchId.ReadValue();
                 var p = t.position.ReadValue();
-                // Screen y is up; the web's is down.
+                // Screen y is up; the touch reading's is down.
                 var y = Screen.height - p.y;
                 var known = false;
                 for (var k = 0; k < trackedCount; k++) if (tracked[k] == id) { known = true; break; }
@@ -102,7 +101,7 @@ namespace Ski.Game
         public bool Pressed(SkiCommand command)
         {
             Poll();
-            // A tap on the picture while down stands the skier up (view.js onpointerdown).
+            // A tap on the picture while down stands the skier up.
             return command == SkiCommand.StandUp && Touch.TakeTap();
         }
     }

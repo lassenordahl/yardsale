@@ -2,7 +2,7 @@ using System;
 
 namespace Ski.Sim.World
 {
-    /// <summary>wind-lip.mjs: the natural kicker on site 11, shaped into the core mesh.</summary>
+    /// <summary>The natural kicker on site 11, shaped into the core mesh.</summary>
     public static class WindLip
     {
         /// <summary>The site 11 values the frozen seed-178 mesh was shaped with (winterLip).</summary>
@@ -19,12 +19,12 @@ namespace Ski.Sim.World
 
         static double Ease(double x)
         {
-            var u = JsMath.Min(1, JsMath.Max(0, x));
+            var u = Maths.Min(1, Maths.Max(0, x));
             return u * u * (3 - 2 * u);
         }
 
         /// <summary>Rise relative to the descending approach, not the horizon.</summary>
-        public static double LiftDegrees(LipSite site) => 6.5 + 3 * ((uint)JsMath.ToInt32(site.Seed) / 4294967296.0);
+        public static double LiftDegrees(LipSite site) => 6.5 + 3 * ((uint)Maths.ToInt32(site.Seed) / 4294967296.0);
 
         const double Metre = .03, Gravity = 9.81;
 
@@ -38,14 +38,14 @@ namespace Ski.Sim.World
             var exit = Math.Tan(Math.Atan(grade) + LiftDegrees(site) * Math.PI / 180);
             const double length = 17, straight = 5;
             var crown = grade / Metre + (exit - grade) * (length / 2 + straight);
-            var v2 = JsMath.Pow(10, 2) - 2 * Gravity * crown;
-            var fall = Gravity * (1 + JsMath.Pow(exit, 2)) / (2 * v2);
+            var v2 = Maths.Pow(10, 2) - 2 * Gravity * crown;
+            var fall = Gravity * (1 + Maths.Pow(exit, 2)) / (2 * v2);
             double Profile(double d)
             {
                 if (d < -straight)
                 {
-                    var u = JsMath.Max(0, 1 + (d + straight) / length);
-                    return grade * (d + 1 / Metre) + (exit - grade) * length * JsMath.Pow(u, 3) * (1 - u / 2);
+                    var u = Maths.Max(0, 1 + (d + straight) / length);
+                    return grade * (d + 1 / Metre) + (exit - grade) * length * Maths.Pow(u, 3) * (1 - u / 2);
                 }
                 if (d < 0) return crown + exit * d;
                 var arc = crown + exit * d - fall * d * d;
@@ -66,8 +66,8 @@ namespace Ski.Sim.World
                 if (w == 0) continue;
                 var shoulder = q * q * Ease((Math.Abs(q) - 2) / 10);
                 var y = start + Metre * (Profile(d) - shoulder * (.009 + (.004 + .0015 * Ease((Math.Abs(q) - 6) / 4)) * Math.Exp(-(d * d) / 180) +
-                                                                   .013 * Math.Exp(-JsMath.Pow(d - 12, 2) / 42)));
-                var change = w * JsMath.Max(.035 - snow[i], y - p[3 * i + 1]);
+                                                                   .013 * Math.Exp(-Maths.Pow(d - 12, 2) / 42)));
+                var change = w * Maths.Max(.035 - snow[i], y - p[3 * i + 1]);
                 p[3 * i + 1] = (float)(p[3 * i + 1] + change);
                 snow[i] = (float)(snow[i] + change);
             }

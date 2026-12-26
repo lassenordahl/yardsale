@@ -5,7 +5,7 @@ using UnityEngine.Experimental.Rendering;
 namespace Ski.Game
 {
     /// <summary>
-    /// snowfield.mjs flush: the window of the skier's tracks on the GPU, a wrapping RGBA8 texture the ground shader
+    /// The window of the skier's tracks on the GPU, a wrapping RGBA8 texture the ground shader
     /// reads as _TrackMap with _TrackFrame (window centre x, z, half-width, units per texel) and _TrackInfo (texels
     /// across, metres per unit). Changed rows go up through one 128² staging texture and a GPU copy into their slot,
     /// so a frame's upload is a few small copies, never the whole window.

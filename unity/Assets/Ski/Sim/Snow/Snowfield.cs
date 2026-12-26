@@ -4,7 +4,7 @@ using System.Collections.Generic;
 namespace Ski.Sim.Snow
 {
     /// <summary>
-    /// snowfield.mjs: the snow the skier has moved. One field, and everything writes to it: skis, boots, a tumbling
+    /// The snow the skier has moved. One field, and everything writes to it: skis, boots, a tumbling
     /// body. Each texel holds how far the surface now sits above or below where it fell (R, signed, 128 untouched),
     /// how packed it is (G) and how disturbed (B). Sparse 128-texel tiles over the whole mountain, made when first
     /// written. A window of tiles round the skier is what the GPU sees; the game uploads <see cref="Dirty"/> tiles'
@@ -115,7 +115,7 @@ namespace Ski.Sim.Snow
             Dirty.Add(t);
         }
 
-        // The texels within reach of a segment, in texel coords: Sweep in snowfield.mjs, inlined into Press and Pile below
+        // The texels within reach of a segment, in texel coords: inlined into Press and Pile below
         // (a visitor delegate there was a closure, and a closure per stroke is garbage every frame).
         struct Span2
         {
@@ -134,7 +134,7 @@ namespace Ski.Sim.Snow
                 double px = gx + 0.5 - Ax, pz = gz + 0.5 - Az;
                 along = L2 > 1e-9 ? (px * Dx + pz * Dz) / L2 : 0;
                 var t = Clamp(along, 0, 1);
-                return JsMath.Hypot(px - Dx * t, pz - Dz * t);
+                return Maths.Hypot(px - Dx * t, pz - Dz * t);
             }
         }
 
@@ -161,7 +161,7 @@ namespace Ski.Sim.Snow
                 int cur = data[i];
                 var target = floor * w + (cur > Zero ? cur : Zero) * (1 - w);
                 var changed = false;
-                if (target < cur - 0.5) { data[i] = (byte)JsMath.Round(target); changed = true; }
+                if (target < cur - 0.5) { data[i] = (byte)Maths.Round(target); changed = true; }
                 double g = gByte * w, b = bByte * w;
                 if (g > data[i + 1] + 0.5) { data[i + 1] = (byte)g; changed = true; }
                 if (b > data[i + 2] + 0.5) { data[i + 2] = (byte)b; changed = true; }
@@ -175,7 +175,7 @@ namespace Ski.Sim.Snow
             var rad = Math.Max(1.3, halfU / TexelU);
             var add = heightM / RangeM * 127;
             var cap = Zero + Clamp(capM, 0, RangeM) / RangeM * 127;
-            if (add < 0.5 || JsMath.Hypot(x1 - x0, z1 - z0) < 1e-7) return;
+            if (add < 0.5 || Maths.Hypot(x1 - x0, z1 - z0) < 1e-7) return;
             var sp = new Span2(x0 / TexelU, z0 / TexelU, x1 / TexelU, z1 / TexelU, rad);
             if (!sp.Ok) return;
             for (var gz = sp.Z0; gz <= sp.Z1; gz++)
@@ -187,7 +187,7 @@ namespace Ski.Sim.Snow
                 var t = TileAt(gx >> 7, gz >> 7, true);
                 int ly = gz & 127, i = (ly * Tile + (gx & 127)) * 4;
                 var data = t.Data;
-                var next = Math.Min(cap, JsMath.Round(data[i] + add * q * q));
+                var next = Math.Min(cap, Maths.Round(data[i] + add * q * q));
                 if (next > data[i])
                 {
                     data[i] = (byte)next;
@@ -202,7 +202,7 @@ namespace Ski.Sim.Snow
             double bermCapM = RangeM, double bermDirX = 0, double bermDirZ = 0, bool bermSymmetric = false, double compaction = 0.65, double disturb = 0.9)
         {
             Press(x0, z0, x1, z1, radiusU, trenchM, compaction, disturb);
-            if (bermM < 0.005 || JsMath.Hypot(bermDirX, bermDirZ) < 0.1) return;
+            if (bermM < 0.005 || Maths.Hypot(bermDirX, bermDirZ) < 0.1) return;
             var halfU = Math.Max(radiusU * 1.1, 1.6 * TexelU);
             var off = radiusU + halfU * 0.9;
             Pile(x0 + bermDirX * off, z0 + bermDirZ * off, x1 + bermDirX * off, z1 + bermDirZ * off, halfU, bermM, bermCapM);
@@ -214,7 +214,7 @@ namespace Ski.Sim.Snow
         {
             if (!active || depthM <= 0.01) { prevBodyPts.Remove(key); return; }
             var prev = prevBodyPts.TryGetValue(key, out var p) ? p : (x: mx, z: mz);
-            double dx = mx - prev.x, dz = mz - prev.z, d = JsMath.Hypot(dx, dz);
+            double dx = mx - prev.x, dz = mz - prev.z, d = Maths.Hypot(dx, dz);
             StampSegment(prev.x, prev.z, mx, mz, Math.Max(TexelU, radiusM * Metre), Clamp(depthM, 0.02, RangeM), Clamp(depthM * 0.45, 0.01, 0.3),
                 Clamp(depthM * 0.6, 0.03, 0.3), d > 1e-5 ? -dz / d : 1, d > 1e-5 ? dx / d : 0, true, Clamp(0.5 + depthM, 0.5, 1), 1);
             prevBodyPts[key] = (mx, mz);
@@ -261,7 +261,7 @@ namespace Ski.Sim.Snow
 
         public void ResetStrokes() => prevBodyPts.Clear();
 
-        /// <summary>Beyond the web game: everyone's tracks, drawn under the skier's own. <see cref="At"/> never reads them.</summary>
+        /// <summary>Everyone's tracks, drawn under the skier's own. <see cref="At"/> never reads them.</summary>
         public SharedTracks Shared { get; private set; }
         byte[] mixed;
 

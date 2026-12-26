@@ -3,8 +3,8 @@
 
 tools/dev capture <shot> launches the last build (tools/dev build) windowed at --size with
 `-ski-capture <shot> -ski-capture-out <run>`, waits for it to write done.txt and quit, and checks the shot exists and
-nothing was logged as an error. Shots are named `NN-<shot>__game.png` so tools/dev look compare can pair them with the
-web captures. Runs land in artifacts/runs/Ski-captures/<stamp>-<shot>/.
+nothing was logged as an error. Shots are named `NN-<shot>__game.png` so tools/dev look compare can pair them.
+Runs land in artifacts/runs/Ski-captures/<stamp>-<shot>/.
 """
 import argparse
 from datetime import datetime, timezone
