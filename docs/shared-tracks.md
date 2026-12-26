@@ -16,7 +16,8 @@ the phones get it. Shared tracks are only drawn: the rider never feels them.
 - **Fetches the mountain once a day**: the small list first, then the file only if it is a new one. It is checked against the hash in its
   name before it replaces the old one. It is put down at the start of the next run, never under a skier.
 - **SHARE MY TRACKS** in the phone's SETTINGS (shown when there is a service): off sends nothing more and empties the queue; everyone's
-  tracks still come. It is on at first. The desktop has no such setting yet, and needs one before it ships with addresses.
+  tracks still come. It is off until the player has said yes: the first DROP IN asks once (`MenuScreen.Share`), and nothing is queued before
+  that. The desktop does not ask and has no setting, so it only fetches.
 
 To try it with a service on the same machine, with nothing of the player's own touched:
 
@@ -97,8 +98,11 @@ To put it on Cloudflare:
 `WORKER` (`yardsale-mountain`) is its name on Cloudflare. A Worker of that name already there is replaced, so do not give it the name
 of another project.
 
-The service listens on 127.0.0.1 only. For phones to reach it, run a Cloudflare tunnel to it and set `BEHIND_CLOUDFLARE=1`, so that it
-tells senders apart by the address Cloudflare gives. Do not set that without the tunnel: anyone could then write their own.
+`DOMAIN` gives it a name on a domain of the same account (`yardsale-tracks.lassenordahl.com`) instead of its workers.dev address.
+
+The service listens on 127.0.0.1 only. Phones reach it through Tailscale Funnel (`tailscale funnel --bg 8178`), which is free and has
+nothing to do with Cloudflare, so sending runs uses none of Cloudflare's plan. Set `SENDER_HEADER=x-forwarded-for`, so that it tells
+senders apart by the address Funnel writes there. Do not set that without a tunnel in front: anyone could then write their own.
 Stop `serve` before `import` or `crowd`, which write to the same folder.
 
 ## What it takes in
@@ -108,6 +112,7 @@ Stop `serve` before `import` or `crowd`, which write to the same folder.
 - `GET /healthz`: how many runs, how many bytes.
 - `GET /v1/178/latest.json` and the file it names: the same as on Cloudflare, to try things with.
 - 300 runs a day from one address, 200,000 from everyone, 2 GB of disk (`MOST_DISK_MB`); past that the oldest days go.
+- Each hour, new runs or not, runs of 60 days ago are deleted and the day's count of addresses is emptied when the day is over.
 - Lines no skier could have made are refused. A patient person could still send made-up ones: they would be seen, not felt.
 - No names, accounts or device ids. Addresses are held in memory for the day, to count by, and never written down.
 

@@ -43,6 +43,9 @@ namespace Ski.Game
         /// <summary>Whether there is a service to share runs with, and so a choice to offer.</summary>
         public bool CanShare { get; private set; }
 
+        /// <summary>Nothing is sent, or kept to be sent, before the skier has said yes (App Store guideline 5.1.1).</summary>
+        public bool MustAsk { get; private set; }
+
         public bool Share
         {
             get => mail != null && mail.Share;
@@ -50,6 +53,7 @@ namespace Ski.Game
             {
                 if (mail == null) return;
                 mail.Share = value;
+                MustAsk = false;
                 SkiPrefs.SaveShareTracks(value);
                 // Off means now: what waits is not sent either.
                 if (!value) Write(mail.Queue.Clear);
@@ -80,8 +84,10 @@ namespace Ski.Game
             {
                 try
                 {
-                    view.mail = new TracksMail(folder, view.mountain, to, from, new TracksLink(), () => DateTimeOffset.UtcNow.ToUnixTimeSeconds()) { Share = SkiPrefs.LoadShareTracks() };
+                    var said = SkiPrefs.LoadShareTracks();
+                    view.mail = new TracksMail(folder, view.mountain, to, from, new TracksLink(), () => DateTimeOffset.UtcNow.ToUnixTimeSeconds()) { Share = said == true };
                     view.CanShare = to != "";
+                    view.MustAsk = view.CanShare && said == null;
                 }
                 // A full disk, say: ski on without.
                 catch (Exception e) { Debug.LogWarning("[Ski] Shared tracks stay as they are: " + e.Message); }

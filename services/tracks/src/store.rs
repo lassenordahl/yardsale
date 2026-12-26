@@ -130,20 +130,34 @@ impl Store {
         last.2 += bytes.len() as u64;
         self.ids.extend(&fresh);
         self.drop_old(day)?;
+        self.make_room()?;
         Ok(fresh.len())
     }
 
-    /// Whole days go, the oldest first, once snowed over or once there is no room.
-    fn drop_old(&mut self, today: u32) -> std::io::Result<()> {
-        while self.days.len() > 1 && (self.days[0].0 + self.most_days < today || self.bytes() > self.most_bytes) {
-            let day = self.days[0].0;
-            let bytes = fs::read(self.path(day))?;
-            for r in split(&bytes).0 {
-                self.ids.remove(&u128::from_le_bytes(r[..16].try_into().unwrap()));
-            }
-            fs::remove_file(self.path(day))?;
-            self.days.remove(0);
+    /// Whole days go once snowed over. Called by the clock too, new runs or not: the privacy policy promises it.
+    pub fn drop_old(&mut self, today: u32) -> std::io::Result<()> {
+        while self.days.first().is_some_and(|d| d.0 + self.most_days <= today) {
+            self.drop_oldest()?;
         }
+        Ok(())
+    }
+
+    /// The oldest days go when there is no room, but never the one being written.
+    fn make_room(&mut self) -> std::io::Result<()> {
+        while self.days.len() > 1 && self.bytes() > self.most_bytes {
+            self.drop_oldest()?;
+        }
+        Ok(())
+    }
+
+    fn drop_oldest(&mut self) -> std::io::Result<()> {
+        let day = self.days[0].0;
+        let bytes = fs::read(self.path(day))?;
+        for r in split(&bytes).0 {
+            self.ids.remove(&u128::from_le_bytes(r[..16].try_into().unwrap()));
+        }
+        fs::remove_file(self.path(day))?;
+        self.days.remove(0);
         Ok(())
     }
 
@@ -226,6 +240,22 @@ pub mod tests {
         assert_eq!(fs::read_dir(&dir).unwrap().count(), s.days.len());
         s.add(400, &[kept(7, 60)]).unwrap();
         assert_eq!(s.runs(), 1, "sixty days on, the rest are snowed over");
+        fs::remove_dir_all(dir).unwrap();
+    }
+
+    #[test]
+    fn old_runs_go_by_the_clock_with_nobody_skiing() {
+        let dir = scratch("clock");
+        let mut s = Store::open(&dir, 1 << 30, 60).unwrap();
+        s.add(100, &[kept(0, 40)]).unwrap();
+        s.add(101, &[kept(900, 40)]).unwrap();
+        s.drop_old(159).unwrap();
+        assert_eq!(s.runs(), 2);
+        s.drop_old(160).unwrap();
+        assert_eq!(s.runs(), 1);
+        s.drop_old(400).unwrap();
+        assert_eq!((s.runs(), fs::read_dir(&dir).unwrap().count()), (0, 0), "the last day goes too");
+        assert_eq!(s.add(400, &[kept(0, 40)]).unwrap(), 1, "and is forgotten");
         fs::remove_dir_all(dir).unwrap();
     }
 }

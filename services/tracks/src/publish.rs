@@ -25,6 +25,8 @@ const HEADERS: &str = "/v1/*/latest.json\n  Cache-Control: public, max-age=3600\
 pub struct Publisher {
     pub dir: PathBuf,
     pub worker: String,
+    /// Where it is found, or None for its workers.dev address.
+    pub domain: Option<String>,
     pub wrangler: String,
 }
 
@@ -70,13 +72,18 @@ impl Publisher {
     }
 
     fn config(&self) -> serde_json::Value {
-        serde_json::json!({
+        let mut c = serde_json::json!({
             "name": self.worker,
             "compatibility_date": "2026-12-01",
-            "workers_dev": true,
+            "workers_dev": self.domain.is_none(),
             "preview_urls": false,
             "assets": { "directory": "./public" },
-        })
+        });
+        // A name of our own, on a domain the account has. Static files cost nothing there either.
+        if let Some(d) = &self.domain {
+            c["routes"] = serde_json::json!([{ "pattern": d, "custom_domain": true }]);
+        }
+        c
     }
 
     /// Everything that could go past the free plan. An error here is a send that does not happen.
@@ -170,7 +177,7 @@ mod tests {
         fs::write(&fake, "#!/bin/sh\necho \"$@\" >> calls.txt\n").unwrap();
         #[cfg(unix)]
         fs::set_permissions(&fake, std::os::unix::fs::PermissionsExt::from_mode(0o755)).unwrap();
-        Publisher { wrangler: fake.to_str().unwrap().into(), dir, worker: "a-mountain".into() }
+        Publisher { wrangler: fake.to_str().unwrap().into(), dir, worker: "a-mountain".into(), domain: None }
     }
     fn calls(p: &Publisher) -> usize {
         fs::read_to_string(p.dir.join("calls.txt")).unwrap_or_default().lines().count()
@@ -187,6 +194,9 @@ mod tests {
         let mut keys: Vec<&String> = c.as_object().unwrap().keys().collect();
         keys.sort();
         assert_eq!(keys, ["assets", "compatibility_date", "name", "preview_urls", "workers_dev"], "no script and nothing that bills");
+        let named = Publisher { domain: Some("tracks.example.com".into()), dir: p.dir.clone(), worker: p.worker.clone(), wrangler: p.wrangler.clone() }.config();
+        assert_eq!(named["routes"], serde_json::json!([{ "pattern": "tracks.example.com", "custom_domain": true }]));
+        assert_eq!(named["workers_dev"], false);
         for i in 0..20 {
             p.stage(format!("mountain {i}").as_bytes(), 178, 5, 300).unwrap();
         }

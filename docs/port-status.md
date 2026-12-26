@@ -1464,13 +1464,24 @@ never goes on the network.
 
 - Tried with the real player against the service on the same Mac, 100,290 runs in it: with the service down the run waits on disk; with it up the
   run is sent and the mountain comes (1.8 s, drawn at once); the next day's comes with that run in it and is swapped in at the next drop.
-- SHARE MY TRACKS in the phone's SETTINGS, on at first; it shows only when there is a service. The desktop has none yet.
+- SHARE MY TRACKS in the phone's SETTINGS; it shows only when there is a service. The desktop has none yet.
 - After a drop the tracks came up in patches for 3 to 4 s (worked out from the time a tile takes). Three threads (two on a phone) and more tiles a frame: 1.2 s for all of it, the
   nearest first.
 - `tools/dev release ios --check` refuses addresses while the published privacy policy says that nothing is sent.
 - Tests: `TracksMailTests` (outages, restarts, bad runs, a clock set wrong, damaged mountains).
 
 ![the setting](captures/share-my-tracks.jpg)
+
+**Then, going live for the TestFlight testers.** The mountain is on Cloudflare, still without a run in it: static files only, at
+`yardsale-tracks.lassenordahl.com`. The game's own addresses are still empty.
+
+- The first DROP IN asks before anything is sent, and sharing is off until the answer is yes (App Store guideline 5.1.1).
+- The service lets runs of 60 days ago go, and forgets the day's addresses, by the clock (`cargo test`: 19 pass). Runs will come in through
+  Tailscale Funnel, which uses nothing of Cloudflare's.
+
+![the question](captures/share-question.jpg)
+
+**Needs you.** SSH on the desktop, so that the service can be put there; the new privacy policy published; an App Store Connect sign-in.
 
 **Next.** An iPhone: memory, frame rate and the network there are not tried.
 

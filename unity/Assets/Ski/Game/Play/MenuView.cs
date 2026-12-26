@@ -40,7 +40,7 @@ namespace Ski.Game
             front = Box(Root, "fill");
             paint.Map(front, "map");
             block = Box(Root, "fill"); // takes every finger that misses a button
-            Title(); Pause(); Mountain(); SkiRack(); Settings(); HowTo(); Feel();
+            Title(); Pause(); Mountain(); SkiRack(); Settings(); HowTo(); Feel(); Share();
             Flow.Changed += Show;
             Show(MenuScreen.None);
         }
@@ -174,7 +174,11 @@ namespace Ski.Game
             var s = Screen_(MenuScreen.Title);
             s.Add(titleLogo = paint.Logo());
             Box(s, "grow").pickingMode = PickingMode.Ignore;
-            Main(s, "DROP IN", Flow.Close);
+            Main(s, "DROP IN", () =>
+            {
+                if (game.Shared != null && game.Shared.MustAsk) Flow.Push(MenuScreen.Share);
+                else Flow.Close();
+            });
             Strip(s, Ways());
         }
 
@@ -319,6 +323,22 @@ namespace Ski.Game
                 Head(words, what, p => p.Ink);
                 Say(words, how, p => p.Ink, "small");
             }
+        }
+
+        /// <summary>Asked once, before anything is sent. Both answers are as easy and lead to the snow.</summary>
+        void Share()
+        {
+            var s = Screen_(MenuScreen.Share);
+            var sheet = Sheet(s, Topic.Settings);
+            Head(sheet, "SHARE YOUR TRACKS?", p => p.Ink, "big");
+            Say(sheet, ShellText.ShareAsk, p => p.Ink, "small").style.whiteSpace = WhiteSpace.Normal;
+            void Answer(bool yes) { if (game.Shared != null) game.Shared.Share = yes; Flow.Close(); }
+            foreach (var (word, yes) in new[] { ("YES, SHARE", true), ("NOT NOW", false) })
+            {
+                Main(sheet, word, () => Answer(yes));
+                sheet[sheet.childCount - 1].style.marginTop = 14;
+            }
+            Say(Tap(sheet, () => Application.OpenURL(SkiHud.PrivacyPolicyUrl), "link"), "Privacy policy", p => p.Ink, "small");
         }
 
         void Feel() => Header(Screen_(MenuScreen.Feel), "FEEL", "turn", Topic.Ride);

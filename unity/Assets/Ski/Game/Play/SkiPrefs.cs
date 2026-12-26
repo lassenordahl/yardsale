@@ -100,11 +100,11 @@ namespace Ski.Game
 
         public static void SaveHaptics(float strength) { if (Keep) Write("ski-haptics", new Dictionary<string, object> { ["strength"] = (double)strength }); }
 
-        /// <summary>Whether the skier's lines are sent for everyone to ski on.</summary>
-        public static bool LoadShareTracks()
+        /// <summary>Whether the skier's lines are sent for everyone to ski on; null until they have been asked.</summary>
+        public static bool? LoadShareTracks()
         {
             var kept = Read("ski-share-tracks");
-            return kept == null || Json.Num(kept, "on", 1) != 0;
+            return kept == null ? null : Json.Num(kept, "on", 0) != 0;
         }
 
         public static void SaveShareTracks(bool on) { if (Keep) Write("ski-share-tracks", new Dictionary<string, object> { ["on"] = on ? 1.0 : 0.0 }); }

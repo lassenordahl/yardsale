@@ -44,6 +44,9 @@ namespace Ski.Sim.Play
         /// <summary>All a fall says: how to get up from it.</summary>
         public static string StandUp(bool phone) => phone ? "Tap to stand up" : "Space to stand up";
 
+        /// <summary>Asked before the first run is ever sent. It says all that is sent, and the privacy policy says the same.</summary>
+        public const string ShareAsk = "Everyone skis the same mountain. If you share, the lines you ski are sent without your name, and other players can ski on them. You can change this in Settings.";
+
         /// <summary>The same moves on the menu's How to ski sheet: what you want, and how.</summary>
         public static readonly (string what, string how, string icon)[] PhoneMoves =
         {
