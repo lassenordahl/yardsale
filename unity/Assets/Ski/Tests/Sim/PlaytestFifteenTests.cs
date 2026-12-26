@@ -423,6 +423,7 @@ namespace Ski.Tests.Sim
             ground.World.Country = country; // the run ends in the valley, as in the game
             var done = 0;
             var falls = new List<string>();
+            var flown = 0;
             var axis = RangeWorld.Grid().AxisCopy();
             Assert.IsTrue(clock.Courses.Count > 0);
             // Each on a ground and a clock of its own, a few at a time: one after another they were the longest wait in the gate.
@@ -441,6 +442,7 @@ namespace Ski.Tests.Sim
                 {
                     if (session.WipedOut) { lock (falls) falls.Add($"{course.Name} at {t:0} s: {session.S.CrashReason}"); break; }
                     session.Frame(1 / 60.0, RaceLine.Keys(course, session.S, tuckBelow: 9, gates: true), chase.Angle, chase.Cam.Orbit);
+                    if (course.Name == "Slalom" && !session.S.Grounded) System.Threading.Interlocked.Increment(ref flown);
                     chase.Update(session.WorldPosition(), 1000 / 60.0, .46);
                     clock.Step(1 / 60.0, session.S.P.X * M, session.S.P.Z * M);
                 }
@@ -450,6 +452,8 @@ namespace Ski.Tests.Sim
                 return mine;
             }, _ => { });
             ground.World.Country = had;
+            // "It kept jumping off. I should stay pretty locked to the ground no?": a roll threw slalom turns up for three seconds.
+            Assert.That(flown / 60.0, Is.LessThan(1), "seconds in the air, over all the slaloms");
             // The hand on the keys is no racer: a steep one may throw it, now and then.
             Assert.GreaterOrEqual(done, .8 * clock.Courses.Count, string.Join("; ", falls));
         }

@@ -338,7 +338,11 @@ namespace Ski.Sim.Ride
             // Asked for the other edge while still on this one: on firm snow the skis are thrown across under
             // the body in one move (the faster the tighter the last arc was), not eased flat and then rolled over.
             var crossing = edgeTarget * s.Edge < 0 ? snow.Firm * Math.Min(1, Math.Abs(edgeTarget)) : 0;
+            var edgeWas = s.Edge;
+            // Changing edges on packed snow: not while the skis are being got back under the body after a landing or in a slide.
+            var smooth = snow.Firm > .5 && s.LandT > .5 && s.Stumble <= 0 && s.Slide < .1 && Math.Abs(beta) < .3;
             s.Edge = Toward(s.Edge, edgeTarget, h, SoftBy(K.Ride.SoftRoll) * Lerp(rolling ? F.EdgeIn / K.Ride.EdgeQuick : F.EdgeOut / (Tune.RaceHook ? K.Ride.Release : 1), F.EdgeCross / K.Ride.EdgeQuick, crossing) / bite);
+            if (smooth && Tune.EdgeMost > 0) s.Edge = edgeWas + Clamp(s.Edge - edgeWas, -Tune.EdgeMost * h, Tune.EdgeMost * h);
             var engage = Smooth(0.04, 0.3, Math.Abs(s.Edge));
             // On rails: a ski laid on its edge on packed snow, not being slid. Its sidecut alone decides the arc,
             // it does not drift off its line, and it answers at once.
@@ -399,12 +403,14 @@ namespace Ski.Sim.Ride
             // skis draw the tightest clean arc there is, rather than being wound past it and breaking away.
             if (rail > 0 && speed > 3)
             {
-                var most = 0.7 * capCarve * (1 + 0.3 * rail) * Clamp(s.Load, 0.25, 1.6) / speed;
+                var most = 0.7 * capCarve * (1 + 0.3 * rail) * Clamp(s.Load, Math.Max(0.25, Tune.Planted * snow.Firm), 1.6) / speed;
                 if (Math.Abs(wTurn) > most) wTurn = Lerp(wTurn, Sign(wTurn) * most, rail);
             }
             var wTarget = Lerp(wTurn + wAlign + wFall, wSlide, Smooth(0, 1, s.Slide));
             if (s.Wobble > 0.25) wTarget += Math.Sin(s.T * 23) * Math.Sin(s.T * 7.3) * (s.Wobble - 0.25) * 2.4;
+            var rateWas = s.YawRate;
             s.YawRate = Toward(s.YawRate, wTarget, h, F.Swing * K.Ride.Swing * Lerp(1, 0.5, rail) / bite);
+            if (smooth && Tune.TurnMost > 0) s.YawRate = rateWas + Clamp(s.YawRate - rateWas, -Tune.TurnMost * h, Tune.TurnMost * h);
             s.Yaw = Wrap(s.Yaw + s.YawRate * h);
 
             // --- forces, as accelerations in the snow plane ---
@@ -422,7 +428,7 @@ namespace Ski.Sim.Ride
                 }
             }
             var a = gt;
-            var load = Clamp(s.Load, 0.25, 1.6);
+            var load = Clamp(s.Load, Math.Max(0.25, Tune.Planted * snow.Firm), 1.6);
 
             // Sideways: an edged ski pulls travel into line; past its hold it drifts.
             var capSlide = F.SlideBrake * (snow.Ice != 0 ? 0.4 : 1 + 0.9 * softness);
@@ -543,7 +549,9 @@ namespace Ski.Sim.Ride
                 BeginAir(f);
                 return;
             }
-            if (sp > 1.5 && Gap(x, z, vt, g, 0.05) > 0.012 && Gap(x, z, vt, g, 0.2) > F.Absorb && Gap(x, z, vt, g, 0.12) > F.Absorb * 0.5)
+            if (sp > 1.5 && Gap(x, z, vt, g, 0.05) > 0.012 && Gap(x, z, vt, g, 0.2) > F.Absorb && Gap(x, z, vt, g, 0.12) > F.Absorb * 0.5
+                // A groomed roll drops away a little and runs on: the skis stay down on it. Off a kicker the snow is gone.
+                && !(Tune.RollMost > 0 && snow.Firm > .6 && Gap(x, z, vt, g, 0.4) < Tune.RollMost))
             {
                 s.V = vt;
                 BeginAir(f);

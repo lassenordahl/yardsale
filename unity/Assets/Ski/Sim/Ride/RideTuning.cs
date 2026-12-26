@@ -31,6 +31,14 @@ namespace Ski.Sim.Ride
         /// <summary>How much quicker still they answer in the first moment of a new turn (playtest 11; 0: the baseline's): the steering,
         /// the edge and the swing round, and nothing of the arc that follows. Gone over <see cref="BiteFor"/> seconds.</summary>
         public double Bite;
+        /// <summary>The most a groomed run lets go of the skis as it falls away under them (0: the baseline's; 1: never lighter than
+        /// standing still), and how fast at most the edge goes over (a second) and the turn changes (rad/s²): a stiff ski went from
+        /// one edge to the other in a single frame, and lost its arc at every dip.</summary>
+        public double Planted, EdgeMost, TurnMost;
+        /// <summary>How far a groomed run may fall away under the skis .4 s ahead (m, past what they are pressed after) and still be
+        /// skied and not flown (0: the baseline's). Rolls on the courses come to 2.6 or so; more, and it is a kicker or a drop: slalom turns
+        /// were thrown off a roll for three seconds.</summary>
+        public double RollMost;
         /// <summary>The push out of a carve, against the baseline's: a quicker edge carves for longer, and would win back in linked turns
         /// what <see cref="Pace"/> takes off.</summary>
         public double DriveGain = 1;
@@ -94,7 +102,7 @@ namespace Ski.Sim.Ride
             PowderGain = 1.3, PowderDragGain = 0.76, SinkMost = .42, FloatGain = 0.9, PowderBlend = 4,
             // Playtest 11: "going a little too fast, 90% is what I need", and a turn that starts when the thumb lands.
             // Then "a little bit faster", with the speed to be had from carving well.
-            Pace = .94, Bite = 4, DriveGain = .8, Pump = 1.6, Grain = .07,
+            Pace = .94, Bite = 4, Planted = .8, EdgeMost = 22, TurnMost = 40, RollMost = 3.3, DriveGain = .8, Pump = 1.6, Grain = .07,
             PopGain = 1.95, PopPull = 1.3, AirHand = .07, LandReady = .62, AirSpin = 5.8, AirFlip = 5.2, KeySpin = .78, SoftLanding = 1.25, SpinRoom = 1.25, ChargeTime = 1.45, ChargeGain = 1.3,
             Legs = 9, Span = 2.3, AbsorbGain = 1.9, Bounce = 5, InTheSnow = true, CleanDrive = .75,
         };

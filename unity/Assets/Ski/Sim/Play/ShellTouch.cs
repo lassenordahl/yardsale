@@ -38,7 +38,12 @@ namespace Ski.Sim.Play
         /// <summary>Thumbs that leave within this long of each other left together (s); one that stays longer than
         /// <see cref="SplitMost"/> was never going to; and both down for less than <see cref="Changing"/> is a change of sides.</summary>
         public const double Together = .13, SplitMost = .42, Changing = .2;
+        /// <summary>A side held on its own and then handed to the other thumb is a change of turn, not a crouch, with both down for as
+        /// long as this (s), if it landed that much later: linked turns with the thumbs overlapping were jumped off the snow, and steered nowhere meanwhile.</summary>
+        public const double Passing = .5, Apart = .07;
         bool wasBoth, waiting, quick, letDown;
+        int alone, from;
+        double aloneAt;
         double bothAt, offAt;
         int lastSide;
         double airX, airY;
@@ -234,6 +239,7 @@ namespace Ski.Sim.Play
             for (var i = 0; i < Max; i++) fingers[i].Live = false;
             flickCount = 0;
             wasBoth = waiting = letDown = false;
+            alone = from = 0;
         }
 
         /// <summary>A finger came down since the last call (stand up from a wipeout).</summary>
@@ -302,7 +308,7 @@ namespace Ski.Sim.Play
             double split = 0;
             if (both)
             {
-                if (!wasBoth) bothAt = t;
+                if (!wasBoth) (bothAt, from) = (t, alone != 0 && t - aloneAt > Apart ? alone : 0);
                 // Swept down is a pole push, not a jump let go of.
                 letDown = sweep;
                 waiting = false;
@@ -310,8 +316,12 @@ namespace Ski.Sim.Play
             else if (wasBoth && (left || right))
             {
                 (waiting, offAt, lastSide, quick) = (!letDown, t, left ? -1 : 1, t - bothAt < Changing);
+                // The thumb that was turning went first: the other has the turn now, at once.
+                if (from != 0 && lastSide != from && t - bothAt < Passing) (waiting, letDown) = (false, true);
             }
             wasBoth = both;
+            var one = both ? 0 : left ? -1 : right ? 1 : 0;
+            if (one != alone) (alone, aloneAt) = (one, t);
             if (waiting && !both)
             {
                 var gap = t - offAt;
