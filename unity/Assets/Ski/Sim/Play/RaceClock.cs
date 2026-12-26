@@ -99,7 +99,7 @@ namespace Ski.Sim.Play
                 for (var i = 0; i <= n; i++) { stations[i] = run.At(from + i * (to - from) / n); stations[i].S = from + i * (to - from) / n; }
                 Courses.Add(new Course
                 {
-                    Name = race.Kind == "slalom" ? "Slalom" : "Giant slalom", Race = race, Run = run, StartS = startS, FinishS = finishS,
+                    Name = Races.Title(race.Kind), Race = race, Run = run, StartS = startS, FinishS = finishS,
                     Start = new Line(run.At(startS), .15), Finish = new Line(run.At(finishS), .15), Stations = stations,
                 });
             }

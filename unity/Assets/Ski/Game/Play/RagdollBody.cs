@@ -4,6 +4,7 @@ using Ski.Sim.Mountain;
 using Ski.Sim.Play;
 using Ski.Sim.Pose;
 using Ski.Sim.Ride;
+using Unity.Jobs;
 using Unity.Profiling;
 using UnityEngine;
 using SimV = Ski.Sim.Pose.Vec;
@@ -192,6 +193,8 @@ namespace Ski.Game
             groundGo.transform.SetParent(transform, false);
             groundMesh = new Mesh { name = "Ragdoll patch" };
             groundMesh.MarkDynamic();
+            spareMesh = new Mesh { name = "Ragdoll patch, next" };
+            spareMesh.MarkDynamic();
             ground = groundGo.AddComponent<MeshCollider>();
             ground.sharedMaterial = groundMat;
             ground.enabled = false;
@@ -277,35 +280,71 @@ namespace Ski.Game
                 next.Begin(ground, (s.P.X + s.V.X / vh * lead) * M, (s.P.Z + s.V.Z / vh * lead) * M);
                 sampling = true;
             }
-            if (SampleSlice(1.5)) Swap();
+            if (!SampleSlice(1.0)) return;
+            // Cooking its collider takes PhysX longer than a frame has: a worker does it, and what stands on it follows a frame at a time.
+            if (stage == 0) { FillGround(next, spareMesh); baking = new Bake { Id = spareMesh.GetInstanceID() }.Schedule(); JobHandle.ScheduleBatchedJobs(); stage = 1; return; }
+            if (stage == 1) { if (!baking.IsCompleted) return; baking.Complete(); LayGround(); stage = 2; return; }
+            if (stage == 2) { PlaceTrees(); stage = 3; return; }
+            if (stage == 3) { gathering = (session.Ground.Built as Ski.Sim.World.SolidGrid)?.NearSoon(live.OX, live.OZ, RagdollPatch.Half * M, MaxBuilt); stage = 4; return; }
+            if (gathering != null && !gathering.IsCompleted) return;
+            PlaceBuilt(gathering?.Result);
+            stage = 0;
+            sampling = false;
+        }
+        System.Threading.Tasks.Task<List<Ski.Sim.World.SolidGrid.Cell>> gathering;
+
+        struct Bake : IJob { public int Id; public void Execute() => Physics.BakeMesh(Id, false); }
+        JobHandle baking;
+        int stage; // of a sampled patch: 0 to be cooked, 1 cooking, 2 its trees to stand, 3 and 4 what is built
+        Mesh spareMesh;
+
+        /// <summary>A crash cannot wait: whatever is left of a patch being got ready, now.</summary>
+        void Finish()
+        {
+            if (stage == 1) { baking.Complete(); LayGround(); stage = 2; }
+            if (stage == 2) { PlaceTrees(); stage = 3; }
+            if (stage >= 3) { PlaceBuilt(); stage = 0; sampling = false; }
+        }
+
+        /// <summary>The sampled patch becomes the one under the skier.</summary>
+        void LayGround()
+        {
+            (live, next) = (next, live);
+            (groundMesh, spareMesh) = (spareMesh, groundMesh);
+            ground.transform.position = new Vector3((float)(live.OX / M), (float)(live.OY / M), (float)(-live.OZ / M));
+            ground.sharedMesh = groundMesh;
+            ground.enabled = true;
+            liveBuilt = true;
         }
 
         bool SampleSlice(double budgetMs)
         {
             var start = Time.realtimeSinceStartupAsDouble;
-            while (!next.Ready && (Time.realtimeSinceStartupAsDouble - start) * 1000 < budgetMs) next.Sample(session.Ground, 2);
+            while (!next.Ready && (Time.realtimeSinceStartupAsDouble - start) * 1000 < budgetMs) next.SampleOne(session.Ground);
             return next.Ready;
         }
 
         void Swap()
         {
-            (live, next) = (next, live);
+            FillGround(next, spareMesh);
+            LayGround();
+            PlaceTrees();
+            PlaceBuilt();
             sampling = false;
-            BuildGround();
         }
 
-        void BuildGround()
+        void FillGround(RagdollPatch patch, Mesh mesh)
         {
             const int n = RagdollPatch.N;
             var half = (float)RagdollPatch.Half;
             var step = (float)RagdollPatch.Step;
             for (var iz = 0; iz < n; iz++)
                 for (var ix = 0; ix < n; ix++)
-                    groundVerts[iz * n + ix] = new Vector3(-half + ix * step, live.Height[iz * n + ix], -(-half + iz * step));
-            if (groundMesh.vertexCount != groundVerts.Length)
+                    groundVerts[iz * n + ix] = new Vector3(-half + ix * step, patch.Height[iz * n + ix], -(-half + iz * step));
+            if (mesh.vertexCount != groundVerts.Length)
             {
-                groundMesh.Clear();
-                groundMesh.vertices = groundVerts;
+                mesh.Clear();
+                mesh.vertices = groundVerts;
                 var tris = new int[(n - 1) * (n - 1) * 6];
                 var t = 0;
                 for (var iz = 0; iz < n - 1; iz++)
@@ -316,17 +355,10 @@ namespace Ski.Game
                         tris[t++] = a; tris[t++] = b; tris[t++] = c;
                         tris[t++] = b; tris[t++] = d; tris[t++] = c;
                     }
-                groundMesh.triangles = tris;
+                mesh.triangles = tris;
             }
-            else groundMesh.vertices = groundVerts;
-            groundMesh.RecalculateBounds();
-            ground.transform.position = new Vector3((float)(live.OX / M), (float)(live.OY / M), (float)(-live.OZ / M));
-            ground.sharedMesh = null;
-            ground.sharedMesh = groundMesh;
-            ground.enabled = true;
-            liveBuilt = true;
-            PlaceTrees();
-            PlaceBuilt();
+            else mesh.vertices = groundVerts;
+            mesh.RecalculateBounds();
         }
 
         void PlaceTrees()
@@ -336,8 +368,9 @@ namespace Ski.Game
             nearby.Clear();
             if (g != null)
                 foreach (var group in g.Map.Values)
-                    foreach (var t in group)
+                    for (var n = 0; n < group.Length; n++)
                     {
+                        ref readonly var t = ref group[n];
                         double dx = t.X - live.OX, dz = t.Z - live.OZ;
                         if (System.Math.Abs(dx) > pad || System.Math.Abs(dz) > pad || t.Debris || t.H < 3.4 * M) continue;
                         nearby.Add((t, dx * dx + dz * dz));
@@ -370,11 +403,11 @@ namespace Ski.Game
             }
         }
 
-        void PlaceBuilt()
+        void PlaceBuilt(List<Ski.Sim.World.SolidGrid.Cell> cells = null)
         {
             sagged.Clear(); // they are all put back below
             var grid = session.Ground.Built as Ski.Sim.World.SolidGrid;
-            var cells = grid?.Near(live.OX, live.OZ, RagdollPatch.Half * M, MaxBuilt);
+            cells ??= grid?.Near(live.OX, live.OZ, RagdollPatch.Half * M, MaxBuilt);
             var count = cells?.Count ?? 0;
             for (var i = 0; i < System.Math.Max(count, built.Count); i++)
             {
@@ -412,6 +445,7 @@ namespace Ski.Game
             if (!Holding)
             {
                 // skier.mjs 'falling': the ground under the crash must be there first.
+                Finish();
                 var p = session.S.P;
                 if (!(liveBuilt && live.Holds(p.X, p.Z, 8)))
                 {

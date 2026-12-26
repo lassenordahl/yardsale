@@ -26,6 +26,7 @@ namespace Ski.Game
             ShotCapture.Shots["screens"] = c => Screens(c.Output);
             ShotCapture.Shots["snow"] = c => Snow(c.Output);
             ShotCapture.Shots["loading"] = _ => Loading();
+            ShotCapture.Shots["looks"] = c => Looks(c.Output);
         }
 
         static readonly Func<int, HeldKeys> LinkedTurns = f => (f / 90) % 2 == 0 ? new HeldKeys { Left = true } : new HeldKeys { Right = true };
@@ -52,7 +53,8 @@ namespace Ski.Game
             game.Input = new ScriptedSkiInput();
             var start = Time.realtimeSinceStartup;
             while (!game.Mountain.TilesReady && Time.realtimeSinceStartup - start < 60) yield return null;
-            for (var i = 0; i < 20; i++) yield return null; // the HUD's 90 ms and the signposts' 250 ms
+            start = Time.realtimeSinceStartup;
+            for (var i = 0; i < 20 || Time.realtimeSinceStartup - start < 2.5f; i++) yield return null; // the HUD's 90 ms, the signposts' 250 ms and their scout
         }
 
         static IEnumerator Hud(bool feel)
@@ -212,6 +214,82 @@ namespace Ski.Game
             ScreenCapture.CaptureScreenshot(System.IO.Path.Combine(output, name.ToLowerInvariant() + ".png"));
             yield return null;
             yield return null;
+        }
+
+        /// <summary>
+        /// What playtest 15 asked to see, in one run (<c>looks-&lt;what&gt;.png</c>): the skier in among big trees, the beacon
+        /// they left, a kicker taken straight, the mountain's rock, and the forest from over it.
+        /// </summary>
+        static IEnumerator Looks(string output)
+        {
+            SkiGame game = null;
+            yield return Start(_ => default, g => game = g);
+            if (game == null) yield break;
+            if (game.Hud.Menu != null) game.Hud.Menu.Close();
+            const double M = Units.Metre;
+            var s = game.Session;
+            IEnumerator Ride(int frames)
+            {
+                game.FixedDt = 1.0 / 60;
+                for (var until = game.Frames + frames; game.Frames < until;) yield return null;
+            }
+            IEnumerator Take(string name)
+            {
+                yield return Settle(game);
+                yield return Picture(output, "looks-" + name);
+                var wp = s.WorldPosition();
+                Debug.Log($"[Ski] Looks: {name} at ({wp.X:0.00}, {wp.Z:0.00}), {s.S.Speed:0.0} m/s, on the snow {s.S.Grounded}, wiped out {s.WipedOut}.");
+            }
+            s.Drop();
+            yield return Ride(150);
+            s.PlantBeacon();
+            yield return Ride(9);
+            yield return Take("beacon");
+
+            // The thickest stand of tall trees that is in: stood in the middle of it, the forest between them and the camera.
+            Ski.Sim.World.Tree best = default;
+            var most = -1;
+            s.Drop("OldForest");
+            yield return Ride(4); // the tiles are asked for as the skier is seen to be there
+            yield return Settle(game);
+            foreach (var grove in game.Mountain.Groves.Map.Values)
+                for (var i = 0; i < grove.Length; i += 3)
+                {
+                    var t = grove[i];
+                    if (t.Debris || t.H < 4.5 * M) continue;
+                    var near = 0;
+                    foreach (var o in grove)
+                        if (!o.Debris && o.H > 3 * M && Math.Abs(o.X - t.X) < 12 * M && Math.Abs(o.Z - t.Z) < 12 * M) near++;
+                    if (near > most) (most, best) = (near, t);
+                }
+            if (most > 0)
+            {
+                double l = Math.Sqrt(best.X * best.X + best.Z * best.Z), ux = best.X / l, uz = best.Z / l;
+                s.Spawn(best.X - ux * 2.2 * M, best.Z - uz * 2.2 * M, null, 0);
+                game.Chase.Snap(s.WorldPosition());
+                Debug.Log($"[Ski] Looks: {most} tall trees within 12 m.");
+                yield return Take("trees");
+            }
+
+            // Down onto the nearest kicker, straight, and off the end of it.
+            s.Drop("Park");
+            yield return Ride(4);
+            yield return Settle(game);
+            var ramps = game.Mountain.Core.World.Ramps;
+            if (ramps.Count > 0)
+            {
+                var at = s.WorldPosition();
+                var site = ramps[0];
+                double Off(Ski.Sim.World.RampSite r) => (r.Park ? 0 : 1000) + Math.Abs(r.X - at.X) + Math.Abs(r.Z - at.Z);
+                foreach (var r in ramps) if (Off(r) < Off(site)) site = r;
+                s.Spawn(site.X - site.Dx * 26 * M, site.Z - site.Dz * 26 * M, Math.Atan2(site.Dx, site.Dz), 11);
+                game.Chase.Snap(s.WorldPosition());
+                yield return Take("runup");
+                game.FixedDt = 1.0 / 60;
+                for (var until = game.Frames + 300; game.Frames < until && s.S.Grounded;) yield return null;
+                yield return Ride(14);
+                yield return Take("kicker");
+            }
         }
 
         /// <summary>The loading screen, over a mountain that is still being built.</summary>

@@ -147,17 +147,21 @@ namespace Ski.Tests.Sim
             {
                 var session = new SkiSession(ground) { SizePct = 100 };
                 session.Summit();
+                // Steered by the picture, as it is played: the camera comes round behind the skier.
+                var chase = new ChaseCam(new CameraSettings()) { Hill = session };
+                chase.Snap(session.WorldPosition());
                 var y0 = session.WorldPosition().Y;
                 var seconds = script is "left" or "right" ? 3 : 7;
                 for (var f = 0; f < 60 * seconds; f++)
                 {
                     var side = script == "left" ? -1 : script == "right" ? 1 : script == "linked" ? (f / 50 % 2 == 0 ? 1 : -1) : 0;
                     if ((script == "left" || script == "right") && f > 40) side = 0;
-                    session.Frame(1 / 60.0, new HeldKeys { Left = side < 0, Right = side > 0 }, 0, 0);
+                    session.Frame(1 / 60.0, new HeldKeys { Left = side < 0, Right = side > 0 }, chase.Angle, chase.Cam.Orbit);
+                    chase.Update(session.WorldPosition(), 1000 / 60.0, .46);
                     Assert.IsFalse(session.WipedOut, $"seed {seed}, {script}: down at {f / 60.0:0.0} s ({session.Crash?.Reason})");
                 }
                 Console.WriteLine($"  {script}: {(y0 - session.WorldPosition().Y) / M:0} m down in {seconds} s, {session.S.Speed:0.0} m/s");
-                Assert.That((y0 - session.WorldPosition().Y) / M, Is.GreaterThan(3 * seconds), script);
+                Assert.That((y0 - session.WorldPosition().Y) / M, Is.GreaterThan((script is "left" or "right" ? 1.5 : 3) * seconds), script); // turned away to a side, across the hill
             }
         }
 
@@ -193,8 +197,9 @@ namespace Ski.Tests.Sim
                 var web = new RampSite { X = ramp.X, Z = ramp.Z, Dx = ramp.Dx, Dz = ramp.Dz, Grade = ramp.Grade, Y = ramp.Y, LipGrade = ramp.LipGrade, Bed = ramp.Bed };
                 double Lip(RampSite r) => Ramps.DeckOf(r, 0, 0, r.Y - 1).Y - r.Y;
                 double Slope(RampSite r) => (Ramps.DeckOf(r, 0, 0, r.Y - 1).Y - Ramps.DeckOf(r, -.01, 0, r.Y - 1).Y) / .01;
-                Assert.AreEqual(Ramps.Bigger, Lip(ramp) / Lip(web), 1e-6, "taller");
-                Assert.AreEqual(Slope(web), Slope(ramp), .012, "and as steep at the lip");
+                // Until playtest 15 they were the web's shape, only bigger: "they don't have as much of a swing up as I want".
+                Assert.Greater(Lip(ramp) / Lip(web), 1.6, "taller");
+                Assert.AreEqual(Ramps.Up(ramp.LipGrade ?? ramp.Grade), Slope(ramp), .1, "and its lip points up");
             }
             Assert.AreEqual(2 * w.Ramps.Count, w.Sponsor.Flags.Idx.Count / (4 * 4 * 6), "a flag either side of every lip");
             Assert.That(w.Sponsor.CanAt.Count, Is.GreaterThan(0), "and a can somewhere");

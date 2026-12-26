@@ -66,6 +66,13 @@ namespace Ski.Sim.Play
     {
         public readonly CameraSettings Cam;
         public double Angle, CamY, Distance;
+        /// <summary>Looked at from straight down the hill this skier is on, taken broadly (playtest 15). Null: the web's, from the line
+        /// through the summit, which on a mountain of ridges looks along the slope from its side.</summary>
+        public SkiSession Hill;
+        double fallX, fallZ, turning;
+        /// <summary>The fall line is averaged over about this long (s); under this much off it (radians) the camera stays where it is;
+        /// and it swings round no faster than this (rad/s).</summary>
+        const double FallFor = .55, Still = .05, MostTurn = 1.15;
         bool init;
 
         public V3 Eye, Target;
@@ -133,10 +140,32 @@ namespace Ski.Sim.Play
         public void Snap(V3 wp)
         {
             Angle = Math.Atan2(wp.X, wp.Z);
+            turning = 0;
+            if (Hill != null)
+            {
+                Hill.LieOfTheLand(out fallX, out fallZ);
+                if (JsMath.Hypot(fallX, fallZ) > .02) Angle = Math.Atan2(fallX, fallZ);
+            }
             CamY = wp.Y;
             below = lean = near = kick = kicked = 0;
             init = true;
             Distance = Math.Min(14, Math.Max(1, Cam.Distance));
+        }
+
+        /// <summary>Round toward the foot of the hill. Averaged as a slope and not as an angle: over a crest the old way down fades
+        /// before the new one takes over, and on the flat, where nothing points anywhere, the camera stays put.</summary>
+        void Round(double dt)
+        {
+            Hill.LieOfTheLand(out var x, out var z, false);
+            var k = 1 - Math.Exp(-dt / FallFor);
+            fallX += (x - fallX) * k;
+            fallZ += (z - fallZ) * k;
+            var steep = Math.Min(1, Math.Max(0, (JsMath.Hypot(fallX, fallZ) - .03) / .12));
+            var off = WrapAngleDelta(Math.Atan2(fallX, fallZ), Angle);
+            off = Math.Sign(off) * Math.Max(0, Math.Abs(off) - Still);
+            var want = Math.Max(-MostTurn, Math.Min(MostTurn, off * 2.2)) * steep;
+            turning += (want - turning) * (1 - Math.Exp(-dt / .18));
+            Angle += turning * dt;
         }
 
         /// <param name="wp">The skier's world position (skier.worldPosition), mountain units.</param>
@@ -146,7 +175,8 @@ namespace Ski.Sim.Play
             if (!init) Snap(wp);
             else
             {
-                if (r > .25) Angle += WrapAngleDelta(Math.Atan2(wp.X, wp.Z), Angle) * Ease(dtMs, 120);
+                if (Hill != null) Round(dtMs / 1000);
+                else if (r > .25) Angle += WrapAngleDelta(Math.Atan2(wp.X, wp.Z), Angle) * Ease(dtMs, 120);
                 below += (StaysBelow(Air) - below) * Ease(dtMs, 110);
                 CamY += (wp.Y - below - CamY) * Ease(dtMs, 60);
                 lean += (Charge - lean) * Ease(dtMs, Charge > lean ? 120 : 60);

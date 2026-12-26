@@ -30,10 +30,10 @@ namespace Ski.Sim.Play
         public static readonly (string bold, string rest)[] PhoneHowTo =
         {
             ("Hold a side", " to turn, pull it out to turn harder"), ("Drag down", " to slide and check speed"),
-            ("Hold both thumbs", " to charge a jump, let go to launch"), ("Flick up", " for a quick jump"),
+            ("Hold both thumbs", " to charge a jump, let go to launch"), ("One thumb first", " to push off a leg and spin"),
             ("Both thumbs down", " when slow: pole push"), ("Push a thumb up", " when stopped: hike uphill"),
-            ("", "In the air: pull sideways to spin, up or down to flip"), ("Pause, top left:", " the map, skis, settings"),
-            ("Top right:", " the beacon marks your spot, the skis swap skis"),
+            ("", "In the air: pull to turn or flip, hold still to stop"), ("Pause, top left:", " the map, skis, settings"),
+            ("Top right:", " the beacon marks your spot, the skis swap skis"), ("Signs at the bottom:", " tap one to go there"),
         };
 
         /// <summary>What planting, not planting and removing a beacon say: the web's keys, or the phone's buttons.</summary>
@@ -50,17 +50,17 @@ namespace Ski.Sim.Play
         /// <summary>The same moves on the menu's How to ski sheet: what you want, and how.</summary>
         public static readonly (string what, string how, string icon)[] PhoneMoves =
         {
-            ("TURN", "Hold a side. Pull it out to turn harder", "turn"), ("SLOW DOWN", "Drag that thumb down", "slow"), ("JUMP", "Hold both thumbs, then let go", "jump"),
-            ("IN THE AIR", "Pull sideways to spin, up or down to flip", "spin"), ("GET MOVING", "Drag both thumbs down", "push"), ("CLIMB", "Stopped, hold a thumb up", "climb"),
+            ("TURN", "Hold a side. Pull it out to turn harder", "turn"), ("SLOW DOWN", "Drag that thumb down", "slow"), ("JUMP", "Hold both thumbs, then let go. One first spins you", "jump"),
+            ("IN THE AIR", "Pull to turn or flip. Hold still to stop turning", "spin"), ("GET MOVING", "Drag both thumbs down", "push"), ("CLIMB", "Stopped, hold a thumb up", "climb"),
             ("TRY A LINE AGAIN", "Leave a beacon, tap the arrow", "beacon"),
         };
 
         /// <summary>What a ski is for, in a line.</summary>
         public static string SkiFor(string skiId) => skiId switch
         {
-            "race" => "Tight, fast turns on groomed snow",
+            "race" => "Clean carves on groomed snow make speed. Sinks in powder",
             "allMountain" => "Steady everywhere, best at speed",
-            "powder" => "Floats and slashes in deep snow",
+            "powder" => "Link even turns in deep snow and they bounce",
             _ => "",
         };
 

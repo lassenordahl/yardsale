@@ -18,6 +18,8 @@ namespace Ski.Sim.Mountain
             public string Kind;
             public double X, Z, Dx, Dz, Grade, Size;
             public int I, J;
+            /// <summary>The snow's height there where a <see cref="WildScout"/> has worked it out; else NaN.</summary>
+            public double Y = double.NaN;
         }
 
         readonly Func<double, double, double> h;
@@ -102,11 +104,15 @@ namespace Ski.Sim.Mountain
         {
             var key = (long)i * 8192 + j;
             if (cells.TryGetValue(key, out var cached)) return cached;
-            if (cells.Count > 900) cells.Clear();
+            // The whole mountain is some 1,200 cells. At 900 they were all thrown away and those in sight worked out again: 1.5 s.
+            if (cells.Count > 4000) cells.Clear();
             var f = Build(i, j);
             cells[key] = f;
             return f;
         }
+
+        /// <summary>A cell worked out on another thread by a field of the same ground.</summary>
+        internal void Adopt(int i, int j, Feature f) => cells[(long)i * 8192 + j] = f;
 
         Feature Build(int i, int j)
         {

@@ -26,6 +26,8 @@ namespace Ski.Sim.Ride
     public interface IRideTerrain
     {
         double Height(double x, double z);
+        /// <summary>The height at a point looked at from afar: near enough, and cheap.</summary>
+        double Rough(double x, double z) => Height(x, z);
         V3 Normal(double x, double z);
         SnowAt Snow(double x, double z);
         /// <summary>False when the terrain has no solids at all (<c>!terrain.collide</c>).</summary>

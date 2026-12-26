@@ -238,14 +238,79 @@ float2 groundGradient(float f, float3 p)
 // plan and run down the fall of the ground, which draws them out on the steep. rockDx and rockDy are the plan's change
 // a pixel in metres: set them before calling, outside any branch.
 static float2 rockDx, rockDy;
-float3 rockFace(float3 q, float3 face, float recess, float3 L)
+
+// Playtest 15 ("I love your rock spires and I wish the rock underneath the mountain looked more like that: fragmented, low
+// poly almost, but painted"): the ground's rock is broken into the same flat planes the crags are cut in. Blocks some 9 m
+// across, each a lump of planes of about 3 m that fall away from its middle, so one side of a block takes the sun and the
+// other does not. All of a plane shares its facing, its slant of brush and its own patch of strokes: nothing bends.
+struct RockPlane { float2 at, tilt; float edge, seam; float4 hash; float zone; };
+
+float2 rockSite(float2 id, float salt) { float4 h = rockHash(id + salt); return id + .5 + (h.xy - .5) * .82; }
+
+// The middle of the block that q (in blocks) lies in, and its id.
+float2 rockBlock(float2 q, out float2 id)
 {
-    float2 m = q.xz / .075, fall = face.xz + float2(.02, .012);
-    float zone = rockNoise(m * .03);
-    RockColors a = rockColors(1.), b = rockColors(zone < .5 ? 0. : 2.), c;
-    float mix_ = smoothstep(.1, .3, abs(zone - .5));
-    c.lit = lerp(a.lit, b.lit, mix_); c.shade = lerp(a.shade, b.shade, mix_); c.cool = lerp(a.cool, b.cool, mix_); c.warm = lerp(a.warm, b.warm, mix_);
-    return paintRock(m, rockDx, rockDy, normalize(fall), face, L, 1. - .7 * recess, 10., 0., c);
+    float2 g = floor(q), best = g; float near = 9.; id = g;
+    [unroll] for (int k = 0; k < 9; k++)
+    {
+        float2 c = g + float2(k % 3 - 1, k / 3 - 1), s = rockSite(c, 71.3);
+        float d = dot(q - s, q - s);
+        if (d < near) { near = d; best = s; id = c; }
+    }
+    return best;
+}
+
+RockPlane rockPlane(float2 m)
+{
+    const float plane = 3.1, block = 9.;
+    RockPlane r;
+    float2 q = m / plane, g = floor(q), first = 0., second = 0., firstId = 0.;
+    float d1 = 99., d2 = 99.;
+    [unroll] for (int k = 0; k < 9; k++)
+    {
+        float2 c = g + float2(k % 3 - 1, k / 3 - 1), s = rockSite(c, 0.);
+        float d = dot(q - s, q - s);
+        if (d < d1) { d2 = d1; second = first; d1 = d; first = s; firstId = c; }
+        else if (d < d2) { d2 = d; second = s; }
+    }
+    r.at = first * plane;
+    r.edge = plane * (d2 - d1) / (2. * max(.05, length(second - first))); // metres to the plane it meets
+    float2 id, other, mid = rockBlock(first * plane / block, id);
+    rockBlock(second * plane / block, other);
+    r.seam = any(abs(id - other) > .5) ? 1. : 0.;
+    r.hash = rockHash(firstId + 13.7);
+    float4 b = rockHash(id + 5.1);
+    // Out from the block's middle, with a lean of the block's own and a chip of the plane's.
+    r.tilt = (first * plane / block - mid) * 1.35 + (b.xy - .5) * .7 + (r.hash.xy - .5) * .55;
+    r.zone = b.z;
+    return r;
+}
+
+float3 rockFace(float3 q, float3 face, float recess, float3 L, out float ledge)
+{
+    float2 m = q.xz / .075;
+    float pixel = max(length(rockDx), length(rockDy));
+    RockPlane r = rockPlane(m);
+    // Far off a plane is less than a pixel or two: its tilt goes before it can shimmer.
+    float near = 1. - smoothstep(.5, 1.6, pixel);
+    float3 n = normalize(face + float3(r.tilt.x, 0., r.tilt.y) * near * (.55 + .45 * smoothstep(.95, .75, face.y)));
+    // The crags' rocks, each block one of them, in the zones they come in.
+    float zone = .5 + .3 * sin(.23 * q.x + .9 + cos(.19 * q.z)) + .2 * sin(.31 * q.z - .4 * q.x);
+    RockColors c = rockColors(zone > .72 && r.zone < .7 ? 2. : r.zone < .55 ? 1. : 0.);
+    // The brush runs down the plane, each at its own slant.
+    float a = atan2(r.tilt.y, r.tilt.x) + (r.hash.z - .5) * 1.7;
+    float seed = r.hash.w;
+    float shadow = 1. - .55 * recess;
+    float3 rock = paintRock(m - r.at + 40. * r.hash.zw, rockDx, rockDy, float2(cos(a), sin(a)), n, L, shadow, lerp(9., r.edge, near), seed, c);
+    rock *= .93 + .14 * r.hash.w;
+    // Between blocks, a dark open joint; between planes only an arris.
+    // It opens and closes along its length, or the rock looks laid, like cobbles.
+    float joint = r.seam * smoothstep(.38, .62, rockNoise(m * .21 + 9.)) * (1. - smoothstep(.02 + pixel * .4, .12 + pixel * .8, r.edge + .10 * (rockNoise(m * 1.3) - .5)));
+    rock = lerp(rock, c.shade * float3(.62, .58, .64), .7 * joint * near);
+    // Snow lies on a plane flat enough to hold it, to its ragged edge, as on the crags.
+    float ragged = .20 * (rockNoise(m * 1.1) - .5) + .10 * (rockNoise(m * 4.3) - .5);
+    ledge = near * smoothstep(0., .05, n.y + ragged - (.80 + .14 * r.hash.z) - .3 * joint);
+    return rock;
 }
 
 // Tiller corduroy: lane tone and overlap seams carry at map scale, the ribs themselves resolve up close

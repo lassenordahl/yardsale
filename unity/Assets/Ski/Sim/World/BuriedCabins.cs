@@ -221,32 +221,36 @@ namespace Ski.Sim.World
             if (touched.Count == 0 || g.Normal == null) return;
             var p = g.Position;
             // Mend the normals of the moved vertices and their neighbours only: the rest of the mesh keeps its own.
-            var near = new HashSet<int>(touched);
+            // Marks by vertex and not a set: this walks every triangle of the core, a million and more, at each call.
+            var mark = new byte[g.Count];
+            foreach (var v in touched) mark[v] = 2;
             var idx = g.Index;
             for (var t = 0; t < idx.Length; t += 3)
-                if (touched.Contains(idx[t]) || touched.Contains(idx[t + 1]) || touched.Contains(idx[t + 2]))
-                { near.Add(idx[t]); near.Add(idx[t + 1]); near.Add(idx[t + 2]); }
-            var sum = new Dictionary<int, (double x, double y, double z)>();
+                if (mark[idx[t]] == 2 || mark[idx[t + 1]] == 2 || mark[idx[t + 2]] == 2)
+                    for (var k = 0; k < 3; k++) if (mark[idx[t + k]] == 0) mark[idx[t + k]] = 1;
+            var slot = new int[g.Count];
+            var sum = new List<(int v, double x, double y, double z)>();
+            void Add(int v, double x, double y, double z)
+            {
+                if (mark[v] == 0) return;
+                if (slot[v] == 0) { sum.Add((v, x, y, z)); slot[v] = sum.Count; return; }
+                var s = sum[slot[v] - 1];
+                sum[slot[v] - 1] = (v, s.x + x, s.y + y, s.z + z);
+            }
             for (var t = 0; t < idx.Length; t += 3)
             {
                 int a = idx[t], b = idx[t + 1], c = idx[t + 2];
-                if (!near.Contains(a) && !near.Contains(b) && !near.Contains(c)) continue;
+                if (mark[a] == 0 && mark[b] == 0 && mark[c] == 0) continue;
                 double cbx = p[3 * c] - p[3 * b], cby = p[3 * c + 1] - p[3 * b + 1], cbz = p[3 * c + 2] - p[3 * b + 2];
                 double abx = p[3 * a] - p[3 * b], aby = p[3 * a + 1] - p[3 * b + 1], abz = p[3 * a + 2] - p[3 * b + 2];
                 double nx = cby * abz - cbz * aby, ny = cbz * abx - cbx * abz, nz = cbx * aby - cby * abx;
-                foreach (var v in new[] { a, b, c })
-                {
-                    if (!near.Contains(v)) continue;
-                    sum.TryGetValue(v, out var s);
-                    sum[v] = (s.x + nx, s.y + ny, s.z + nz);
-                }
+                Add(a, nx, ny, nz); Add(b, nx, ny, nz); Add(c, nx, ny, nz);
             }
-            foreach (var pair in sum)
+            foreach (var (v, x, y, z) in sum)
             {
-                var (x, y, z) = pair.Value;
                 var l = Math.Sqrt(x * x + y * y + z * z);
                 if (l == 0) continue;
-                g.Normal[3 * pair.Key] = (float)(x / l); g.Normal[3 * pair.Key + 1] = (float)(y / l); g.Normal[3 * pair.Key + 2] = (float)(z / l);
+                g.Normal[3 * v] = (float)(x / l); g.Normal[3 * v + 1] = (float)(y / l); g.Normal[3 * v + 2] = (float)(z / l);
             }
         }
 

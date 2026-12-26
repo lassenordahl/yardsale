@@ -15,10 +15,17 @@ namespace Ski.Sim.Play
         public int Flip;
         /// <summary>How much further than a plain hold the turning thumb is pulled out to its side, 0..1 (playtest 14).</summary>
         public double Hard;
-        /// <summary>In the air a thumb is a stick (playtest 14): its pull since the skis left the snow, or since it came down:
-        /// -1..1 across the screen (+1 right) and down it (+1 down).</summary>
-        public bool Stick;
+        /// <summary>In the air the skier follows the thumb (playtest 15): how far it has been pulled since the skis left the snow, in
+        /// whole turns, across the screen (+ right) and down it (+ down); and whether one is down.</summary>
+        public bool Stick, AirHeld;
         public double AirX, AirY;
+        /// <summary>The crouch is over without a jump: a thumb stayed down to turn, or both were swept down.</summary>
+        public bool LetDown;
+        /// <summary>One foot has pushed off and the other has not yet: the thumb still down (-1 left, +1 right).</summary>
+        public int FirstOff;
+        /// <summary>As the crouch is let go: which thumb left last (0: together), and how long after the first, 0..1.</summary>
+        public int OffSide;
+        public double Split;
         /// <summary>Both thumbs swept down (a pole push when slow).</summary>
         public bool Sweep;
         /// <summary>A flick jump this frame: its power (0 for none) and side (the screen's -1 left, +1 right, 0 both thumbs).</summary>
@@ -42,13 +49,11 @@ namespace Ski.Sim.Play
 
         /// <summary>Where a held side points the skis, radians from straight down: across, and a little up the hill.</summary>
         const double AcrossScreen = 1.6;
+        /// <summary>How far ahead a turn is judged to have come round to the held side (s; 0: the web's).</summary>
+        public double Settle;
+        const double TooFar = .35;
         /// <summary>How much further round a hard pull asks the skis to come.</summary>
         const double HardRound = .3;
-        /// <summary>A flick in the air this shortly before the landing is a jump off it (s; 0: the web's, which loses it).</summary>
-        public double Buffer;
-        public const double PhoneBuffer = .18;
-        double kept, keptPower;
-        int keptSide;
         /// <summary>How far past a traverse the screen's side may point before the snow's own traverse takes over.</summary>
         const double UphillSlack = 0.12;
         /// <summary>Off: every held side is read against the screen alone, as the web version does.</summary>
@@ -89,7 +94,6 @@ namespace Ski.Sim.Play
         {
             hikeLatch = upWas = poleKeyWas = wasAir = jumpTuck = hasSteerLatch = hasFallLine = false;
             snowSide = 0;
-            kept = 0;
             poleArmed = true;
         }
 
@@ -133,9 +137,17 @@ namespace Ski.Sim.Play
                     off = Math.Atan2(Math.Sin(off), Math.Cos(off));
                     gap += (side * AcrossScreen - off - gap) * local;
                 }
+                // Still swinging, the skis will come this much further by themselves: without it they went past the side, were steered
+                // back, and shook from one to the other for as long as it was held (playtest 15).
+                if (Settle > 0)
+                {
+                    gap -= Settle * st.YawRate;
+                    // A little too far round is let be: steering back is a new turn to the skis, and answered as sharply as one.
+                    if (gap * screen < 0) gap = Math.Sign(gap) * Math.Max(0, Math.Abs(gap) - TooFar);
+                }
                 steer = -Math.Max(-1, Math.Min(1, gap / .3));
             }
-            else if (k.Stick) steer = SteerFor(1, orbitDeg) * k.AirX;
+            else if (k.Stick) steer = 0;
             else if (screen != 0)
             {
                 // In the air a side is a spin, as it always was.
@@ -157,9 +169,6 @@ namespace Ski.Sim.Play
             // Flick jumps are touch only; the tuck they hold lasts until the landing.
             double power = k.JumpPower;
             var jumpSide = k.JumpSide;
-            kept -= dt;
-            if (Buffer > 0 && !st.Grounded && power > 0) (kept, keptPower, keptSide) = (Buffer, power, jumpSide);
-            else if (st.Grounded && kept > 0 && power <= 0) { (power, jumpSide) = (keptPower, keptSide); kept = 0; }
             var jump = power > 0 && st.Grounded;
             if (jump) jumpTuck = true;
             if (!st.Grounded) wasAir = true;
@@ -167,12 +176,13 @@ namespace Ski.Sim.Play
             else if (jumpTuck && !jump && st.LandT > .3) jumpTuck = false;
 
             var stick = k.Stick && !st.Grounded;
-            if (stick) flip = k.AirY;
-            var look = camAngle + orbitDeg * Math.PI / 180;
+            if (stick) flip = 0;
             return new RideInput
             {
-                Hard = st.Grounded ? k.Hard : 0, Stick = stick,
-                DriftX = stick ? Math.Cos(look) * k.AirX : 0, DriftZ = stick ? -Math.Sin(look) * k.AirX : 0,
+                Hard = st.Grounded ? k.Hard : 0, Stick = stick, AirHeld = stick && k.AirHeld,
+                Turned = stick ? -SteerFor(1, orbitDeg) * k.AirX : 0, Tipped = stick ? k.AirY : 0,
+                LetDown = k.LetDown, FirstOff = k.FirstOff != 0 ? SteerFor(k.FirstOff, orbitDeg) : 0,
+                OffSide = k.OffSide != 0 ? SteerFor(k.OffSide, orbitDeg) : 0, Split = k.Split,
                 Steer = steer, Slide = slide, Hike = hikeLatch, Tuck = (!hikeLatch && up) || jumpTuck, Crouch = k.Space,
                 Flip = !stick && jumpTuck && Math.Abs(flip) < 1 ? 0 : flip, Pole = pole,
                 Jump = jump, JumpPower = jump ? power : 0, JumpSide = jump && jumpSide != 0 ? SteerFor(jumpSide, orbitDeg) : 0,

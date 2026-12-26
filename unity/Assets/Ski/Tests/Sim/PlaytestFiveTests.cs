@@ -26,7 +26,8 @@ namespace Ski.Tests.Sim
             RiderState web = Ride(22, 12, null, linked, ski, 6).S, owner = Ride(22, 12, RideTuning.Owner(), linked, ski, 6).S;
             Console.WriteLine($"{ski}: {web.Speed:0.000} m/s and {owner.Speed:0.000}, turned {web.Yaw / DEG:0.00} and {owner.Yaw / DEG:0.00} degrees");
             // Playtest 11: "going a little too fast, 90% is what I need".
-            Assert.AreEqual(.9, owner.Speed / web.Speed, .04);
+            // Playtest 15: "more speed generated when I do good carving", on race skis: they win back what that took off.
+            Assert.AreEqual(ski == "race" ? .98 : .91, owner.Speed / web.Speed, .04);
             Assert.AreEqual(web.Yaw / DEG, owner.Yaw / DEG, 12, "turned about as far, with a turn that starts sooner");
         }
 
@@ -40,40 +41,6 @@ namespace Ski.Tests.Sim
             Assert.That(owner.Speed / web.Speed, Is.InRange(.9, 1.12));
             // Deeper than the web's, until playtest 14: the skier went out of sight in a turn. Deep, and no deeper than it takes to see them.
             Assert.That(owner.Sink, Is.InRange(.32, .42));
-        }
-
-        /// <summary>A thumb's flick 40 px long, as the phone reads it, off a 12 degree slope at 10 m/s: height and time in the air.</summary>
-        static (double height, double air, string landing) Flick(RideTuning tune, double flickBase, bool both)
-        {
-            var touch = new ShellTouch { FlickPx = ShellTouch.PhoneFlickPx, FlickHold = ShellTouch.PhoneFlickHold, FlickBase = flickBase, Sticks = flickBase == ShellTouch.PhoneFlickBase };
-            foreach (var id in both ? new[] { 1, 2 } : new[] { 1 }) { touch.Begin(id, id == 1 ? 10 : 380, 300, 390, 1); touch.Move(id, 280, 1.03); touch.Move(id, 260, 1.06); }
-            var k = touch.Held(1.12);
-            Assert.That(k.JumpPower, Is.GreaterThan(0));
-            var most = 0.0;
-            var done = false;
-            var r = Run(Plane(12), new RunOptions
-            {
-                Seconds = 4, Tune = tune, Speed = 10, Ski = "allMountain",
-                Input = (t, s) => { if (done || t < .5 || !s.Grounded) return default; done = true; return RideInput.Flick(k.JumpPower, k.JumpSide); },
-                Frame = (rider, _) => { var s = rider.State; if (!s.Grounded) most = Math.Max(most, s.P.Y + Math.Tan(12 * DEG) * s.P.Z); },
-                Until = (_, lg) => lg.Has(RideEvent.Land) || lg.Has(RideEvent.Crash),
-            });
-            var land = r.Log.Find(RideEvent.Land);
-            Console.WriteLine($"  landed: spun {land?.SpinDeg:0}, impact {land?.Impact:0.0}, yaw {r.S.Yaw / DEG:0} going {Math.Atan2(r.S.V.X, r.S.V.Z) / DEG:0}");
-            return (most, land?.AirTime ?? 0, land?.Quality ?? r.Log.Find(RideEvent.Crash)?.Reason ?? "none");
-        }
-
-        [TestCase(false)]
-        [TestCase(true)]
-        public void AFlickLaunchesTheSkier(bool both)
-        {
-            var was = Flick(new RideTuning { Pace = .7, Quick = 1.6 }, .55, both);
-            var now = Flick(RideTuning.Owner(), ShellTouch.PhoneFlickBase, both);
-            var web = Flick(null, .55, both);
-            Console.WriteLine($"{(both ? "both thumbs" : "one thumb")}: {was.height:0.00} m, {was.air:0.00} s before; {web.height:0.00} m, {web.air:0.00} s web; {now.height:0.00} m, {now.air:0.00} s now ({now.landing})");
-            Assert.That(now.height, Is.GreaterThan(was.height * 2.5));
-            Assert.That(now.height, Is.GreaterThan(web.height * 1.6));
-            Assert.AreEqual("clean", now.landing);
         }
 
         [Test]

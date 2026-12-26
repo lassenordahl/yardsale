@@ -84,20 +84,6 @@ namespace Ski.Tests.Sim
         }
 
         [Test]
-        public void TheThumbThatLiftsLastDoesNotSpinTheJump()
-        {
-            var touch = new ShellTouch { LetGo = ShellTouch.PhoneLetGo };
-            touch.Begin(1, 10, 300, 390, 1);
-            touch.Begin(2, 380, 300, 390, 1);
-            Assert.That(touch.Held(1.1).Space);
-            touch.End(1);
-            var k = touch.Held(1.15);
-            Assert.That(!k.Space && !k.Left && !k.Right, "let go, and no side yet");
-            Assert.That(!touch.Held(1.25).Right);
-            Assert.That(touch.Held(1.4).Right, "still held: that is meant");
-        }
-
-        [Test]
         public void TheCameraLetsAJumpRise()
         {
             var cam = new ChaseCam(new CameraSettings());

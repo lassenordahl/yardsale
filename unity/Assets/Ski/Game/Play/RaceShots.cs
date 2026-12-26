@@ -61,7 +61,7 @@ namespace Ski.Game
             game.FixedDt = 1e-9;
             game.Input = new ScriptedSkiInput();
             var start = Time.realtimeSinceStartup;
-            while (!game.Mountain.TilesReady && Time.realtimeSinceStartup - start < 60) yield return null;
+            while ((!game.Mountain.TilesReady || game.Mountain.Countryside is { Ready: false }) && Time.realtimeSinceStartup - start < 100) yield return null;
             for (var i = 0; i < 20; i++) yield return null;
         }
 

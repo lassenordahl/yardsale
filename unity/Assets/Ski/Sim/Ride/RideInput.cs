@@ -14,10 +14,15 @@ namespace Ski.Sim.Ride
         public bool Tuck, Crouch, Pole, Hike;
         /// <summary>How much harder than a plain held turn, 0..1: the thumb pulled out to that side (playtest 14).</summary>
         public double Hard;
-        /// <summary>In the air, Steer and Flip are a thumb's pull, as far as it is pulled, and act at once.</summary>
-        public bool Stick;
-        /// <summary>Where that pull points over the ground (x, z; up to 1 long): the flight leans that way a little.</summary>
-        public double DriftX, DriftZ;
+        /// <summary>In the air the skier follows a thumb (playtest 15): how far round (+ to the skier's left) and over it has pulled them
+        /// since the take-off, in whole turns; <see cref="AirHeld"/> while one is down.</summary>
+        public bool Stick, AirHeld;
+        public double Turned, Tipped;
+        /// <summary>The crouch ends without a jump.</summary>
+        public bool LetDown;
+        /// <summary>One leg has pushed off, the other (+1 the skier's right) still stands; then, as the crouch is let go, the leg that
+        /// left last (0: both at once) and how long after the first, 0..1.</summary>
+        public double FirstOff, OffSide, Split;
         /// <summary>A flick jump this step (input.jump present).</summary>
         public bool Jump;
         /// <summary><c>jump.power ?? 1</c>, clamped to 0.3..1 by the rider.</summary>

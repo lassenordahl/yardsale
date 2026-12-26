@@ -1495,7 +1495,7 @@ privacy policy, and the two addresses (shared-tracks.md, "Before it goes live").
   and swells every tree its own way (`TreeSway`). TreeGen's irregularity was the aim; none of its code was opened or used. Near 2012
   triangles (was 2068), far 452 (was 426). The even forest is still `-ski-trees 30`.
 - **See-through** (`TreeFade`): a tree the camera looks through to the skier, or that the skier stands under, fades to 16% of its
-  foliage and eases back; its trunk and limbs stay. Only its nearest strokes are drawn, blended once, so it stays one clear picture.
+  foliage and eases back; its trunk goes with it (since playtest 15) but for the stump, to steer by. Only its nearest strokes are drawn, blended once, so it stays one clear picture.
   No garbage is made.
 - **Brown Bear** ("gives you claws") replaces Rad Goat on the dye, flags, cans and both banners: two bears going for each other before a
   low sun, our own drawing (`tools/assets/sponsor.py`, which now runs on Windows too).
@@ -1508,3 +1508,36 @@ privacy policy, and the two addresses (shared-tracks.md, "Before it goes live").
 ![the forest before and after](captures/wild-trees.jpg)
 ![a tree clearing off the skier](captures/tree-fade.jpg)
 ![the emblem, and a kicker in the park](captures/brown-bear.jpg)
+
+## Playtest 15 — two-footed jumps, powder that gives back, races on the groomers (2026-12-25, Mac)
+
+The owner's words: carving to the side jumps when I do not want it; I should hold both and let go, one foot after the other for spins;
+lag near the end; race skis faster in a good carve with less spray; powder skis should bounce from turn to turn, and thin skis find that
+hard; still spins when I hold in the air; courses on the wide groomers; the camera locks at a diagonal; ramps do not swing me up; two
+bears, not goats; leaves see-through over me, and trees less symmetrical; the skier jitters; a tap on a sign takes me there; a better
+beacon than a flag; and the mountain's rock like the spires.
+
+- **Jumps** (`ShellTouch`): only from both thumbs down and let go. Together is one click and a straight jump; one after the other is two
+  clicks and a push off the last foot: 0.13 s apart a full turn, 0.3 s two. The one-thumb flick is gone.
+- **The air**: the skier turns as far as the thumb has been pulled and stops there; held still, nothing turns. Squared up 0.42 s before the snow, legs
+  reaching, with a soft push in the hand.
+- **Powder** (`RideTuning.Bounce`, `RiderState.Rhythm`): turns of an even length build a rhythm that throws the skier up out of the snow at each
+  change of edge, with a pole plant. Even turns in deep snow: 16.7 m/s on powder skis (0.15 m deep, 0.38 m up), 14.6 on all-mountain, 9.1 on race
+  skis, which sink; ragged turns on powder skis, 7.3.
+- **Race skis**: a carve held clean drives on (14.0 m/s linked, was 13.2), throws less snow, and has one more click, sooner and harder.
+- **Courses** (`Races`): beside the resort's two, slalom, giant slalom and downhill on the groomed trails, to one side with a way past where there is
+  room. A scripted skier has to finish four in five of them (`EveryCourseDownTheMountainCanBeRaced`).
+- **Camera** (`ChaseCam.Hill`): looks up the slope the skier is on, not at the summit: 6 degrees off it on average, was 37.
+- **Jitter**: a held turn hunted either side of where it was going; it now settles (`SkiControls.Settle`). Longer, softer legs: 3.6 hops a minute on steep
+  ridges and 29 m/s² (3.8 and 32).
+- **Kickers** curve up to the lip (`RampSite.Swing`).
+- **Rock** (`GroundCommon.rockPlane`): the ground's rock is cut into the crags' flat planes, in their colours.
+- **No more freezes** (`WildScout`): the signposts worked out the cliffs and kickers 42 units round inside a frame: 0.18 s whenever the skier crossed
+  into new cells, 1.5 s after a drop and each time 900 cells had been seen, which is why it came near the end. A thread of its own does it now: 40 s
+  into the village on the Mac, no frame over 25 ms. Not yet timed on the iPhone.
+- **Signs** are buttons (`SkiSession.GoTo`), by a quick tap; a thumb held there still steers. **The beacon** is a sign with crossed skis (`BeaconPaint`).
+- **Starts**: chosen where the ground falls away; Canyon from above its mouth.
+- The trees that turn see-through and Brown Bear, asked for in the same breath, are the entry above: the desktop made them.
+- Tests: `PlaytestFifteenTests`. The older tests of linked turns now steer by the real camera, as a player does. Capture: `looks`.
+
+![the beacon, a kicker, a course and the rock](captures/playtest15.jpg)

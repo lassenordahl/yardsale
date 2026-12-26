@@ -25,6 +25,8 @@ namespace Ski.Sim.Play
         {
             public int Kind;
             public double X, Y, Z;
+            /// <summary>Where a tap on the sign puts the skier, and facing which way (radians; NaN: down the hill from there).</summary>
+            public double GoX, GoZ, Heading;
         }
 
         /// <summary>What a side shows.</summary>
@@ -36,6 +38,7 @@ namespace Ski.Sim.Play
             /// <summary>Pixels from the top of the screen, and the arrow's angle (radians, screen y down).</summary>
             public double Top, Angle;
             public long Metres;
+            public double GoX, GoZ, Heading;
         }
 
         public readonly List<Place> Places = new();
@@ -46,6 +49,7 @@ namespace Ski.Sim.Play
         // Per side and kind: the nearest candidate this look.
         const int MaxKinds = 64;
         readonly double[,] bestD = new double[2, MaxKinds], bestSx = new double[2, MaxKinds], bestSy = new double[2, MaxKinds];
+        readonly double[,] bestGoX = new double[2, MaxKinds], bestGoZ = new double[2, MaxKinds], bestHeading = new double[2, MaxKinds];
         readonly bool[,] has = new bool[2, MaxKinds];
         readonly Pick[] picks = new Pick[2];
         readonly int[] shownKind = { -1, -1 };
@@ -66,11 +70,14 @@ namespace Ski.Sim.Play
             return kindIndex[kind] = kinds.Count - 1;
         }
 
-        public void Add(string kind, double x, double z, double y)
+        public void Add(string kind, double x, double z, double y) => Add(kind, x, z, y, x, z, double.NaN);
+
+        /// <summary>A place whose sign takes the skier to (goX, goZ), facing <paramref name="heading"/>.</summary>
+        public void Add(string kind, double x, double z, double y, double goX, double goZ, double heading)
         {
             if (double.IsNaN(x) || double.IsInfinity(x) || double.IsNaN(z) || double.IsInfinity(z)) return;
             var k = KindOf(kind);
-            if (k >= 0) Places.Add(new Place { Kind = k, X = x, Y = y, Z = z });
+            if (k >= 0) Places.Add(new Place { Kind = k, X = x, Y = y, Z = z, GoX = goX, GoZ = goZ, Heading = heading });
         }
 
         /// <summary>view.js places: what the prepared world has, in the web's order.</summary>
@@ -78,19 +85,25 @@ namespace Ski.Sim.Play
         {
             var surface = w.Surface;
             void At(string kind, (double x, double z)? p) { if (p is { } q) Add(kind, q.x, q.z, surface(q.x, q.z)); }
+            // Down a run and not down the hill beside it; to go there from further up it, where that is given.
+            void Along(string kind, RunAt p, RunAt? go = null)
+            {
+                var g = go ?? p;
+                Add(kind, p.X, p.Z, surface(p.X, p.Z), g.X, g.Z, Math.Atan2(g.Dx, g.Dz));
+            }
             (double, double)? Mark(string name) => w.Landmarks.TryGetValue(name, out var p) ? p : null;
             At("Moguls", Mark("Moguls"));
             if (w.Parks != null && w.Parks.List.Count > 0)
                 foreach (var p in w.Parks.List) At("Terrain park", (p.Entry.x, p.Entry.z));
             else At("Terrain park", w.ParkEntry is { } e ? (e.x, e.z) : Mark("Park"));
             if (w.Links != null)
-                foreach (var link in w.Links) { var p = link.At(link.Length / 2); At("Catwalk", (p.X, p.Z)); }
+                foreach (var link in w.Links) { var p = link.At(link.Length / 2); Along("Catwalk", p); }
             if (w.Cliffs != null)
                 foreach (var c in w.Cliffs) At("Cliff drop", (c.X - 2.4 * c.Dx, c.Z - 2.4 * c.Dz));
             At("Powder field", Mark("Powder"));
             At("Ice chute", Mark("Chute"));
-            if (w.Runs is { Count: > 0 }) { var p = w.Runs[0].At(1.5); At("Giant slalom", (p.X, p.Z)); }
-            if (w.Runs is { Count: > 1 }) { var p = w.Runs[1].At(1.5); At("Slalom", (p.X, p.Z)); }
+            if (w.Runs is { Count: > 0 }) { var p = w.Runs[0].At(1.5); Along("Giant slalom", p, w.Runs[0].At(.4)); }
+            if (w.Runs is { Count: > 1 }) { var p = w.Runs[1].At(1.5); Along("Slalom", p, w.Runs[1].At(.4)); }
             if (w.Ponds != null)
                 foreach (var p in w.Ponds.List) At("Frozen lake", (p.X, p.Z));
             // A kicker is aimed at from its in-run, above the lip.
@@ -100,7 +113,7 @@ namespace Ski.Sim.Play
                 for (var i = 2; i < w.Runs.Count; i++)
                 {
                     var run = w.Runs[i];
-                    for (var s = 1; s < run.Length - 1; s += 1) { var p = run.At(s); At("Groomed run", (p.X, p.Z)); }
+                    for (var s = 1; s < run.Length - 1; s += 1) { Along("Groomed run", run.At(s)); }
                 }
         }
 
@@ -111,10 +124,13 @@ namespace Ski.Sim.Play
             foreach (var p in country.Places)
             {
                 var (x, z) = p.At(-.55 * p.Radius, 0);
-                Add(p.Name, x, z, p.Y);
+                var (gx, gz) = Country.StartOf(p);
+                Add(p.Name, x, z, p.Y, gx, gz, Math.Atan2(p.Dx, p.Dz));
             }
+            // A course is joined from above its first gate.
+            foreach (var run in country.RaceRuns) { var p = run.At(.5); Add(Races.Title(run.Race.Kind), p.X, p.Z, p.Y, p.X, p.Z, Math.Atan2(p.Dx, p.Dz)); }
             foreach (var t in country.Trails.List)
-                if (!t.Road) for (var k = 3; k < t.Line.Length - 8; k += 8) Add("Groomed run", t.Line[k].X, t.Line[k].Z, t.Line[k].Y);
+                if (!t.Road) for (var k = 3; k < t.Line.Length - 8; k += 8) Add("Groomed run", t.Line[k].X, t.Line[k].Z, t.Line[k].Y, t.Line[k].X, t.Line[k].Z, Math.Atan2(t.Line[k].Dx, t.Line[k].Dz));
         }
 
         /// <summary>
@@ -140,15 +156,15 @@ namespace Ski.Sim.Play
             double w = view.Width, h = view.Height;
             view.Project(wp.X, wp.Y, wp.Z, out var mx, out var my);
             Array.Clear(has, 0, has.Length);
-            foreach (var t in Places) Weigh(t.Kind, t.X, t.Y, t.Z, wp, mx, my, baseRadius, onGroomed, view);
+            foreach (var t in Places) Weigh(t.Kind, t.X, t.Y, t.Z, t.GoX, t.GoZ, t.Heading, wp, mx, my, baseRadius, onGroomed, view);
             if (surveyed != null)
-                foreach (var p in surveyed) Weigh(KindOf(p.Kind ?? "Groomed run"), p.X, p.Y, p.Z, wp, mx, my, baseRadius, onGroomed, view);
+                foreach (var p in surveyed) Weigh(KindOf(p.Kind ?? "Groomed run"), p.X, p.Y, p.Z, p.X, p.Z, double.NaN, wp, mx, my, baseRadius, onGroomed, view);
             if (wild != null)
                 foreach (var f in wild)
                 {
                     // Beyond the web game: below the resort a sign is for a place; a bump gets one only when it is close by, and out on its own.
                     if (ground?.World?.Country is { } c && !ground.InCore(f.X, f.Z) && (JsMath.Hypot(f.X - wp.X, f.Z - wp.Z) > 5 || c.PlaceAt(f.X, f.Z) != null)) continue;
-                    Weigh(KindOf(f.Kind), f.X, ground?.SurfaceY(f.X, f.Z) ?? wp.Y - 100, f.Z, wp, mx, my, baseRadius, onGroomed, view);
+                    Weigh(KindOf(f.Kind), f.X, double.IsNaN(f.Y) ? ground?.SurfaceY(f.X, f.Z) ?? wp.Y - 100 : f.Y, f.Z, f.X, f.Z, double.NaN, wp, mx, my, baseRadius, onGroomed, view);
                 }
 
             var left = Nearest(0, shownKind[0], -1);
@@ -167,6 +183,7 @@ namespace Ski.Sim.Play
                 {
                     Shown = true, Kind = kind, D = d, Sx = sx, Sy = sy, Top = y, Angle = Math.Atan2(sy, sx),
                     Metres = (long)(JsMath.Round(d / Units.Metre / 10) * 10),
+                    GoX = bestGoX[k, kind], GoZ = bestGoZ[k, kind], Heading = bestHeading[k, kind],
                 });
             }
             return true;
@@ -182,7 +199,7 @@ namespace Ski.Sim.Play
         }
 
         // Reachable: below here, on a slope that keeps the skis running, and not a whole mountain away.
-        void Weigh(int kind, double x, double y, double z, V3 wp, double mx, double my, double cap, bool onGroomed, IGuideView view)
+        void Weigh(int kind, double x, double y, double z, double goX, double goZ, double heading, V3 wp, double mx, double my, double cap, bool onGroomed, IGuideView view)
         {
             if (kind < 0) return;
             double dx = x - wp.X, dz = z - wp.Z, d = JsMath.Hypot(dx, dz);
@@ -197,6 +214,9 @@ namespace Ski.Sim.Play
                 bestD[side, kind] = d;
                 bestSx[side, kind] = sx;
                 bestSy[side, kind] = sy;
+                bestGoX[side, kind] = goX;
+                bestGoZ[side, kind] = goZ;
+                bestHeading[side, kind] = heading;
             }
         }
 

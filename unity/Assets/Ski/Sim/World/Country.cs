@@ -39,6 +39,8 @@ namespace Ski.Sim.World
         /// <summary>Half a graded lane's width, metres; 0 without one.</summary>
         internal double Lane;
         internal (double s, double q, double r, double up)[] Mounds;
+        /// <summary>How much the ground falls over the first sixty metres from where it is come into (rise over run), for a kind that is a start.</summary>
+        internal double Away;
         /// <summary>How big a base village is: 2 the main one, 1 the others.</summary>
         public int Rank;
         /// <summary>A small thing among the big ones.</summary>
@@ -109,6 +111,15 @@ namespace Ski.Sim.World
         /// <summary>The villages at the foot, the main one first.</summary>
         public readonly List<Place> Bases = new();
         public readonly Massif Land;
+        /// <summary>The race courses on the trails (<see cref="Races"/>) and the runs they are set on.</summary>
+        public List<Run> RaceRuns = new();
+        public List<Ski.Sim.Paint.RaceCourse> Courses = new();
+        /// <summary>Sets the courses' gates on the finished snow.</summary>
+        public void SetCourses(Func<double, double, double> snow)
+        {
+            RaceRuns = Races.Plan(this);
+            Courses = RaceRuns.ConvertAll(run => Ski.Sim.Paint.RaceCourse.Build(snow, run));
+        }
         /// <summary>Every place's lake, asked as the core's are.</summary>
         public readonly Ponds Ponds = new(new List<PondSite>());
         readonly Dictionary<long, Place[]> cells = new();
@@ -263,7 +274,7 @@ namespace Ski.Sim.World
 
         /// <summary>From a village's middle to the road in front of it, metres.</summary>
         public const double ToRoad = 118;
-        static readonly string[] BaseNames = { "Yardsale Village", "Goat Flats", "Backside Base", "East Lot", "Hollow Base" };
+        static readonly string[] BaseNames = { "Yardsale Village", "Bear Flats", "Backside Base", "East Lot", "Hollow Base" };
 
         /// <summary>The run is over here: the flat of the valley (units).</summary>
         public const double Bottom = Massif.Floor + 1.15;
@@ -391,7 +402,7 @@ namespace Ski.Sim.World
         static readonly string[][] TrailNames =
         {
             new[] { "Slow Browse", "Lemonade Stand", "Free To Good Home", "Early Bird", "Sunday Drive", "Porch Swing", "Hand-Me-Down" },
-            new[] { "Garage Sale", "Best Offer", "Half Off", "Estate Sale", "Cash Only", "Lost & Found", "Goat Path", "Second Hand", "Bargain Bin" },
+            new[] { "Garage Sale", "Best Offer", "Half Off", "Estate Sale", "Cash Only", "Lost & Found", "Bear Trap", "Second Hand", "Bargain Bin" },
             new[] { "Everything Must Go", "No Refunds", "As Is", "Final Sale", "Going Going Gone", "Buyer Beware", "All Sales Final", "Total Loss" },
         };
 
@@ -425,8 +436,10 @@ namespace Ski.Sim.World
             foreach (var grade in new[] { TrailGrade.Blue, TrailGrade.Black, TrailGrade.Green })
                 for (var b = 0; b < Bases.Count; b++) plans.Add((b, grade));
             plans.Add((0, TrailGrade.Blue)); plans.Add((0, TrailGrade.Black)); plans.Add((0, TrailGrade.Green));
+            var at = -1;
             foreach (var (b, grade) in plans)
             {
+                at++;
                 var home = Bases[b];
                 // In at the top of the village, each to its own side of the snow front.
                 var into = home.At(-86, 34 * ((int)grade - 1) + 8 * (rand() - .5));
@@ -452,7 +465,10 @@ namespace Ski.Sim.World
                 }
                 if (best == null) continue;
                 used.Add(from);
-                var trail = global::Ski.Sim.World.Trails.Lay(best, h, (grade == TrailGrade.Green ? 11 : grade == TrailGrade.Blue ? 10 : 8.5) * M);
+                // Every village has a course on each grade of its own; the main one's second three are left as they are.
+                var raced = Trails.List.FindAll(t => t.Race != null).Count < 3 * Bases.Count && plans.IndexOf((b, grade)) == at;
+                var trail = global::Ski.Sim.World.Trails.Lay(best, h, (raced ? Races.HalfM(grade) : grade == TrailGrade.Green ? 11 : grade == TrailGrade.Blue ? 10 : 8.5) * M);
+                if (raced) trail.Race = Races.KindFor(grade);
                 // Marked for what it turned out to be, as patrol would.
                 var steep = global::Ski.Sim.World.Trails.Steepest(trail);
                 trail.Grade = steep < Easy ? TrailGrade.Green : steep < Middling ? TrailGrade.Blue : TrailGrade.Black;
@@ -485,6 +501,13 @@ namespace Ski.Sim.World
                 Phase = 2 * Math.PI * rand(), Seed = (uint)(rand() * 4294967295.0),
             };
             Places.Add(p);
+            // Read now: the ground is only lent for as long as the country is planned.
+            if (Named.ContainsKey(kind))
+            {
+                var (sx, sz) = StartOf(p);
+                var (ex, ez) = p.At(-Start(p) * radius + 60, p.Way(-Start(p) * radius + 60));
+                p.Away = (h(sx, sz) - h(ex, ez)) / (60 * M);
+            }
             switch (kind)
             {
                 case PlaceKind.Peak: Horns(p, rand); break;
@@ -1210,6 +1233,8 @@ namespace Ski.Sim.World
                     if (p.Kind != kind) continue;
                     // On the side of the main village: that is the side the trail map is painted from.
                     double u = Bases[0].X, v = Bases[0].Z, cost = 40 * Math.Abs(Math.Atan2(p.X * v - p.Z * u, p.X * u + p.Z * v)) + JsMath.Hypot(p.X, p.Z);
+                    // And one that goes somewhere from the start: a fall of one in three over the first sixty metres.
+                    cost += 600 * Math.Max(0, .33 - p.Away);
                     if (cost < least) { least = cost; best = p; }
                 }
                 if (best == null) continue;
@@ -1255,8 +1280,10 @@ namespace Ski.Sim.World
         };
 
         /// <summary>Where to come into a place from: the snow above it, on its line.</summary>
-        public static (double x, double z) StartOf(Place p) =>
-            p.At(-(p.Kind == PlaceKind.Peak ? .72 : .86) * p.Radius, p.Way(-.86 * p.Radius));
+        public static (double x, double z) StartOf(Place p) => p.At(-Start(p) * p.Radius, p.Way(-Start(p) * p.Radius));
+
+        /// <summary>How far above its middle, in its radii: a canyon from over its mouth, with room for a turn before the walls.</summary>
+        static double Start(Place p) => p.Kind == PlaceKind.Peak ? .72 : p.Kind == PlaceKind.Canyon ? 1.12 : .86;
 
         // --- what stands in each ---
 
@@ -1331,7 +1358,7 @@ namespace Ski.Sim.World
                     {
                         double s = -30 + 56 * k, q = k == 1 ? (p.Seed % 2 == 0 ? 3.2 : -3.2) : 0;
                         var (x, z) = p.At(s, q);
-                        p.Ramps.Add(new RampSite { X = x, Z = z, Dx = p.Dx, Dz = p.Dz, Y = BedAt(p, s), Grade = (BedAt(p, s - 5) - BedAt(p, s + 1)) / (6 * M), Size = Ramps.Bigger, Park = true });
+                        p.Ramps.Add(new RampSite { X = x, Z = z, Dx = p.Dx, Dz = p.Dz, Y = BedAt(p, s), Grade = (BedAt(p, s - 5) - BedAt(p, s + 1)) / (6 * M), Size = Ramps.Bigger, Swing = true, Park = true });
                     }
                     foreach (var s in new[] { -38.0, -9, 20 }) Mast(s, s == -9 ? -p.Lane - 2 : p.Lane + 2, s + 6, 0);
                     break;
@@ -1354,7 +1381,7 @@ namespace Ski.Sim.World
                     Rock(CragKind.Boulders, J(20), p.Way(0) + 16, 1.3);
                     break;
                 case PlaceKind.Kicker:
-                    p.Ramps.Add(new RampSite { X = p.X, Z = p.Z, Dx = p.Dx, Dz = p.Dz, Y = BedAt(p, 0), Grade = (BedAt(p, -5) - BedAt(p, 1)) / (6 * M), Size = Ramps.Bigger, Park = true });
+                    p.Ramps.Add(new RampSite { X = p.X, Z = p.Z, Dx = p.Dx, Dz = p.Dz, Y = BedAt(p, 0), Grade = (BedAt(p, -5) - BedAt(p, 1)) / (6 * M), Size = Ramps.Bigger, Swing = true, Park = true });
                     break;
                 case PlaceKind.Huck:
                     Rock(CragKind.Band, 1, (rand() < .5 ? -1 : 1) * 17, 1 + .5 * rand());

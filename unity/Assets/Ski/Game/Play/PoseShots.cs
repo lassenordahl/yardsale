@@ -63,9 +63,9 @@ namespace Ski.Game
             yield return Ride(new HeldKeys { Space = true }, 32);
             yield return Ride(new HeldKeys { Stick = true }, 14);
             yield return Take("6-jump");
-            yield return Ride(new HeldKeys { Stick = true, AirX = -1 }, 12);
+            yield return Ride(new HeldKeys { Stick = true, AirHeld = true, AirX = -.3 }, 12);
             yield return Take("7-spin");
-            yield return Ride(new HeldKeys { Stick = true, AirY = 1 }, 16);
+            yield return Ride(new HeldKeys { Stick = true, AirHeld = true, AirY = .3 }, 16);
             yield return Take("8-flip");
             Debug.Log($"[Ski] Pose shot: speed {s.Speed:0.0}, grounded {s.Grounded}, wiped out {game.Session.WipedOut}.");
         }

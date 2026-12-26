@@ -22,7 +22,7 @@ namespace Ski.Game
     /// </summary>
     public static class PerfTrace
     {
-        public const double Seconds = 30;
+        public static readonly double Seconds = LaunchArgs.Float("-ski-perf-seconds", 30);
 
         public static IEnumerator Run(string output)
         {
@@ -41,9 +41,13 @@ namespace Ski.Game
             };
             game.Input = script;
             var started = Time.realtimeSinceStartup;
-            while (!game.Ready && Time.realtimeSinceStartup - started < 60) yield return null;
+            while (!game.Ready && Time.realtimeSinceStartup - started < 240) yield return null;
             // Let the first tiles in before timing anything.
-            while (!(game.Mountain.TilesReady && game.SharedSettled) && Time.realtimeSinceStartup - started < 60) yield return null;
+            while (!(game.Mountain.TilesReady && game.SharedSettled) && Time.realtimeSinceStartup - started < 240) yield return null;
+            // -ski-drop NAME: timed from that start and not the summit.
+            var drop = LaunchArgs.Value("-ski-drop");
+            void Start_() { if (drop != null) game.Session.Drop(drop); else game.Session.Summit(); }
+            if (drop != null) { Start_(); for (var i = 0; i < 90; i++) yield return null; }
             for (var i = 0; i < 30; i++) yield return null;
 
             var frame = new List<double>(8192);
@@ -74,7 +78,7 @@ namespace Ski.Game
                 if ((int)((Time.realtimeSinceStartup - t0) / Seconds) > lap)
                 {
                     lap++;
-                    game.Session.Summit();
+                    Start_();
                     turnAt = 0; left = true;
                 }
                 yield return null;
@@ -98,7 +102,7 @@ namespace Ski.Game
                 {
                     var res = game.GetComponent<HudResolution>();
                     Debug.Log($"[Ski] Hitch: {Time.unscaledDeltaTime * 1000:0} ms at {Time.realtimeSinceStartup - t0 - lap * Seconds:0.00} s of lap {lap}, main {(main.Count > 0 ? main[^1] : 0):0.0} ms, " +
-                              $"tiles {game.Mountain.Tiles.Live}, scale {(res != null ? res.Scale : 1):0.00}, wiped {game.Session.WipedOut}, gc {GC.CollectionCount(0) - gcCount}");
+                              $"at {game.Session.S.P.X * Units.Metre:0},{game.Session.S.P.Z * Units.Metre:0} tiles {game.Mountain.Tiles.Live}, scale {(res != null ? res.Scale : 1):0.00}, wiped {game.Session.WipedOut}, gc {GC.CollectionCount(0) - gcCount}");
                 }
                 var heap = Profiler.GetMonoUsedSizeLong();
                 var growth = Math.Max(0, heap - lastHeap);
@@ -127,7 +131,7 @@ namespace Ski.Game
                     if (downSince < 0) downSince = Time.realtimeSinceStartup;
                     else if (Time.realtimeSinceStartup - downSince > 1) { game.Session.StandUp(); downSince = -1; }
                 }
-                if (game.Session.Finished) game.Session.Summit();
+                if (game.Session.Finished) Start_();
             }
             for (var p = 0; p < 4; p++)
                 Debug.Log($"[Ski] Perf phase {p}: {phaseGrowth[p] / 1024.0 / (Seconds / 4):0} KB/s, {phaseFrames[p]} frames, {phaseGrowth[p] / Math.Max(1.0, phaseFrames[p]):0} B/frame");

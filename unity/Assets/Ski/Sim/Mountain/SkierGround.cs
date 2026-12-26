@@ -131,9 +131,51 @@ namespace Ski.Sim.Mountain
 
         static int MemoKey(double x, double z) => (int)(((ulong)BitConverter.DoubleToInt64Bits(x * 7919.13 + z) * 0x9E3779B97F4A7C15UL) >> 52) & (MemoSize - 1);
 
+        // The land of the ridged mountain, worked out once at each point of a fine grid and curved through between them (playtest 15).
+        // The rider asks for its height a couple of hundred times a frame, never twice at one point; from scratch each time that
+        // was most of a frame, and on a phone several of them.
+        const double Fine = .04;
+        const int FineBits = 14;
+        struct Post { public int I, J; public bool Set; public double Y; }
+        readonly Post[] posts = new Post[1 << FineBits];
+
+        double PostAt(int i, int j)
+        {
+            ref var p = ref posts[(int)(((uint)i * 73856093u ^ (uint)j * 19349663u) * 2654435769u >> (32 - FineBits))];
+            if (p.Set && p.I == i && p.J == j) return p.Y;
+            double x = i * Fine, z = j * Fine;
+            p = new Post { I = i, J = j, Set = true, Y = Exactly(x, z) };
+            return p.Y;
+        }
+
+        double Exactly(double x, double z) => outer.Surface(x, z) + wildLift(x, z);
+
+        /// <summary>Through the four values a quarter of the way along, and smooth from one cell to the next (Catmull-Rom).</summary>
+        static double Curve(double a, double b, double c, double d, double t) =>
+            b + .5 * t * (c - a + t * (2 * a - 5 * b + 4 * c - d + t * (3 * (b - c) + d - a)));
+
+        double Curved(double x, double z)
+        {
+            double fx = x / Fine, fz = z / Fine;
+            int i = (int)Math.Floor(fx), j = (int)Math.Floor(fz);
+            double u = fx - i, v = fz - j;
+            double Row(int n) => Curve(PostAt(i - 1, n), PostAt(i, n), PostAt(i + 1, n), PostAt(i + 2, n), u);
+            return Curve(Row(j - 1), Row(j), Row(j + 1), Row(j + 2), v);
+        }
+
+        /// <summary>The snow's height at one far-off point (metres): for a look ahead or around, where the grid under the skis is no help.</summary>
+        public double Rough(double x, double z)
+        {
+            double mx = x * M, mz = z * M;
+            if (country == null || InCore(mx, mz)) return Height(x, z);
+            var y = Exactly(mx, mz);
+            return (country.Touches(mx, mz) ? country.Ponds.Cap(country.GroundAt(mx, mz, y).Y, mx, mz) : y) / M;
+        }
+
         /// <summary>The outer ground without the country's places.</summary>
         Groom.DistrictAt Uncountried(double mx, double mz)
         {
+            if (country != null) return new Groom.DistrictAt { Y = Curved(mx, mz) };
             var y = outer.Surface(mx, mz) + wildLift(mx, mz);
             return World != null && country == null && !World.Ridges ? Groom.DistrictField(winterH, SurveyKey, mx, mz, y) : new Groom.DistrictAt { Y = y };
         }
@@ -163,7 +205,7 @@ namespace Ski.Sim.Mountain
         double OuterY(double mx, double mz) => memoY[OuterSlot(mx, mz)];
 
         /// <summary>Keep the outer generator's memo caches bounded on a long session (they are memoization only).</summary>
-        public void TrimCaches() => outer.TrimCaches(60_000);
+        public void TrimCaches() { outer.TrimCaches(60_000); wild.TrimCaches(); }
 
         public double GroomWeightAt(double mx, double mz) =>
             InCore(mx, mz) ? (runLookup?.At(mx, mz) ?? 0) : World != null ? memoPack[OuterSlot(mx, mz)] : 0;
@@ -188,6 +230,8 @@ namespace Ski.Sim.Mountain
             {
                 y = country.Ponds.Cap(y, mx, mz);
                 ramps = country.PlaceAt(mx, mz)?.Ramps;
+                // Between the places, the kickers the tiles are drawn with (playtest 15: they were only drawn, and skied through).
+                if (ramps == null || ramps.Count == 0) ramps = Groves?.Kickers;
                 if (ramps == null) return y;
             }
             var ground = y;
@@ -212,6 +256,8 @@ namespace Ski.Sim.Mountain
         /// <summary>visualSurfaceAt(mx, mz).y: the snow as drawn, in mountain units.</summary>
         /// <summary>The outer mountain's knolls, drops and kickers (skier.mjs wild), for the signposts. M9 shell.</summary>
         public Wild Wild => wild;
+        /// <summary>A look-out for the wild features of this ground, on a thread of its own.</summary>
+        public WildScout Scout(double reach) => new(() => new Winter(seed, ridges: country != null || World is { Ridges: true }), wild, reach);
 
         /// <summary>The drawn snow of the outer mountain round a point, on the tiles' own lines and triangles: what light is laid on.</summary>
         public (float[] pos, int[] index) Patch(double mx, double mz, double reach)

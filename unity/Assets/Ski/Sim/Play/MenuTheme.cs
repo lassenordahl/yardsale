@@ -72,7 +72,7 @@ namespace Ski.Sim.Play
         {
             "Cliff drop" or "Drop" or "Ice chute" or "Snow fences" => Topic.Danger,
             "Terrain park" or "Kicker" or "Knoll" or "Rollers" or "Superpipe" or "Ski jump" or "Log jump" => Topic.Park,
-            "Giant slalom" or "Slalom" => Topic.Race,
+            "Giant slalom" or "Slalom" or "Downhill" => Topic.Race,
             "Powder field" or "Pillows" or "Moguls" or "Frozen lake" => Topic.Snow,
             "Groomed run" or "Catwalk" or "Old forest" or "Aspen grove" => Topic.Trails,
             "Village" or "Base village" or "Warming hut" or "Yurt camp" or "Ski patrol" or "Igloos" or "Snowmen" or "Campfire" => Topic.Beacon,
@@ -87,7 +87,7 @@ namespace Ski.Sim.Play
             "Terrain park" => "park",
             "Kicker" or "Ski jump" or "Log jump" => "kicker",
             "Superpipe" => "pipe",
-            "Giant slalom" or "Slalom" => "gate",
+            "Giant slalom" or "Slalom" or "Downhill" => "gate",
             "Powder field" or "Pillows" => "powder",
             "Moguls" or "Knoll" or "Rollers" => "moguls",
             "Frozen lake" => "lake",

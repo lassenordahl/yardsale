@@ -43,13 +43,14 @@ namespace Ski.Sim.Paint
         const double PanelWidth = .05;
         static readonly double[] Cloth = { .054, .097 };
 
-        public static string CourseKind(Run run) => run.Id == 1 ? "slalom" : "gs";
+        public static string CourseKind(Run run) => run.Race != null ? run.Race.Kind : run.Id == 1 ? "slalom" : "gs";
         static (double spacing, double pole, double turn, double gate) Course(string kind) => kind == "gs" ? (.88, .104, 0, 0) : (.7, .125, .064, .3);
-        public static int Count(Run run) => Math.Max(0, 1 + (int)Math.Floor((run.Length - 2.15 - Start) / Course(CourseKind(run)).spacing));
+        public static int Count(Run run) => run.Race != null ? run.Race.Gates : Math.Max(0, 1 + (int)Math.Floor((run.Length - 2.15 - Start) / Course(CourseKind(run)).spacing));
 
         public static (string kind, double spacing, double ladder, double swing, double inset) Layout(Run run)
         {
             var kind = CourseKind(run);
+            if (run.Race is { } set) return (kind, set.Spacing, set.Ladder, set.Swing, .02);
             var (spacing, _, turn, gate) = Course(kind);
             var narrow = double.PositiveInfinity;
             for (var s = Start; s <= Start + Math.Max(0, Count(run) - 1) * spacing + .01; s += .04) narrow = JsMath.Min(narrow, run.At(s).HalfWidth);
@@ -93,7 +94,7 @@ namespace Ski.Sim.Paint
             var brush = new Brush(Jitter, pos, rgb, indices);
             var (kind, spacing, ladder, swing, inset) = Layout(run);
             c.Kind = kind; c.Spacing = spacing; c.Swing = swing; c.Ladder = ladder;
-            var pole = Course(kind).pole;
+            var pole = Course(kind == "downhill" ? "gs" : kind).pole;
             var count = Count(run);
             for (var i = 0; i < count; i++)
             {
@@ -112,7 +113,8 @@ namespace Ski.Sim.Paint
                 var gate = new Gate { S = s, Side = side, Kind = kind, Color = side > 0 ? "blue" : "red" };
                 foreach (var pair in pairs) gate.Panels.Add(Array.ConvertAll(pair, u => Foot(side * u)).ToList2());
                 foreach (var panel in gate.Panels) gate.Poles.AddRange(panel);
-                foreach (var panel in gate.Panels)
+                // The shadows are painted on the resort's own snow only.
+                if (run.Race == null) foreach (var panel in gate.Panels)
                 {
                     var poles = panel.ConvertAll(p => ((p.X, p.Z), CastOnSnow(heightAt, p.X, p.Y + pole, p.Z)));
                     var cloth = new List<(double, double)>();
@@ -125,7 +127,7 @@ namespace Ski.Sim.Paint
                     foreach (var p in gate.Panels[k])
                     {
                         p.Index = c.Feet.Count;
-                        p.H = pole; p.Kind = kind; p.Gate = i; p.Panel = k; p.Turning = k == 0; p.Side = side;
+                        p.H = pole; p.Kind = kind == "downhill" ? "gs" : kind; p.Gate = i; p.Panel = k; p.Turning = k == 0; p.Side = side;
                         c.Feet.Add(p);
                     }
                 foreach (var p in gate.Poles)

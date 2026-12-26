@@ -44,6 +44,7 @@ namespace Ski.Game
             public GroundMeshes.Part Part;
             public Ski.Sim.World.Tree[] Trees;
             public List<float> RampPos, RampUv, RampWeight;
+            public List<Ski.Sim.World.RampSite> Kickers;
             public List<int> RampIdx;
         }
 
@@ -173,6 +174,7 @@ namespace Ski.Game
                 spare.Push(tile);
                 live.Remove(id);
                 Groves?.Remove(GroveKey(id));
+                Groves?.SetKickers(GroveKey(id), null);
             }
         }
 
@@ -217,6 +219,7 @@ namespace Ski.Game
                 }
                 live[id] = tile;
                 Groves?.Set(GroveKey(id), built.Trees);
+                Groves?.SetKickers(GroveKey(id), built.Kickers);
             }
             Pump();
         }
@@ -382,6 +385,8 @@ namespace Ski.Game
                 foreach (var t in stands) treeSpots.Add((t.X, t.Y, t.Z, t.H));
                 var g = new Ski.Sim.World.GroundMesh { Position = p, Snow = tile.Snow, Index = tile.Indices, Groom = groom };
                 var ramps = Ski.Sim.World.Ramps.TileSites(g, treeSpots, (x, z) => (z < -30 && z > -39 && Math.Abs(x - 4.5) < 4) || Packed(x, z) || core.World.Country != null && (core.World.Country.Touches(x, z) || kit.H.Surface(x, z) < Ski.Sim.World.Country.Bottom + 1));
+                foreach (var r in ramps) Ski.Sim.World.Ramps.Built(r);
+                built.Kickers = ramps;
                 if (ramps.Count > 0)
                 {
                     built.RampPos = new List<float>(); built.RampUv = new List<float>(); built.RampWeight = new List<float>(); built.RampIdx = new List<int>();

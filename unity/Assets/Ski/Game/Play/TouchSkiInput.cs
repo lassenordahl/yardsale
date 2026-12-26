@@ -16,7 +16,7 @@ namespace Ski.Game
         /// <summary>Made on first use: <see cref="SkiGame"/> builds its input in a field initializer, where iOS refuses
         /// Screen.dpi. The web's thresholds are CSS pixels; a phone's CSS pixel is about a 160-dpi pixel.</summary>
         public ShellTouch Touch => touch ??= MobileTier.Phone
-            ? new ShellTouch(PixelScale()) { FlickPx = ShellTouch.PhoneFlickPx, FlickHold = ShellTouch.PhoneFlickHold, FlickBase = ShellTouch.PhoneFlickBase, LetGo = ShellTouch.PhoneLetGo, Sticks = true }
+            ? new ShellTouch(PixelScale()) { Sticks = true }
             : new ShellTouch(PixelScale());
 
         static double PixelScale()
@@ -122,7 +122,8 @@ namespace Ski.Game
             {
                 Left = k.Left || t.Left, Right = k.Right || t.Right, Up = k.Up || t.Up, Down = k.Down || t.Down,
                 Shift = k.Shift || t.Shift, Space = k.Space || t.Space,
-                Slide = t.Slide, Hard = t.Hard, Stick = t.Stick, AirX = t.AirX, AirY = t.AirY, Flip = t.Flip, Sweep = t.Sweep, JumpPower = t.JumpPower, JumpSide = t.JumpSide,
+                Slide = t.Slide, Hard = t.Hard, Stick = t.Stick, AirHeld = t.AirHeld, AirX = t.AirX, AirY = t.AirY, LetDown = t.LetDown, FirstOff = t.FirstOff, OffSide = t.OffSide, Split = t.Split,
+                Flip = t.Flip, Sweep = t.Sweep, JumpPower = t.JumpPower, JumpSide = t.JumpSide,
             };
         }
 

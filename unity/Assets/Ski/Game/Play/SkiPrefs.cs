@@ -42,7 +42,7 @@ namespace Ski.Game
         public static CameraSettings DefaultCamera()
         {
             var cam = new CameraSettings();
-            if (MobileTier.Phone) cam.Distance = CameraSettings.PhoneDistance(CameraSettings.PhoneMid);
+            if (MobileTier.Phone) cam.Distance = CameraSettings.PhoneDistance(CameraSettings.PhoneClose);
             return cam;
         }
 

@@ -120,7 +120,7 @@ namespace Ski.Sim.Look
                     // The plume: a puff off each tail, left where it was made, so it strings out into the line just skied.
                     // A clean carve on hard snow cuts two lines, and they are to be seen: most of it stays down.
                     var clean = firm * Clamp((edge - 0.35) / 0.4, 0, 1) * (1 - Clamp(s.Skid * 3, 0, 1)) * (1 - s.Slide);
-                    var plume = Trail * (1 - 0.7 * clean) * Clamp((s.Speed - 2.5) / 7, 0.15, 1) * (ice != 0 ? 0.35 : 1);
+                    var plume = Trail * (1 - 0.88 * clean) * Clamp((s.Speed - 2.5) / 7, 0.15, 1) * (ice != 0 ? 0.35 : 1);
                     for (var side = 0; side < 2; side++)
                     {
                         var c = side == 0 ? left : right;
@@ -141,12 +141,13 @@ namespace Ski.Sim.Look
                         double across = (0.7 + 2.8 * edge) * (0.5 + 0.5 * pace) * @out, up = Math.Abs(across) * (0.2 + 0.75 * edge);
                         // It was lying still and is only pushed aside, so it keeps little of the skier's speed and is left
                         // behind as a tail along the outside of the arc.
-                        var n = carve * 7 * loose * firm;
+                        // Held clean, the edge slices and hardly throws: what flies is snow a skid has scraped loose.
+                        var n = carve * 7 * loose * firm * (Trail > 0 ? 1 - .82 * Clamp(s.Clean * 1.15, 0, 1) : 1);
                         ThrowFrom(outLeft, Rng.Range(0.08, 0.55), across, up, 0.3, Some(n), 0.9, SprayLook.Grain);
                         ThrowFrom(outLeft, Rng.Range(0.05, 0.5), across * 0.8, up * 0.8, 0.26, Some(n * 0.9), 0.8, SprayLook.Spritz, 0.03);
                         ThrowFrom(inLeft, Rng.Range(0.08, 0.5), across * 0.7, up * 0.6, 0.3, Some(n * 0.3), 0.7, SprayLook.Grain);
                         // Really leaning on it at speed: the finest of it streams off the tail as a low veil.
-                        if (carve > 0.8 && s.Speed > 9)
+                        if (carve > 0.8 && s.Speed > 9 && s.Clean < .5)
                             ThrowFrom(outLeft, Rng.Range(0, 0.2), across * 0.4, 0.8 + edge, 0.32, Some((carve - 0.8) * 0.9 * firm), 0.8, SprayLook.Veil, 0.15);
                     }
                     // A skid, a slide, a hockey stop: the whole length of both skis ploughs a wall of it.

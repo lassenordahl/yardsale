@@ -1,5 +1,6 @@
 using System;
 using System.Collections;
+using System.Collections.Generic;
 using System.Threading.Tasks;
 using Ski.Sim;
 using Ski.Sim.Mountain;
@@ -88,17 +89,18 @@ namespace Ski.Game
             GroundShading.Follow(Session); // M8 ground: the powder map, and the skier for the uphill chevrons
             Session.RestoreBeacon(SkiPrefs.LoadBeacon(Seed));
             Session.OnBeaconChanged += b => SkiPrefs.SaveBeacon(Seed, b);
-            Chase = new ChaseCam(SkiPrefs.LoadCamera());
+            Chase = new ChaseCam(SkiPrefs.LoadCamera()) { Hill = Session };
             Session.OnDropped += () => Chase.Snap(Session.WorldPosition());
             rig = SkierView.Create(Session.Body, skiMeshes);
             Ragdoll = RagdollBody.Create(Session, rig);
-            beaconMark = BeaconMark();
+            Session.OnBeaconChanged += PutUpBeacon;
+            PutUpBeacon(Session.Beacon);
             hud = gameObject.AddComponent<SkiHud>();
             hud.Game = this;
             Session.OnNote += hud.Note;
             // Beyond the web game: bouncier gates, and a clock from the first gate to the finish line.
             if (Session.Gates != null) Session.Gates.Spring = GateSpring.Bouncy;
-            Race = new RaceClock(world.Courses, world.Runs);
+            Race = new RaceClock(world.AllCourses, world.AllRuns);
             hudRace = new HudRace(hud.TopLeft, Race, "G", MobileTier.Phone);
             Session.Drop("Summit");
             EffectsView.Attach(this, rig.transform); // M8-lights hook: spray, the skier's shadow, chevrons, N for night
@@ -115,17 +117,25 @@ namespace Ski.Game
             Chase.Snap(Session.WorldPosition());
         }
 
-        static Transform BeaconMark()
+        /// <summary>The sign that marks the skier's spot, made anew where it is left.</summary>
+        void PutUpBeacon(V3? at)
         {
-            var root = new GameObject("Beacon").transform;
-            var pole = SolidMaterials.Primitive(PrimitiveType.Cylinder, new Color(0.2f, 0.2f, 0.22f), "Pole", root);
-            pole.transform.localScale = new Vector3(0.05f, 1.1f, 0.05f);
-            pole.transform.localPosition = new Vector3(0, 1.1f, 0);
-            var flag = SolidMaterials.Primitive(PrimitiveType.Cube, new Color(1f, 0.42f, 0.1f), "Flag", root);
-            flag.transform.localScale = new Vector3(0.6f, 0.4f, 0.02f);
-            flag.transform.localPosition = new Vector3(0.3f, 2.0f, 0);
-            root.gameObject.SetActive(false);
-            return root;
+            if (beaconMark != null)
+            {
+                foreach (var f in beaconMark.GetComponentsInChildren<MeshFilter>(true)) Destroy(f.sharedMesh);
+                Destroy(beaconMark.gameObject);
+                beaconMark = null;
+            }
+            if (at is not { } b) return;
+            beaconMark = new GameObject("Beacon").transform;
+            const double M = Units.Metre;
+            var h = Session.Ground.DownhillHeadingAt(b.X, b.Z);
+            double dx = Math.Sin(h), dz = Math.Cos(h), x = b.X + dz * Ski.Sim.Paint.BeaconPaint.Aside * M, z = b.Z - dx * Ski.Sim.Paint.BeaconPaint.Aside * M;
+            var y = Session.Ground.SurfaceY(x, z);
+            var batch = new PaintedMeshes.Batch { Name = "Beacon sign" };
+            batch.Add(Ski.Sim.Paint.BeaconPaint.Paint(x, y, z, dx, dz));
+            PaintedMeshes.Spawn(beaconMark, PaintedMeshes.Upload(batch));
+            NightView.Create(beaconMark, new List<Ski.Sim.Paint.Lamp>(), new List<(double, double, double)> { (x, y + Ski.Sim.Paint.BeaconPaint.Lantern * M, z) }, new List<Ski.Sim.Look.NightLights.Lit>());
         }
 
         void Update()
@@ -137,10 +147,7 @@ namespace Ski.Game
             // The phone's menu (and its settings) stop the game: the skier, the ragdoll and the race clock wait.
             if (hud.Paused) return;
             if (Input is DeviceSkiInput device && TouchSkiInput.Present)
-            {
                 device.Touch.Touch.Airborne = !Session.S.Grounded && !Session.WipedOut;
-                Session.Controls.Buffer = SkiControls.PhoneBuffer;
-            }
             var held = Input.Held();
             Session.Frame(dt, held, Chase.Angle, Chase.Cam.Orbit);
             jump.Frame(Session, Chase);
@@ -149,6 +156,8 @@ namespace Ski.Game
             Race.Step(dt, Session.S.P.X * Units.Metre, Session.S.P.Z * Units.Metre);
             hudRace.Update();
             rig.Lead = Session.ViewLead();
+            rig.Plant = Session.WipedOut || Session.S.PlantT <= 0 ? 0 : System.Math.Sin(System.Math.PI * (1 - Session.S.PlantT / Rider.PlantFor));
+            rig.PlantSide = Session.S.PlantSide;
             Mountain.Resort?.Fold(Session.Gates);
             if (Input is ScriptedSkiInput scripted) scripted.Frame++;
             Frames++;
@@ -199,9 +208,6 @@ namespace Ski.Game
             Mountain.Focus = SceneUnits.Point(wp.X, wp.Y, wp.Z);
             Mountain.Radius = Chase.StreamRadius;
             rig.SetSki(Session.Rider.Ski.Id);
-            beaconMark.gameObject.SetActive(Session.Beacon != null);
-            if (Session.Beacon is { } b)
-                beaconMark.position = SceneUnits.Point(b.X, Session.Ground.SurfaceY(b.X, b.Z), b.Z);
         }
 
         public void SaveCamera() => SkiPrefs.SaveCamera(Chase.Cam);

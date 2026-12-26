@@ -223,7 +223,14 @@ namespace Ski.Sim.Pose
                 J[Skeleton.RAnkle].Y += Clamp(footLift(false, J[Skeleton.RAnkle]), -0.45, 0.5);
             }
 
-            var squat = s.Grounded ? Clamp((s.Load - 1) * 0.1, -0.03, 0.22) * (s.Legs != 0 ? .4 : 1) - s.Legs + 0.2 * s.Charge : -0.1 * s.Spring;
+            if (s.FirstOff != 0)
+            {
+                // One foot has pushed off: its ski comes up and across, over the one still standing.
+                var free = s.FirstOff > 0 ? Skeleton.LAnkle : Skeleton.RAnkle;
+                J[free] = new Vec(J[free].X * .35, J[free].Y + .26, J[free].Z + .16);
+            }
+            // The legs reach down for a landing.
+            var squat = s.Grounded ? Clamp((s.Load - 1) * 0.1, -0.03, 0.22) * (s.Legs != 0 ? .4 : 1) - s.Legs + 0.2 * s.Charge : -0.1 * Math.Max(s.Spring, s.Landing);
             var back = -0.16 * s.Backseat;
             foreach (var k in Upper) { J[k].Y -= squat; J[k].Z += back; }
 
@@ -236,6 +243,13 @@ namespace Ski.Sim.Pose
             // Wound up, the arms are drawn back behind the hips; let go, they are flung out and up: what shows from above.
             if (s.Charge > 0) { Arm(true, new Vec(.45, -.35, -.85), .85 * Smooth(0, .8, s.Charge)); Arm(false, new Vec(-.45, -.35, -.85), .85 * Smooth(0, .8, s.Charge)); }
             else if (s.Spring > .02) { Arm(true, new Vec(.8, .6, .15), Smooth(0, .6, s.Spring)); Arm(false, new Vec(-.8, .6, .15), Smooth(0, .6, s.Spring)); }
+            else if (s.PlantT > 0)
+            {
+                // Reaching out ahead to plant the pole, then past it.
+                double t = 1 - s.PlantT / Rider.PlantFor, by = .9 * Math.Sin(Math.PI * Clamp(t, 0, 1)), at = -s.PlantSide;
+                Arm(at > 0, new Vec(.42 * at, -.32, .85 - .7 * t), by);
+            }
+            else if (s.Landing > .05) { Arm(true, new Vec(.75, .1, .45), .8 * s.Landing); Arm(false, new Vec(-.75, .1, .45), .8 * s.Landing); }
             else if (Racing && !s.Grounded && Math.Abs(s.SpinRate) > .5)
             {
                 // A spin is led by the shoulders: one arm swung back, the other brought across.

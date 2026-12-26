@@ -12,6 +12,8 @@ namespace Ski.Sim.World
         public bool Park;
         /// <summary>How many times ramps.mjs's kicker this one is, every way (<see cref="Ramps.Bigger"/> in the game; 1: the web's).</summary>
         public double Size = 1;
+        /// <summary>Playtest 15 ("they don't have as much of a swing up as I want"): the deck sweeps up to a lip that points at the sky, <see cref="Ramps.Up"/>. Not in ramps.mjs.</summary>
+        public bool Swing;
     }
 
     /// <summary>ramps.mjs: park-sized kickers built into the slope, and the deck the skier rides.</summary>
@@ -36,14 +38,22 @@ namespace Ski.Sim.World
 
         public static double Kick(double grade) => grade + .22 - .25 * JsMath.Max(0, grade - .4);
 
+        /// <summary>How much longer a swinging deck is: room to bend you round.</summary>
+        const double Sweep = 1.25;
+        /// <summary>How steeply the lip of a swinging deck points up, over level (rise by run): some 24 degrees, less where the hill is too steep for a deck that tall.</summary>
+        public static double Up(double grade) => .48 - .35 * JsMath.Max(0, grade - .5);
+        /// <summary>The site as the game builds it: bigger, and swinging.</summary>
+        public static RampSite Built(RampSite site) { site.Size = Bigger; site.Swing = true; return site; }
+
         public struct Deck { public double Y, Blend, Lane; }
 
         /// <summary>The deck at s down the fall line from the lip, q across, over ground.</summary>
         public static Deck DeckOf(RampSite site, double s, double q, double ground)
         {
             var size = site.Size;
-            var t = JsMath.Min(1, JsMath.Max(0, 1 + s / (Length * size)));
-            var rise = Length * size * Kick(site.LipGrade ?? site.Grade) * .5 * t * t;
+            double grade = site.LipGrade ?? site.Grade, length = Length * size * (site.Swing ? Sweep : 1);
+            var t = JsMath.Min(1, JsMath.Max(0, 1 + s / length));
+            var rise = length * (site.Swing ? grade + Up(grade) : Kick(grade)) * .5 * t * t;
             var face = Bed(site, s) + rise;
             var back = Ease(1 - s / (Apron * size));
             var margin = Width * size / 2 - .024 * K * (1 - back) - .01 * K * (1 - t) + .002 * K * Math.Sin(58 / K * s + 60 / K * q);

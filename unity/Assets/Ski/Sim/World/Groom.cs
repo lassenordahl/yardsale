@@ -20,6 +20,8 @@ namespace Ski.Sim.World
         public (double x, double z)[] Points;
         readonly CatmullRom curve;
         internal RunAt[] stations;
+        /// <summary>What course is set down it below the resort (<see cref="Races"/>); null: the web's, by its number.</summary>
+        public RacePlan Race;
         /// <summary>Park runs (park.mjs) carry their plan here.</summary>
         public object Tag;
 

@@ -79,16 +79,18 @@ Shader "Ski/Ground"
                 {
                     // Powder caught on the flatter tops of the rock itself.
                     float dusting = smoothstep(.8, .95, rockN.y + .15 * (noise2(p.xz * 21.) - .5)) * (1. - steep);
-                    float3 rock = rockFace(p, rockN, hollow, Ld) * (1. - .3 * terrainShade);
+                    float ledge;
+                    float3 rock = rockFace(p, rockN, hollow, Ld, ledge) * (1. - .3 * terrainShade);
                     float3 rocky = rock * (1. - .4 * under * clamp(facing + .25, 0., 1.));
-                    rocky = lerp(rocky, base, dusting * .8);
+                    rocky = lerp(rocky, base, max(dusting * .8, ledge));
                     base = lerp(base, rocky, bare * .96);
                 }
                 if (p.z < -30.56 && frost == 0.)
                 {
                     float patchWeight = smoothstep(30.58, 31.23, -p.z) * smoothstep(-37.8, -36.85, p.z) * (1. - smoothstep(2.50, 3.35, abs(p.x - 4.5)));
                     float exposed = 1. - smoothstep(.001, .036, cover);
-                    float3 cliff = rockFace(p, normalize(lerp(N, faceN, .5)), hollow, Ld);
+                    float ledges;
+                    float3 cliff = rockFace(p, normalize(lerp(N, faceN, .5)), hollow, Ld, ledges);
                     float snowLight = smoothstep(-.52, .94, dot(N, Ld));
                     float3 powder = lerp(float3(.38, .56, .79), float3(.994, .981, .945), snowLight * (1. - .38 * hollow));
                     base = lerp(base, lerp(powder, cliff, exposed), patchWeight);

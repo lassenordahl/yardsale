@@ -59,12 +59,20 @@ namespace Ski.Sim.Ride
         /// <summary>How quickly the skier answers a pull in the air (s; playtest 14; 0: the web's). Let go, they square up to the
         /// flight by themselves, on round the way they were turning if there is the time.</summary>
         public double AirHand;
+        /// <summary>How long before the snow a skier being turned by hand is let go to square up for it (s; playtest 15).</summary>
+        public double LandReady;
         /// <summary>A jump's gravity against the air's (a kicker's is as it was): with <see cref="PopGain"/>, off the snow faster and as long up there.</summary>
         public double PopPull = 1;
         /// <summary>How much harder than the web's a landing may be before it goes wrong: the jumps are that much higher.</summary>
         public double SoftLanding = 1;
         /// <summary>The deepest the skis ride under the snow (m; 0: as deep as it is): over it, the skier went out of sight in a turn.</summary>
         public double SinkMost;
+        /// <summary>Deep snow gives a turn back (playtest 15; 0: only the web's small rise): turns linked in time, one as long as the last, build
+        /// <see cref="RiderState.Rhythm"/>, and each change of edge then throws the skier up out of the snow and on down the hill, as far as the
+        /// ski is made for it (<see cref="SkiRide.Rebound"/>). It scales the push along.</summary>
+        public double Bounce;
+        /// <summary>How much more a carve held clean on packed snow drives the skis on than one just begun.</summary>
+        public double CleanDrive;
         /// <summary>The race ski's hook damping and quick release (<see cref="SkiRide.Hook"/>).</summary>
         public bool RaceHook;
 
@@ -77,8 +85,8 @@ namespace Ski.Sim.Ride
             PowderGain = 1.3, PowderDragGain = 0.76, SinkMost = .42, FloatGain = 0.9, PowderBlend = 4,
             // Playtest 11: "going a little too fast, 90% is what I need", and a turn that starts when the thumb lands.
             Pace = .9, Bite = 4, DriveGain = .75,
-            PopGain = 1.95, PopPull = 1.3, AirHand = .07, SoftLanding = 1.25, SpinRoom = 1.25, ChargeTime = 1.45, ChargeGain = 1.3,
-            Legs = 9, Span = 1.9, AbsorbGain = 1.6,
+            PopGain = 1.95, PopPull = 1.3, AirHand = .045, LandReady = .42, SoftLanding = 1.25, SpinRoom = 1.25, ChargeTime = 1.45, ChargeGain = 1.3,
+            Legs = 9, Span = 2.3, AbsorbGain = 1.9, Bounce = 5, CleanDrive = .5,
         };
 
         /// <summary>The feel the rider rides: <paramref name="from"/> (what the feel panel edits) paced, into

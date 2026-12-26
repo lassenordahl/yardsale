@@ -256,7 +256,7 @@ namespace Ski.Game
         static readonly Dictionary<string, Material> pictures = new();
 
         /// <summary>Quads showing a picture from Resources/Textures (uv 0..1 across each), unlit, both sides.</summary>
-        static void Pictures(Transform parent, string texture, string name, List<double[]> quads)
+        internal static void Pictures(Transform parent, string texture, string name, List<double[]> quads)
         {
             if (quads.Count == 0) return;
             var pos = new List<float>();
@@ -284,6 +284,14 @@ namespace Ski.Game
                 material.SetTexture("_MainTex", picture);
             }
             MountainMesh.Spawn(parent, MountainMesh.Build(name, pos, idx, uv, normals: false), material);
+        }
+
+        /// <summary>A race course put up somewhere below the resort: its poles give way as the resort's own do.</summary>
+        internal void AddCourse(RaceCourse course, Transform parent, PaintedMeshes.Batch batch)
+        {
+            var mesh = PaintedMeshes.Upload(batch, dynamic: true);
+            PaintedMeshes.Spawn(parent, mesh);
+            courses[course] = (mesh, batch.Vertices.ToArray());
         }
 
         /// <summary>gates.mjs draw: the courses whose poles moved, rewritten from the sim's folded positions.</summary>

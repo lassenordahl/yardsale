@@ -37,8 +37,11 @@ Shader "Ski/Canopy"
         // b.w: the blend toward the far level, plus two for every 255th of its foliage left (none: all of it).
         float Blend(Tree t) { return t.b.w - 2. * floor(t.b.w * .5); }
         float Left(Tree t) { float k = floor(t.b.w * .5); return k > 0. ? k / 255. : 1.; }
-        // Is this vertex another material's to draw? Bark stays with the solid trees.
-        bool Elsewhere(Tree t, float4 extra) { return t.b.w >= 2. && (extra.z >= 6.) == (_Fading > .5); }
+        // Is this vertex another material's to draw? A see-through tree's foliage is the fading one's.
+        bool Elsewhere(Tree t, float4 extra) { return t.b.w >= 2. && extra.z < 6. && _Fading < .5; }
+        // Its trunk is both's: the stump stays solid, to steer by, and all above it goes with the leaves, or a bare pole is left
+        // standing across the skier. Below zero is not this material's.
+        float Stump(Tree t, float4 extra, float3 local) { return t.b.w < 2. || extra.z < 6. ? 1. : (_Fading > .5 ? local.y - .15 : .15 - local.y); }
         // Every tree leans a little and is fuller on one side, by where it stands: nothing at the trunk's foot.
         float3 TreeSway(Tree t, float3 p)
         {
@@ -73,16 +76,17 @@ Shader "Ski/Canopy"
             #pragma vertex vert
             #pragma fragment frag
             #pragma target 4.5
-            struct Cut { float4 positionCS : SV_POSITION; float4 extra : TEXCOORD0; };
+            struct Cut { float4 positionCS : SV_POSITION; float4 extra : TEXCOORD0; float stump : TEXCOORD1; };
             Cut vert(Attributes v)
             {
                 Tree t = _Trees[v.id];
                 float c, s;
-                Cut o; o.positionCS = TransformWorldToHClip(ToScene(Place(t, Local(t, v), c, s))); o.extra = v.extra;
+                float3 local = Local(t, v);
+                Cut o; o.positionCS = TransformWorldToHClip(ToScene(Place(t, local, c, s))); o.extra = v.extra; o.stump = Stump(t, v.extra, local);
                 if (Elsewhere(t, v.extra)) o.positionCS = float4(0, 0, 0, 1);
                 return o;
             }
-            half4 frag(Cut i) : SV_Target { TreeCut(i.extra); return 0; }
+            half4 frag(Cut i) : SV_Target { clip(i.stump); TreeCut(i.extra); return 0; }
             ENDHLSL
         }
         Pass
@@ -94,7 +98,7 @@ Shader "Ski/Canopy"
             #pragma vertex vert
             #pragma fragment frag
             #pragma target 4.5
-            struct Varyings { float4 positionCS : SV_POSITION; float3 wash : TEXCOORD0; float3 n : TEXCOORD1; float3 p : TEXCOORD2; float lit : TEXCOORD3; float3 world : TEXCOORD4; float4 extra : TEXCOORD5; nointerpolation float left : TEXCOORD6; };
+            struct Varyings { float4 positionCS : SV_POSITION; float3 wash : TEXCOORD0; float3 n : TEXCOORD1; float3 p : TEXCOORD2; float lit : TEXCOORD3; float3 world : TEXCOORD4; float4 extra : TEXCOORD5; nointerpolation float left : TEXCOORD6; float stump : TEXCOORD7; };
 
             float3 Paint(Varyings i)
             {
@@ -164,11 +168,12 @@ Shader "Ski/Canopy"
                 o.world = world;
                 o.extra = v.extra;
                 o.left = Left(t);
+                o.stump = Stump(t, v.extra, local);
                 if (Elsewhere(t, v.extra)) o.positionCS = float4(0, 0, 0, 1);
                 return o;
             }
 
-            half4 frag(Varyings i) : SV_Target { return half4(Paint(i), i.left); }
+            half4 frag(Varyings i) : SV_Target { clip(i.stump); return half4(Paint(i), i.left); }
             ENDHLSL
         }
         Pass
@@ -208,16 +213,17 @@ Shader "Ski/Canopy"
             #pragma vertex vert
             #pragma fragment frag
             #pragma target 4.5
-            struct Cut { float4 positionCS : SV_POSITION; float4 extra : TEXCOORD0; };
+            struct Cut { float4 positionCS : SV_POSITION; float4 extra : TEXCOORD0; float stump : TEXCOORD1; };
             Cut vert(Attributes v)
             {
                 Tree t = _Trees[v.id];
                 float c, s;
-                Cut o; o.positionCS = TransformWorldToHClip(ToScene(Place(t, Local(t, v), c, s))); o.extra = v.extra;
+                float3 local = Local(t, v);
+                Cut o; o.positionCS = TransformWorldToHClip(ToScene(Place(t, local, c, s))); o.extra = v.extra; o.stump = Stump(t, v.extra, local);
                 if (Elsewhere(t, v.extra)) o.positionCS = float4(0, 0, 0, 1);
                 return o;
             }
-            half frag(Cut i) : SV_Target { TreeCut(i.extra); return 0; }
+            half frag(Cut i) : SV_Target { clip(i.stump); TreeCut(i.extra); return 0; }
             ENDHLSL
         }
     }

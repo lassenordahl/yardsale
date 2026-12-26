@@ -534,7 +534,12 @@ namespace Ski.Sim.World
             var trees = w.Trees ?? new List<Tree>();
             // Rank every site and heading on a coarse fit, then fit the best few finely until one is clear.
             var ranked = new List<(double score, double x, double z, double dx, double dz)>();
-            for (var cz = -reach; cz <= reach; cz += 1)
+            // Row by row, each on whichever core is free: this asks for the snow's height some millions of times.
+            var rows = new List<(double score, double x, double z, double dx, double dz)>[(int)Math.Floor(2 * reach) + 1];
+            System.Threading.Tasks.Parallel.For(0, rows.Length, row =>
+            {
+                var found = rows[row] = new List<(double score, double x, double z, double dx, double dz)>();
+                var cz = row - reach;
                 for (var cx = -reach; cx <= reach; cx += 1)
                 {
                     var r = JsMath.Hypot(cx, cz);
@@ -548,38 +553,52 @@ namespace Ski.Sim.World
                     {
                         double heading = fall + turn * DEG, dx = Math.Sin(heading), dz = Math.Cos(heading), half = LengthM / 2 * M;
                         if (Suits(surface, cx - dx * half, cz - dz * half, dx, dz, most, 10) is { } p)
-                            ranked.Add((p.score, cx - dx * half, cz - dz * half, dx, dz));
+                            found.Add((p.score, cx - dx * half, cz - dz * half, dx, dz));
                     }
                 }
+            });
+            foreach (var row in rows) ranked.AddRange(row);
             ranked.Sort((a, b) => a.score != b.score ? a.score.CompareTo(b.score) : a.x != b.x ? a.x.CompareTo(b.x) : a.z.CompareTo(b.z));
             // Of the first few dozen clear sites, the one whose banks are gentlest on a fine fit, each run out as far as
             // the snow round it is open.
-            (double steep, int at) best = (double.PositiveInfinity, -1);
-            for (int i = 0, clear = 0; i < ranked.Count && clear < 40; i++)
-            {
+            var open = new List<(double score, double x, double z, double dx, double dz)>();
+            for (var i = 0; i < ranked.Count && open.Count < 40; i++)
                 // As ranked, or a few metres to one side, out of a tree's way.
-                var c = ranked[i];
-                var open = false;
-                for (var k = 0; k < 9 && !open; k++)
+                for (var k = 0; k < 9; k++)
                 {
-                    var beside = (c.score, x: ranked[i].x + (k == 0 ? 0 : (k - 1) % 3 - 1) * .5, z: ranked[i].z + (k == 0 ? 0 : (k - 1) / 3 - 1) * .5, c.dx, c.dz);
-                    if (open = Clear(w, new Superpipe(beside.x, beside.z, beside.dx, beside.dz, 0, PitchMinDeg * DEG, null), trees)) c = beside;
+                    var c = ranked[i];
+                    if (k > 0) { c.x += ((k - 1) % 3 - 1) * .5; c.z += ((k - 1) / 3 - 1) * .5; }
+                    if (!Clear(w, new Superpipe(c.x, c.z, c.dx, c.dz, 0, PitchMinDeg * DEG, null), trees)) continue;
+                    open.Add(c);
+                    break;
                 }
-                if (!open) continue;
-                ranked[i] = c;
-                clear++;
-                if (Suits(surface, c.x, c.z, c.dx, c.dz, most, 4) is not { pipe: var p }) continue;
-                if (Buries(w, p, surface)) continue;
+            // How steep its banks come out there, on a fine fit; infinite where it does not go. Dear, and each on its own: on every core.
+            double Banks((double score, double x, double z, double dx, double dz) c)
+            {
+                if (Suits(surface, c.x, c.z, c.dx, c.dz, most, 4) is not { pipe: var p } || Buries(w, p, surface)) return double.PositiveInfinity;
                 p.Widen((x, z) => Taken(w, p, surface, x, z, trees));
-                var steep = p.Steepest(surface) + .02 * p.Astray(surface) + .15 * p.Proud(surface) + .1 * Math.Max(0, p.Pitch / DEG - 30);
-                if (steep < best.steep) best = (steep, i);
+                return p.Steepest(surface) + .02 * p.Astray(surface) + .15 * p.Proud(surface) + .1 * Math.Max(0, p.Pitch / DEG - 30);
             }
-            if (best.at < 0) return null;
+            double[] All(List<(double score, double x, double z, double dx, double dz)> sites)
+            {
+                var steep = new double[sites.Count];
+                System.Threading.Tasks.Parallel.For(0, steep.Length, i => steep[i] = Banks(sites[i]));
+                return steep;
+            }
+            var least = double.PositiveInfinity;
+            (double score, double x, double z, double dx, double dz) site = default;
+            void Best(List<(double score, double x, double z, double dx, double dz)> sites)
+            {
+                var steep = All(sites);
+                for (var i = 0; i < steep.Length; i++) if (steep[i] < least) (least, site) = (steep[i], sites[i]);
+            }
+            Best(open);
+            if (double.IsPositiveInfinity(least)) return null;
             // Then nudged about, a few metres and degrees, to where its banks come out gentlest.
-            var site = ranked[best.at];
             for (var step = .5; step > .1; step /= 2)
             {
                 var from = site;
+                var round = new List<(double score, double x, double z, double dx, double dz)>();
                 for (var turn = -1; turn <= 1; turn++)
                     for (var i = -1; i <= 1; i++)
                         for (var j = -1; j <= 1; j++)
@@ -587,13 +606,9 @@ namespace Ski.Sim.World
                             if (turn == 0 && i == 0 && j == 0) continue;
                             double a = turn * step * 8 * DEG, dx = from.dx * Math.Cos(a) + from.dz * Math.Sin(a), dz = from.dz * Math.Cos(a) - from.dx * Math.Sin(a);
                             double x = from.x + i * step, z = from.z + j * step;
-                            if (!Clear(w, new Superpipe(x, z, dx, dz, 0, PitchMinDeg * DEG, null), trees)) continue;
-                            if (Suits(surface, x, z, dx, dz, most, 4) is not { pipe: var p, score: var score }) continue;
-                            if (Buries(w, p, surface)) continue;
-                            p.Widen((px, pz) => Taken(w, p, surface, px, pz, trees));
-                            var steep = p.Steepest(surface) + .02 * p.Astray(surface) + .15 * p.Proud(surface) + .1 * Math.Max(0, p.Pitch / DEG - 30);
-                            if (steep < best.steep) (best.steep, site) = (steep, (score, x, z, dx, dz));
+                            if (Clear(w, new Superpipe(x, z, dx, dz, 0, PitchMinDeg * DEG, null), trees)) round.Add((0, x, z, dx, dz));
                         }
+                Best(round);
             }
             var pipe = Fit(surface, site.x, site.z, site.dx, site.dz, out _, 1);
             pipe.Widen((x, z) => Taken(w, pipe, surface, x, z, trees));

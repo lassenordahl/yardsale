@@ -6,7 +6,7 @@ namespace Ski.Sim.Ride
     /// </summary>
     public sealed class RideEvent
     {
-        public const string Crash = "crash", Brush = "brush", Takeoff = "takeoff", Pop = "pop", Land = "land", Pole = "pole";
+        public const string Crash = "crash", Brush = "brush", Takeoff = "takeoff", Pop = "pop", Land = "land", Pole = "pole", Plant = "plant", Rebound = "rebound";
 
         public string Type;
         /// <summary>crash: why. land: how (Quality).</summary>

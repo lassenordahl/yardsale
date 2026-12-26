@@ -60,16 +60,17 @@ namespace Ski.Sim.Mountain
         };
         const double CrownBearing = -43;
         /// <summary>What is seen of it: horns and notches from end to end, all of a height, so that no one of them is the mountain's point.</summary>
-        static readonly (double t, double off, double y)[] Horns =
+        public static readonly (double t, double off, double y)[] Horns =
         {
             (-27, 2.6, -4), (-23.4, 1.6, 2.4), (-20.6, -.2, .9), (-16.4, -1.4, 4.3), (-13.4, .3, 2.0), (-9.8, .9, 4.9), (-7.6, -.3, 3.4), (-5.0, 1.0, 5.0), (0, 0, 3.3),
             (4.4, .9, 5.2), (6.6, 2.0, 3.5), (9.8, 1.4, 5.5), (13.0, -.8, 2.3), (16.6, -1.8, 4.6), (19.2, -.6, 2.6), (22.4, .6, 3.4), (27, -.4, -4),
         };
 
         /// <summary>Where (x, z) is by the summit's crest: along it from the start saddle, off it (below 0 the bowl's side), and how far from its line.</summary>
+        static readonly double CrownCos = Math.Cos(CrownBearing * Math.PI / 180), CrownSin = Math.Sin(CrownBearing * Math.PI / 180);
         public static (double t, double off, double d) OnCrest(double x, double z)
         {
-            double c = Math.Cos(CrownBearing * Math.PI / 180), n = Math.Sin(CrownBearing * Math.PI / 180), t = x * c + z * n, off = z * c - x * n, best = double.PositiveInfinity;
+            double c = CrownCos, n = CrownSin, t = x * c + z * n, off = z * c - x * n, best = double.PositiveInfinity;
             for (var k = 0; k + 1 < Horns.Length; k++)
             {
                 var (a, b) = (Horns[k], Horns[k + 1]);

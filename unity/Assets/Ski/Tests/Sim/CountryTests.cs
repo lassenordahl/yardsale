@@ -153,7 +153,7 @@ namespace Ski.Tests.Sim
                 checkedAt++;
             }
             Assert.That(checkedAt, Is.GreaterThan(2));
-            Assert.That(worst / M, Is.LessThan(.02), "metres");
+            Assert.That(worst / M, Is.LessThan(.04), "metres: under the skis the land is curved through points half a metre apart");
             // Rock is rock to the skis, and only where the shape has it.
             var peak = Country.Places.Find(p => p.Kind == PlaceKind.Peak);
             var bare = 0;

@@ -34,6 +34,17 @@ namespace Ski.Sim.Ride
         public double Hard, AirLean, AirReach;
         /// <summary>The turn's push on the legs, 0..1, as it builds while an edge holds (playtest 14): what the hand feels.</summary>
         public double Press;
+        /// <summary>Turns in deep snow (playtest 15): how well they are linked, 0 to 1; how far (m) the last rebound has the skis over the snow they
+        /// ride in, and its speed; how long this turn has gone on (s), how hard it has been pressed (0..1) and how long the one before was.</summary>
+        public double Rhythm, Hop, HopV, TurnT, TurnLoad, LastTurn;
+        /// <summary>A pole planted for a turn: seconds left of it, and the hand (+1 the skier's right).</summary>
+        public double PlantT, PlantSide;
+        /// <summary>How long and well an edge has held clean on packed snow, 0 to 1.</summary>
+        public double Clean;
+        /// <summary>One leg has pushed off and the other (+1 the skier's right) still stands (playtest 15).</summary>
+        public double FirstOff;
+        /// <summary>In the air, 0..1: the snow is nearly there.</summary>
+        public double Landing;
         /// <summary>In the air off a jump, not a kicker or a drop.</summary>
         public bool Jumped;
         public double Backseat, CrouchTime, RockT, PoleT, Poling, SpinMomentum, SpinGoal;

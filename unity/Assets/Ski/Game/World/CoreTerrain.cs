@@ -146,7 +146,8 @@ namespace Ski.Game
             world.Country = planning.Result;
             world.Country.Starts(world);
             Survey = new SkierGround(world, coreAxis, new Ski.Sim.World.Groves(), Powder);
-            Debug.Log($"[Ski] Country: {world.Country.Places.Count} places, {world.Country.Trails.List.Count - 1} trails and {world.Country.Lifts.Count} lifts.");
+            world.Country.SetCourses(Survey.Bare);
+            Debug.Log($"[Ski] Country: {world.Country.Places.Count} places, {world.Country.Trails.List.Count - 1} trails, {world.Country.Courses.Count} race courses and {world.Country.Lifts.Count} lifts.");
             var resort = ResortBuild.Build(world);
             PrepareMs = (DateTime.UtcNow - started).TotalMilliseconds;
             Debug.Log($"[Ski] Core seed {seed}: terrain {RegenerateMs + (generated - started).TotalMilliseconds:0} ms, world {(prepared - generated).TotalMilliseconds:0} ms, " +

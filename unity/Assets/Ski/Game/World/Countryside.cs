@@ -87,6 +87,7 @@ namespace Ski.Game
                 Add(b.Sponsor.Solid.Named("Sponsor cans"), true);
             }
             b.Grid = SolidGrid.Build(solids, ground.Bare, .4 * M, 1.7 * M, columns);
+            ground.TrimCaches();
             return b;
         }
     }
@@ -116,6 +117,7 @@ namespace Ski.Game
             b.towers.Add(b.line.Mesh);
             b.chair.Add(b.line.Chair, local: true);
             b.grid = SolidGrid.Build(new List<(Painted, bool)> { (b.line.Mesh, false) }, ground.Bare, .4 * Units.Metre, 1.7 * Units.Metre);
+            ground.TrimCaches();
             LiftPoint a = route[0], c = route[route.Count - 1];
             (b.from, b.to) = (a, c);
             (b.x, b.z, b.reach) = ((a.X + c.X) / 2, (a.Z + c.Z) / 2, JsMath.Hypot(a.X - c.X, a.Z - c.Z) / 2 + 1);
@@ -140,6 +142,7 @@ namespace Ski.Game
     {
         const int Stretch = 14;
         readonly List<(PaintedMeshes.Batch batch, double x, double z, double reach)> built = new();
+        readonly List<(RaceCourse course, PaintedMeshes.Batch gates, PaintedMeshes.Batch finish, List<double[]> banners)> races = new();
         readonly PaintedMeshes.Batch[] models = new PaintedMeshes.Batch[Traffic.Models];
         Traffic traffic;
         GameObject[] shown;
@@ -170,21 +173,44 @@ namespace Ski.Game
                 if (t.Road) for (var k = 0; k + 1 < t.Line.Length; k += Stretch) Add(VillagePaint.Road(t, k, k + Stretch, Open), t, k, k + Stretch);
                 else Add(VillagePaint.Signs(new[] { t }, ground.Bare), t, 0, t.Line.Length - 1);
             }
+            // The race courses and where each ends; they are shown and hidden as the signs are.
+            foreach (var course in country.Courses)
+            {
+                var gates = new PaintedMeshes.Batch { Name = "Race course " + course.RunId };
+                gates.Add(course.Mesh);
+                var end = FinishPaint.Paint(new[] { course }, country.RaceRuns, ground.Bare);
+                var finish = new PaintedMeshes.Batch { Name = "Finish line " + course.RunId };
+                finish.Add(end.Mesh.Named("Finish line"));
+                w.races.Add((course, gates, finish, end.Banners));
+                double lx = 1e9, hx = -1e9, lz = 1e9, hz = -1e9;
+                foreach (var f in course.Feet) { lx = Math.Min(lx, f.X); hx = Math.Max(hx, f.X); lz = Math.Min(lz, f.Z); hz = Math.Max(hz, f.Z); }
+                w.built.Add((null, (lx + hx) / 2, (lz + hz) / 2, JsMath.Hypot(hx - lx, hz - lz) / 2 + 2));
+            }
             for (var k = 0; k < w.models.Length; k++) (w.models[k] = new PaintedMeshes.Batch { Name = "Car " + k }).Add(VillagePaint.DrivenCar(k), local: true);
+            ground.TrimCaches();
             return w;
         }
 
-        public void PutUp(Transform parent)
+        public void PutUp(Transform parent, Resort resort)
         {
             shown = new GameObject[built.Count];
+            var first = built.Count - races.Count;
             for (var k = 0; k < built.Count; k++)
             {
-                shown[k] = new GameObject(built[k].batch.Name);
+                shown[k] = new GameObject(k < first ? built[k].batch.Name : races[k - first].gates.Name);
                 shown[k].transform.SetParent(parent, false);
-                PaintedMeshes.Spawn(shown[k].transform, PaintedMeshes.Upload(built[k].batch));
+                if (k < first) PaintedMeshes.Spawn(shown[k].transform, PaintedMeshes.Upload(built[k].batch));
+                else
+                {
+                    var r = races[k - first];
+                    resort.AddCourse(r.course, shown[k].transform, r.gates);
+                    PaintedMeshes.Spawn(shown[k].transform, PaintedMeshes.Upload(r.finish));
+                    Resort.Pictures(shown[k].transform, "FinishBanner", "Finish banner", r.banners);
+                }
                 shown[k].SetActive(false);
                 built[k] = (null, built[k].x, built[k].z, built[k].reach); // uploaded: let its lists go
             }
+            races.Clear();
             cars = new Mesh[models.Length];
             at = new Matrix4x4[models.Length][];
             count = new int[models.Length];
@@ -287,7 +313,7 @@ namespace Ski.Game
             if (laying != null && laying.IsCompleted)
             {
                 if (laying.IsFaulted) Debug.LogError("[Ski] The roads failed: " + laying.Exception?.GetBaseException());
-                else (wayside = laying.Result).PutUp(transform);
+                else (wayside = laying.Result).PutUp(transform, mountain.Resort);
                 laying = null;
             }
             for (var k = 0; k < up.Count; k++) up[k].Show(x, z, mountain.Radius);

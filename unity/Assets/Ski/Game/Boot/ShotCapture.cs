@@ -100,7 +100,7 @@ namespace Ski.Game
                 ((ScriptedSkiInput)game.Input).Script = f => f >= slideAt ? new Ski.Sim.Play.HeldKeys { Shift = true, Left = true } : turns(f);
             }
             var start = Time.realtimeSinceStartup;
-            while (!game.Ready && Time.realtimeSinceStartup - start < 60) yield return null;
+            while (!game.Ready && Time.realtimeSinceStartup - start < 200) yield return null;
             // Closer than the web's default chase (11 units) so the skier is more than a speck.
             // -ski-cam-dist (mountain units), -ski-cam-tilt, -ski-cam-orbit (degrees) and -ski-frames move it for close looks.
             if (game.Ready)
@@ -139,7 +139,7 @@ namespace Ski.Game
             game.FixedDt = 1e-9; // hold the skier still while the picture catches up
             game.Input = new ScriptedSkiInput();
             start = Time.realtimeSinceStartup;
-            while (!(game.Mountain.TilesReady && game.SharedSettled) && Time.realtimeSinceStartup - start < 60) yield return null;
+            while (!(game.Mountain.TilesReady && game.SharedSettled) && Time.realtimeSinceStartup - start < 200) yield return null;
             var s = game.Session;
             Debug.Log($"[Ski] Mid-run shot: {s.S.Speed:0.0} m/s, {s.SnowType()}, {s.DistanceM:0} m, wiped out {s.WipedOut}, {game.Mountain.Tiles.Live} tiles, spray {s.Spray?.Spray.Count ?? -1} in the air.");
             if (s.WipedOut)
@@ -218,7 +218,7 @@ namespace Ski.Game
             camera.transform.position = target + new Vector3(0, distance * Mathf.Sin(tilt), -distance * Mathf.Cos(tilt));
             camera.transform.LookAt(target);
             var start = Time.realtimeSinceStartup;
-            while (!mountain.TilesReady && Time.realtimeSinceStartup - start < 60) yield return null;
+            while (!mountain.TilesReady && Time.realtimeSinceStartup - start < 200) yield return null;
             for (var i = 0; i < 30; i++) yield return null; // the forest and resort come up the frame after the core
             Debug.Log($"[Ski] Landmark shot: {name} at ({x:0.00}, {z:0.00}).");
         }

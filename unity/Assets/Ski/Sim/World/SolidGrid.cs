@@ -13,7 +13,8 @@ namespace Ski.Sim.World
     /// </summary>
     public sealed class SolidGrid : ISolids
     {
-        public sealed class Cell { public double Lo, Hi, X, Z; public bool Soft, Rock; }
+        // A value and not an object: there are hundreds of thousands, and the garbage collector would follow every one.
+        public struct Cell { public double Lo, Hi, X, Z; public bool Soft, Rock; }
 
         readonly Dictionary<long, Cell> cells = new();
         public readonly double Size, Body;
@@ -38,6 +39,7 @@ namespace Ski.Sim.World
                     if (y < c.Lo) c.Lo = y;
                     if (y > c.Hi) c.Hi = y;
                     if (!soft) c.Soft = false;
+                    g.cells[k] = c;
                 }
             }
             foreach (var (mesh, soft) in objects)
@@ -73,21 +75,22 @@ namespace Ski.Sim.World
                             if (!Inside(col.Ring, cx, cz)) continue;
                             var k = Key(ix, iz);
                             var ground = groundAt(cx, cz);
-                            if (!g.cells.TryGetValue(k, out var c)) g.cells[k] = c = new Cell { Lo = ground, Hi = col.Top };
+                            if (!g.cells.TryGetValue(k, out var c)) c = new Cell { Lo = ground, Hi = col.Top };
                             else { c.Lo = Math.Min(c.Lo, ground); c.Hi = Math.Max(c.Hi, col.Top); c.Soft = false; }
                             c.Rock = true;
+                            g.cells[k] = c;
                         }
                 }
             // Keep what stands in the way of a body: taller than a shin, and not wholly overhead.
             var drop = new List<long>();
-            foreach (var pair in g.cells)
+            foreach (var pair in new List<KeyValuePair<long, Cell>>(g.cells))
             {
                 var k = pair.Key;
                 long ix = k / 65536 - 32768, iz = k % 65536 - 32768;
                 var s = pair.Value;
                 var ground = groundAt((ix + .5) * cell, (iz + .5) * cell);
                 if (s.Hi - ground < body * .18 || s.Lo - ground > body * 1.1) drop.Add(k);
-                else { s.X = (ix + .5) * cell; s.Z = (iz + .5) * cell; s.Lo = Math.Min(s.Lo, ground); }
+                else { s.X = (ix + .5) * cell; s.Z = (iz + .5) * cell; s.Lo = Math.Min(s.Lo, ground); g.cells[k] = s; }
             }
             foreach (var k in drop) g.cells.Remove(k);
             return g;
@@ -134,23 +137,33 @@ namespace Ski.Sim.World
             hit = default;
             var reach = (long)Math.Ceiling((r + Size * .5) / Size);
             long cx = (long)Math.Floor(x / Size), cz = (long)Math.Floor(z / Size);
-            Cell best = null;
+            Cell best = default;
+            var found = false;
             var bestD = double.PositiveInfinity;
             for (var dz = -reach; dz <= reach; dz++)
                 for (var dx = -reach; dx <= reach; dx++)
                 {
                     if (!cells.TryGetValue(Key(cx + dx, cz + dz), out var s) || y > s.Hi || y + Body < s.Lo) continue;
                     var d = JsMath.Hypot(x - s.X, z - s.Z);
-                    if (d < r + Size * .5 && d < bestD) { best = s; bestD = d; }
+                    if (d < r + Size * .5 && d < bestD) { best = s; bestD = d; found = true; }
                 }
-            if (best == null) return false;
+            if (!found) return false;
             var dd = bestD == 0 ? 1 : bestD;
             hit = new BuiltHit { Top = best.Hi, Soft = best.Soft, Rock = best.Rock, Depth = r + Size * .5 - bestD, Nx = (x - best.X) / dd, Nz = (z - best.Z) / dd };
             return true;
         }
 
         /// <summary>near: solid (not soft) cells within range of (x, z), nearest first, at most max.</summary>
-        public List<Cell> Near(double x, double z, double range, int max)
+        public List<Cell> Near(double x, double z, double range, int max) => Near(x, z, range, max, others.ToArray());
+
+        /// <summary>The same on a worker: what is attached is read here and now, the thousands of cells there.</summary>
+        public System.Threading.Tasks.Task<List<Cell>> NearSoon(double x, double z, double range, int max)
+        {
+            var at = others.ToArray();
+            return System.Threading.Tasks.Task.Run(() => Near(x, z, range, max, at));
+        }
+
+        List<Cell> Near(double x, double z, double range, int max, (SolidGrid grid, double x, double z, double r)[] others)
         {
             var list = new List<Cell>();
             foreach (var s in cells.Values)

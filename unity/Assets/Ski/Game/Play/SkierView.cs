@@ -228,6 +228,8 @@ namespace Ski.Game
                 var fore = Norm(Sub(wrist, elbow));
                 // Carried swept back along the skier's sides, as they are at speed.
                 var dir = Norm(AddScaled(Add(Scale(fore, 0.15), down), ahead, -1.05));
+                // Planted: straight down into the snow, a little ahead.
+                if (Plant > 0 && (i == 0) == (PlantSide < 0)) dir = Norm(Add(Scale(dir, 1 - Plant), Scale(Norm(AddScaled(new V3(0, -1, 0), ahead, .3)), 1.6 * Plant)));
                 Place(poles[i], AddScaled(wrist, dir, -0.08), AddScaled(wrist, dir, PoleLength), PoleThick, PoleThick, shoulders);
 
                 // placeSkisFromJoints: the ski frame is (ahead, shin, right) at the base under the boot.
@@ -241,6 +243,8 @@ namespace Ski.Game
 
         /// <summary>While the ragdoll has them, the skis go where its ski bodies are, not under the boots.</summary>
         public bool SkisFree;
+        /// <summary>A pole going in for a turn (0..1), and the hand it is in (+1 the skier's right).</summary>
+        public double Plant, PlantSide;
 
         /// <summary>skier.mjs syncRagdoll: a ski at its body (rider metres), pointing along ahead with its top up.</summary>
         public void PlaceSki(int side, V3 at, V3 ahead, V3 up)

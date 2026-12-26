@@ -35,6 +35,9 @@ namespace Ski.Sim.World
         public List<(string name, double x, double z)> Stages = new();
         // --- Furnished (the second half of prepareWorld): what is painted and where it is lit ---
         public List<RaceCourse> Courses;
+        /// <summary>The resort's courses and the ones on the trails below it, and the runs all of them are on.</summary>
+        public List<RaceCourse> AllCourses { get { var all = new List<RaceCourse>(Courses ?? new List<RaceCourse>()); if (Country != null) all.AddRange(Country.Courses); return all; } }
+        public List<Run> AllRuns { get { var all = new List<Run>(Runs); if (Country != null) all.AddRange(Country.RaceRuns); return all; } }
         public List<Lamp> Lamps;
         public Painter Edging, Roping;
         public List<Rope> Ropes;
@@ -307,15 +310,17 @@ namespace Ski.Sim.World
         /// The rest of prepareWorld after the ramps: race courses, lamps and netting, rope lines round open
         /// water, the animal tracks and the landmarks. Painted in the web game's order, so every jitter matches.
         /// </summary>
-        public static void Furnish(WorldResult w)
+        public static void Furnish(WorldResult w, Action<string> mark = null)
         {
             // Beyond the web game: a rocky ridge for a summit, before anything is painted on the snow.
             w.Ridge = w.Ridges ? SummitCrags.Shape(w, w.Land) : SummitRidge.Shape(w); // the game's own land has its crest
             var surface = w.Surface;
             var runs = w.Runs;
             var ponds = w.Ponds;
+            mark?.Invoke("summit shaped");
             w.Courses = new List<RaceCourse>();
             for (var i = 0; i < Math.Min(2, runs.Count); i++) w.Courses.Add(RaceCourse.Build(surface, runs[i]));
+            mark?.Invoke("courses");
             var edging = new Painter(431);
             var roping = new Painter(432);
             w.Edging = edging;
@@ -383,6 +388,7 @@ namespace Ski.Sim.World
             w.Lamps = lamps;
             w.Ropes = new List<Rope>(roping.Ropes);
             // park.mjs buildPark's drawing (its own painters), and its rope lines among the ones to duck.
+            mark?.Invoke("lamps");
             w.ParkPaints = new List<ParkPaint>();
             if (w.Parks != null)
                 foreach (var park in w.Parks.List)
@@ -391,8 +397,10 @@ namespace Ski.Sim.World
                     w.ParkPaints.Add(paint);
                     w.Ropes.AddRange(paint.Soft.Ropes);
                 }
+            mark?.Invoke("parks painted");
             Placements.Blocked wild = (x, z, pad) => w.Excluded(x, z, pad + .05) || ponds.Inside(x, z, pad) || w.Cabins.Exists(c => JsMath.Hypot(x - c[0], z - c[1]) < .3 + pad);
             w.Tracks = AnimalTracks.Build(surface, w.Trees, wild, w.Seed);
+            mark?.Invoke("animal tracks");
             RampSite nearest = null;
             foreach (var r in w.Ramps) if (nearest == null || JsMath.Hypot(r.X, r.Z) < JsMath.Hypot(nearest.X, nearest.Z)) nearest = r;
             (double, double)? Of(RunAt? a) => a == null ? null : (a.Value.X, a.Value.Z);
@@ -413,7 +421,9 @@ namespace Ski.Sim.World
                 ["Pond"] = ponds.List.Count > 0 ? (ponds.List[0].X, ponds.List[0].Z) : null,
             };
             // Beyond the web game: a superpipe on the open slope that suits one best, dropped into from just above its top.
+            mark?.Invoke("landmarks");
             w.Pipe = Superpipe.Place(w);
+            mark?.Invoke("pipe placed");
             if (w.Pipe != null)
             {
                 // The pipe is the snow in its footprint: the ground goes under it (the world's surface reads the mesh).
@@ -421,8 +431,9 @@ namespace Ski.Sim.World
                 w.Landmarks["Pipe"] = w.Pipe.World(0, 3);
             }
             // Beyond the web game: every kicker bigger, and the parks' sponsor on all of it.
-            foreach (var r in w.Ramps) r.Size = Ramps.Bigger;
+            foreach (var r in w.Ramps) global::Ski.Sim.World.Ramps.Built(r);
             // Beyond the web game: loading areas and fences at the lift terminals, then cabins drifted in.
+            mark?.Invoke("pipe carved");
             w.LiftAreas = global::Ski.Sim.World.LiftAreas.Plan(w.Routes, (route, x, z, pad) => Built(w, x, z, pad) || NearOtherLift(w.Routes, route, x, z, pad), w.Trees, surface);
             // The bottom pads graded flat into both meshes (the drawn one and the bare one the surface reads), then painted.
             w.Drifts = new BuriedCabins.Drifts();
@@ -430,6 +441,7 @@ namespace Ski.Sim.World
             if (w.Bare != w.Mesh) global::Ski.Sim.World.LiftAreas.Grade(w.Bare, w.LiftAreas);
             w.LiftPaint = LiftAreaPaint.Paint(w.LiftAreas, surface);
             w.Ropes.AddRange(w.LiftPaint.Soft.Ropes);
+            mark?.Invoke("lift areas");
             w.Unburied = surface;
             w.Burials = BuriedCabins.Plan(w.Cabins, surface, w.Seed, (cabin, x, z, pad) =>
                 Built(w, x, z, pad, cabin) || w.NearLift(x, z, pad + .1) || global::Ski.Sim.World.LiftAreas.Covers(w.LiftAreas, x, z, pad + .05) ||
@@ -442,12 +454,15 @@ namespace Ski.Sim.World
                 BuriedCabins.Shape(w.Mesh, w.Burials, w.Drifts);
                 if (w.Bare != w.Mesh) BuriedCabins.Shape(w.Bare, w.Burials);
             }
+            mark?.Invoke("burials");
             w.Sponsor = SponsorPaint.Paint(w, surface);
             // world.mjs build: the windrow along each groomed run but the mogul run, never across another run or a kicker's in-run.
+            mark?.Invoke("sponsor");
             var cut = w.Runs.FindAll(run => run.Id != 2);
             var besideRuns = new Dictionary<Run, List<Run>>();
             foreach (var run in cut) besideRuns[run] = w.Runs.FindAll(r => r != run);
             w.Berms = Berms.Build(cut, (run, x, z) => !OnDeck(w, x, z) && !OnRuns(besideRuns[run], w.Links, x, z, .05));
+            mark?.Invoke("berms");
         }
 
         /// <summary>

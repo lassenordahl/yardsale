@@ -64,9 +64,14 @@ namespace Ski.Sim.World
         {
             var p = g.Position;
             var touched = new Dictionary<int, double>();
+            // Only round the crest: past the end of its last horn there is none of it.
+            var round = 0.0;
+            foreach (var h in Massif.Horns) round = Math.Max(round, Math.Sqrt(h.t * h.t + h.off * h.off));
+            round = (round + Far) * (round + Far);
             for (var i = 0; i < g.Count; i++)
             {
                 double x = p[3 * i], z = p[3 * i + 2];
+                if (x * x + z * z > round) continue;
                 var laid = Laid * WayOff(x, z);
                 if (laid > g.Snow[i])
                 {

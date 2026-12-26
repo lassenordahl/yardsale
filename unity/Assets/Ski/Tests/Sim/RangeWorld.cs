@@ -30,7 +30,7 @@ namespace Ski.Tests.Sim
             var watch = System.Diagnostics.Stopwatch.StartNew();
             var w = Ski.Sim.World.World.Prepare(GroundMesh.FromGrid(Grid()), 178, _ => throw new System.InvalidOperationException("authored"), ridges: true, express: Express,
                 mark: m => System.Console.WriteLine($"  {watch.ElapsedMilliseconds} ms {m}"));
-            Ski.Sim.World.World.Furnish(w);
+            Ski.Sim.World.World.Furnish(w, m => System.Console.WriteLine($"  {watch.ElapsedMilliseconds} ms {m}"));
             Country().Starts(w); // as the game does: the starts below the resort are starts too
             return world = w;
         }

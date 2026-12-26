@@ -96,11 +96,12 @@ namespace Ski.Sim.Play
         {
             Ground = ground;
             Rider = new Rider(ground, feel ?? Feel.Defaults(), ski ?? Skis.AllMountain) { Tune = tune ?? RideTuning.Owner() };
+            if (Rider.Tune.Legs > 0) Controls.Settle = .17;
             ground.Velocity = () => Rider.State.V;
             ground.TracksAt = (x, z) => { var a = Snowfield.At(x, z); return (a.Compaction, a.HeightM); };
             ground.RebuildSolids();
             var world = ground.World;
-            if (world?.Courses != null && world.Courses.Count > 0) Gates = new Gates(world.Courses, M, world.Surface);
+            if (world?.Courses != null && world.Courses.Count > 0) Gates = new Gates(world.AllCourses, M, world.Surface);
             if (world?.Ropes != null)
                 foreach (var line in world.Ropes)
                     for (var i = 1; i < line.Poles.Count; i++)
@@ -320,7 +321,7 @@ namespace Ski.Sim.Play
                 var d = V3.Dot(h0, y);
                 z = V3.Unit(new V3(h0.X - y.X * d, h0.Y - y.Y * d, h0.Z - y.Z * d));
                 x = V3.Cross(y, z);
-                var up = AnkleHeight - s.Sink;
+                var up = AnkleHeight - s.Sink + s.Hop;
                 o = new V3(s.P.X + y.X * up, s.P.Y + y.Y * up, s.P.Z + y.Z * up);
             }
             else
@@ -359,6 +360,10 @@ namespace Ski.Sim.Play
 
         /// <summary>Branches brushed, gates knocked, pole plants and crashes so far.</summary>
         public int Brushes, GateHits, Poles, Crashes;
+        /// <summary>Poles planted for a turn, and rebounds out of deep snow (playtest 15) with the last one's power, 0..1.</summary>
+        public int Plants { get; private set; }
+        public int Rebounds { get; private set; }
+        public double ReboundPower { get; private set; }
 
         /// <summary>Jumps and landings so far, and the last one's power (a share of a full pop) and speed into the snow (m/s):
         /// for what the player is to feel of them.</summary>
@@ -397,6 +402,8 @@ namespace Ski.Sim.Play
                 {
                     if (ev.Type == RideEvent.Brush) Brushes++;
                     else if (ev.Type == RideEvent.Pole) Poles++;
+                    else if (ev.Type == RideEvent.Plant) Plants++;
+                    else if (ev.Type == RideEvent.Rebound) { Rebounds++; ReboundPower = ev.Power; }
                     if (ev.Type == RideEvent.Pop && Rider.Tune.ChargeGain > 0) Burst(ev.Power);
                     if (ev.Type == RideEvent.Land)
                     {
@@ -584,6 +591,20 @@ namespace Ski.Sim.Play
             OnDropped?.Invoke();
         }
 
+        /// <summary>
+        /// A tap on a signpost (playtest 15): the skier is there, on the nearest snow with a clear way down, and going.
+        /// A restart still goes back to the start or the beacon they chose.
+        /// </summary>
+        public void GoTo(double x, double z, double heading = double.NaN)
+        {
+            if (Ground.World != null && (!ClearAhead(x, z) || Ground.WaterAt(x, z, out _) == Ski.Sim.World.Ponds.Water.Open
+                || Ground.Collide(new V3(x / M, Ground.SurfaceY(x, z) / M + .3, z / M), .6, out _)))
+                (x, z) = SnowNear(x, z);
+            Spawn(x, z, double.IsNaN(heading) ? null : heading, 4);
+            Controls.Reset();
+            OnDropped?.Invoke();
+        }
+
         /// <summary>R: restart at the beacon, or the last landmark.</summary>
         public void Restart() => Drop(Beacon != null ? "@beacon" : ActiveLandmark);
 
@@ -659,11 +680,33 @@ namespace Ski.Sim.Play
         public void HillUnder(out double heading, out double slope)
         {
             double x = S.P.X, z = S.P.Z;
-            var gx = (Ground.Height(x - HillSpan, z) - Ground.Height(x + HillSpan, z)) / (2 * HillSpan);
-            var gz = (Ground.Height(x, z - HillSpan) - Ground.Height(x, z + HillSpan)) / (2 * HillSpan);
+            var gx = (Ground.Rough(x - HillSpan, z) - Ground.Rough(x + HillSpan, z)) / (2 * HillSpan);
+            var gz = (Ground.Rough(x, z - HillSpan) - Ground.Rough(x, z + HillSpan)) / (2 * HillSpan);
             slope = JsMath.Hypot(gx, gz);
             heading = Math.Atan2(gx, gz);
         }
+
+        /// <summary>Which way the land falls round the skier and a little ahead of them (metres down per metre along x and z), over rings of
+        /// 12, 30 and 65 m: the ridge or the valley side they are on, not the bump. The nearer counts for more. All of it is looked at
+        /// when it is asked for <paramref name="afresh"/>; else two more of its points, the rest as they were a moment ago.</summary>
+        public void LieOfTheLand(out double x, out double z, bool afresh = true)
+        {
+            x = z = 0;
+            double cx = S.P.X + S.V.X * .6, cz = S.P.Z + S.V.Z * .6;
+            lieAt = (lieAt + 1) % lie.Length;
+            for (var n = 0; n < lie.Length; n++)
+            {
+                // Opposite points, the rings turned against each other.
+                int ring = n / 4, k = n % 4;
+                double r = ring == 0 ? 12 : ring == 1 ? 30 : 65, w = (ring == 0 ? .4 : ring == 1 ? .37 : .23) / (4 * r);
+                double a = (k + .5 * ring) * Math.PI / 4, sx = Math.Sin(a), sz = Math.Cos(a);
+                if (afresh || n == lieAt) lie[n] = Ground.Rough(cx - sx * r, cz - sz * r) - Ground.Rough(cx + sx * r, cz + sz * r);
+                x += sx * lie[n] * w;
+                z += sz * lie[n] * w;
+            }
+        }
+        readonly double[] lie = new double[12];
+        int lieAt;
 
         /// <summary>m:ss of the run so far, or of the finished run.</summary>
         public string RunClock()

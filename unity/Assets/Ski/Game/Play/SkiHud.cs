@@ -44,7 +44,7 @@ namespace Ski.Game
         readonly ShellHud shell = new();
         readonly ShellGuides signposts = new();
         readonly List<BuiltMark> surveyed = new();
-        readonly List<Ski.Sim.Mountain.Wild.Feature> wild = new();
+        Ski.Sim.Mountain.WildScout scout;
         View view;
         TouchSkiInput touch;
         // The phone layout: held upright, no visible controls (the picture's gestures), a menu at the top left, the HUD
@@ -246,7 +246,15 @@ namespace Ski.Game
         Guide MakeGuide(int side)
         {
             var g = new Guide { Element = Add(over, new VisualElement(), "guide", side == 0 ? "left" : "right", "hidden") };
-            g.Element.pickingMode = PickingMode.Ignore;
+            // On the phone the sign is the way there (playtest 15); the web's only points.
+            // Its corner is where the thumbs steer from: a thumb put down there steers, and only a tap goes.
+            if (phone)
+            {
+                var (at, from) = (float.NegativeInfinity, Vector3.zero);
+                g.Element.RegisterCallback<PointerDownEvent>(e => (at, from) = (Time.unscaledTime, e.position));
+                g.Element.RegisterCallback<PointerUpEvent>(e => { if (Time.unscaledTime - at < .3f && (e.position - from).sqrMagnitude < 200) GoToSign(side); });
+            }
+            else g.Element.pickingMode = PickingMode.Ignore;
             g.Arrow = Add(g.Element, new VisualElement(), "arrow");
             // A CSS triangle: border-left 16px solid #ffd23f over 8px transparent above and below.
             g.Arrow.generateVisualContent += ctx =>
@@ -270,6 +278,17 @@ namespace Ski.Game
             g.Kind = Text(words, "", "kind");
             g.Metres = Text(words, "", "metres");
             return g;
+        }
+
+        /// <summary>To where a signpost points, and what it is called.</summary>
+        public void GoToSign(int side)
+        {
+            ref readonly var to = ref signposts.Side(side);
+            if (!to.Shown || Paused || Game.Session.WipedOut) return;
+            Haptics.Click();
+            var name = signposts.KindName(to.Kind);
+            Game.Session.GoTo(to.GoX, to.GoZ, to.Heading);
+            Note(name);
         }
 
         /// <summary>What needs the game: the landmarks, the sliders' values, the saved feel, ski and size.</summary>
@@ -529,6 +548,7 @@ namespace Ski.Game
             if (root?.panel == null) return false;
             var p = RuntimePanelUtils.ScreenToPanel(root.panel, new Vector2(screen.x, Screen.height - screen.y));
             var picked = root.panel.Pick(p);
+            foreach (var g in guides) if (picked != null && (picked == g.Element || g.Element.Contains(picked))) return false;
             return picked != null && picked.pickingMode == PickingMode.Position && picked != root;
         }
 
@@ -703,9 +723,10 @@ namespace Ski.Game
             }
             if (now - guideAt < .25f) return;
             guideAt = now;
-            ground.Wild.Near(wp.X, wp.Z, 42, wild);
+            scout ??= ground.Scout(42);
+            scout.Update(wp.X, wp.Z);
             var onGroomed = ShellHud.SnowKind(s.S.Snow) == 2;
-            if (!signposts.Update(now, wp, s.WipedOut, onGroomed, s.ToValley ? double.PositiveInfinity : s.BaseRadius, view, surveyed, wild, ground)) return;
+            if (!signposts.Update(now, wp, s.WipedOut, onGroomed, s.ToValley ? double.PositiveInfinity : s.BaseRadius, view, surveyed, scout.Near, ground)) return;
             if (signposts.Version == guidesShown) return;
             guidesShown = signposts.Version;
             for (var k = 0; k < 2; k++)

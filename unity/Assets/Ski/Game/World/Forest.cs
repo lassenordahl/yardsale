@@ -20,7 +20,7 @@ namespace Ski.Game
     /// against the frustum; here the groves are first sorted into square cells of the mountain (rebuilt only when a
     /// grove comes or goes), and only the trees of cells whose box is in view are tested one by one.
     /// Beyond the web: a form comes in a few different trees (WildTrees), and the trees that hide the skier turn see-through
-    /// (<see cref="TreeFade"/>): their bark stays in its batch and their foliage goes to a blended one.
+    /// (<see cref="TreeFade"/>): the stump stays in its batch and the rest goes to a blended one.
     /// </summary>
     public sealed class Forest : MonoBehaviour
     {

@@ -448,31 +448,36 @@ namespace Ski.Sim.Play
             OZ = oz;
             OY = ground.SurfaceY(ox, oz);
             Rows = 0;
+            column = 0;
         }
+
+        int column;
 
         /// <summary>Sample up to <paramref name="rows"/> more rows. True when the patch is whole.</summary>
         public bool Sample(SkierGround ground, int rows)
         {
-            for (var n = 0; n < rows && Rows < N; n++, Rows++)
-            {
-                var iz = Rows;
-                var mz = OZ + (-Half + iz * Step) * M;
-                for (var ix = 0; ix < N; ix++)
-                {
-                    var mx = OX + (-Half + ix * Step) * M;
-                    var k = iz * N + ix;
-                    var s = ground.SnowAtMountain(mx, mz);
-                    Firm[k] = (float)s.Firm;
-                    Ice[k] = (float)s.Ice;
-                    Depth[k] = (float)Ragdoll.LooseDepth(s);
-                    var y = (ground.SurfaceY(mx, mz) - OY) / M;
-                    // Frozen lakes and the ice round an open one hold a body up as before; open water does not.
-                    var open = ground.World != null && ground.WaterAt(mx, mz, out _) == Ski.Sim.World.Ponds.Water.Open;
-                    Water[k] = open ? (float)y : float.NaN;
-                    Height[k] = (float)(open ? y - Ragdoll.LakeDepth : y - Depth[k]);
-                }
-            }
+            for (var n = 0; n < rows * N && Rows < N; n++) SampleOne(ground);
             return Ready;
+        }
+
+        /// <summary>One more point of it: what a frame samples is by the clock, and a row can be more than it has.</summary>
+        public void SampleOne(SkierGround ground)
+        {
+            int iz = Rows, ix = column;
+            double mx = OX + (-Half + ix * Step) * M, mz = OZ + (-Half + iz * Step) * M;
+            var k = iz * N + ix;
+            var s = ground.SnowAtMountain(mx, mz);
+            Firm[k] = (float)s.Firm;
+            Ice[k] = (float)s.Ice;
+            Depth[k] = (float)Ragdoll.LooseDepth(s);
+            var y = (ground.SurfaceY(mx, mz) - OY) / M;
+            // Frozen lakes and the ice round an open one hold a body up as before; open water does not.
+            var open = ground.World != null && ground.WaterAt(mx, mz, out _) == Ski.Sim.World.Ponds.Water.Open;
+            Water[k] = open ? (float)y : float.NaN;
+            Height[k] = (float)(open ? y - Ragdoll.LakeDepth : y - Depth[k]);
+            if (++column < N) return;
+            column = 0;
+            Rows++;
         }
 
         double Grid(float[] g, double lx, double lz)

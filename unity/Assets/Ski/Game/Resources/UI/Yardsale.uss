@@ -96,7 +96,8 @@
 .phone .card .buttons { width: 100%; margin-top: 14px; }
 .phone .card .chip { border-width: 0; min-height: 42px; flex-grow: 1; flex-basis: 0; font-size: 14px; margin: 6px 4px 0 4px; }
 /* Along the bottom, one in each corner, out of the way of what is being skied. */
-.phone .guide { padding: 3px 7px; bottom: 4px; height: 35px; }
+.phone .guide { padding: 3px 7px; bottom: 4px; height: 40px; transition-property: scale; transition-duration: 0.08s; }
+.phone .guide:active { scale: 0.96 0.96; }
 .phone .guide .arrow { width: 13px; height: 13px; }
 .phone .guide .place { margin: 0 0 0 5px; }
 .phone .guide.right .place { margin: 0 5px 0 0; }
@@ -110,7 +111,7 @@
 .phone .howto { padding: 18px 18px; align-items: center; }
 .phone .howto Label { -unity-text-align: middle-center; margin: 3px 0; }
 /* Over the signposts. A trick's name is up by the skier, under them. */
-.phone .note, .phone .hike { padding: 7px 11px; top: auto; bottom: 58px; font-size: 10.5px; white-space: nowrap; }
+.phone .note, .phone .hike { padding: 7px 11px; top: auto; bottom: 70px; font-size: 10.5px; white-space: nowrap; }
 /* Stuck on a sign, as a sticker is: over the middle of it, or on its corner. */
 .crash { position: absolute; left: 50%; margin-left: -18px; bottom: 88px; }
 .crash.hidden { display: none; }

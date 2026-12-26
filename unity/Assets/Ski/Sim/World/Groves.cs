@@ -21,5 +21,17 @@ namespace Ski.Sim.World
         {
             if (Map.Remove(key)) Version++;
         }
+
+        /// <summary>The kickers between the places, as the live tiles are drawn with them (playtest 15); a new list at each change, so it can be read while one is made.</summary>
+        public List<RampSite> Kickers { get; private set; } = new();
+        readonly Dictionary<string, List<RampSite>> kickers = new();
+        public void SetKickers(string key, List<RampSite> sites)
+        {
+            if (sites == null || sites.Count == 0) { if (!kickers.Remove(key)) return; }
+            else kickers[key] = sites;
+            var all = new List<RampSite>();
+            foreach (var list in kickers.Values) all.AddRange(list);
+            Kickers = all;
+        }
     }
 }

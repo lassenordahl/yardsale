@@ -25,6 +25,8 @@ namespace Ski.Sim.World
         /// <summary>A way from one lift to the next: narrow, cut across the hill, and never uphill.</summary>
         public bool Catwalk;
         public double Half;
+        /// <summary>The kind of race course down it (<see cref="Races"/>), or null.</summary>
+        public string Race;
         public Point[] Line;
         public double Length => Line[^1].S;
     }

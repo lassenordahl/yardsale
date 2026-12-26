@@ -73,15 +73,5 @@ namespace Ski.Tests.Sim
             Assert.That(ratio, Is.GreaterThan(1.7));
             Assert.That(CameraSettings.PhoneDistance(CameraSettings.PhoneClose), Is.GreaterThan(0.8), "inside the slider's range");
         }
-
-        [Test]
-        public void AShortFlickJumpsOnThePhone()
-        {
-            var phone = new ShellTouch { FlickPx = ShellTouch.PhoneFlickPx, FlickHold = ShellTouch.PhoneFlickHold };
-            var web = new ShellTouch();
-            foreach (var t in new[] { phone, web }) { t.Begin(1, 10, 300, 390, 1); t.Move(1, 285, 1.03); t.Move(1, 268, 1.06); }
-            Assert.That(phone.Held(1.12).JumpPower, Is.GreaterThan(0), "32 px, let go within 50 ms");
-            Assert.AreEqual(0, web.Held(1.2).JumpPower, "the web's still asks for 42");
-        }
     }
 }
