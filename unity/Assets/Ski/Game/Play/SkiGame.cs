@@ -28,6 +28,10 @@ namespace Ski.Game
         public Mountain Mountain { get; private set; }
         public SkiSession Session { get; private set; }
         public ChaseCam Chase { get; private set; }
+        /// <summary>Everyone's tracks, when there is a file of them (a local test), or null.</summary>
+        public SharedTracksView Shared { get; private set; }
+        /// <summary>Everyone's tracks round the skier are all on the snow, or there are none to wait for.</summary>
+        public bool SharedSettled => Shared == null || Shared.Tracks != null && Shared.Tracks.Open == 0 && Session.Snowfield.Shared != null;
         /// <summary>A capture shot's fixed camera instead of the chase (eye and target, mountain units), or null.</summary>
         public (Ski.Sim.Ride.V3 eye, Ski.Sim.Ride.V3 target)? ShotCamera;
         public bool Ready { get; private set; }
@@ -80,6 +84,7 @@ namespace Ski.Game
             var skiMeshes = Ski.Sim.Pose.SkiMeshes.Parse(System.IO.File.ReadAllText(System.IO.Path.Combine(data, "ski-meshes.json")));
             Session.Body = new SkierBody(Session, library, skiMeshes);
             SnowfieldView.Create(transform, Session.Snowfield);
+            Shared = SharedTracksView.Create(transform, Session, Seed);
             GroundShading.Follow(Session); // M8 ground: the powder map, and the skier for the uphill chevrons
             Session.RestoreBeacon(SkiPrefs.LoadBeacon(Seed));
             Session.OnBeaconChanged += b => SkiPrefs.SaveBeacon(Seed, b);

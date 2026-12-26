@@ -1441,3 +1441,24 @@ an edge; the body does not look like racing; skis hidden in a carve; a spot on t
 - Tests: `PlaytestFourteenTests`, `RideTapsTests`. Capture: `pose` (the body from in front, the side and the game's view).
 
 ![carves, a hard turn, a tuck and the tracks](captures/playtest14-ride.jpg)
+
+## Everyone's tracks — 100,000 runs in one file, and the service that makes it (2026-12-25, Mac)
+
+**Latest.** Everybody can ski the same tracked-up mountain ([shared-tracks.md](shared-tracks.md)). Nothing is on Cloudflare yet.
+
+- **The service** (`services/tracks`, Rust): takes runs in over HTTP, keeps 60 days of them, and once a day makes one file of the
+  whole mountain, 10 MB at the most, that `wrangler` puts on Cloudflare as static files. It refuses to send anything near the end of
+  the free plan. `cargo test`: 17 pass. `publish --dry-run` passes.
+- **100,000 made-up runs** (400 skied by the game's rider, the rest moved and bent): a 6.08 MB file, made in 1.5 s with 71 MB of
+  memory. All are counted, all have a line in it; 15,874 of the 179,400 km are drawn as real lines.
+- **The game draws it** (`MountainFile`, `MountainPainter`, `SharedTracksView`; `-ski-tracks <file>`): opens in 0.3 s in the player,
+  9 MB held and 19 MB for the window of tiles, painted on a thread. On this Mac at 720p, with and without: frame p50 3.92 and
+  3.91 ms, p99 8.38 and 8.16 ms. Only looks: the rider does not feel them. With no file, nothing runs.
+- Tests: `SharedMountainTests` (the game reads what the service wrote, damaged files, lines where they ran, no garbage), `SharedTracksTests`.
+
+![the summit with 100,000 runs on it](captures/shared-tracks-100k.jpg)
+
+**Next.** The game sending its own runs and fetching the day's file, with a queue for when there is no signal. Then a phone: memory and
+frame rate there are not measured.
+
+**Needs you.** To put it on Cloudflare: `wrangler login` or an API token where the service runs, and a machine and tunnel for it.

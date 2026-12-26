@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
 """Make a file of runs to stand for everyone's: the game's own rider skis them down the whole mountain, with no Editor.
 
-Compiles unity/Assets/Ski/Sim with Unity's bundled .NET runtime and skis --runs runs in --jobs processes, each run from
-its own seed. The file goes to artifacts/shared-tracks/, and the player draws it with
+Compiles unity/Assets/Ski/Sim with Unity's bundled .NET runtime and skis --skied runs in --jobs processes, each from its
+own seed; copies of them, shifted, make up --runs. The file goes to artifacts/shared-tracks/, and the player draws it with
 `tools/dev capture <shot> --args="-ski-tracks <file>"`.
 """
 import argparse
@@ -40,6 +40,7 @@ def compiled(work):
 def main():
     p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     p.add_argument("--runs", type=int, default=3000)
+    p.add_argument("--skied", type=int, default=400, help="How many are really skied (10-20 s each on one core); the rest are shifted copies")
     p.add_argument("--jobs", type=int, default=max(1, (os.cpu_count() or 4) - 3))
     p.add_argument("--output", type=Path)
     p.add_argument("--measure", type=Path, metavar="FILE", help="Only measure a file already made")
@@ -51,9 +52,9 @@ def main():
             return subprocess.run([*run, "measure", str(args.measure)], cwd=ROOT).returncode
         output = (args.output or ROOT / f"artifacts/shared-tracks/runs-{args.runs}.bin").resolve()
         output.parent.mkdir(parents=True, exist_ok=True)
-        jobs, parts = [], []
+        jobs, parts, skied = [], [], min(args.skied, args.runs)
         for j in range(args.jobs):
-            first, last = args.runs * j // args.jobs, args.runs * (j + 1) // args.jobs
+            first, last = skied * j // args.jobs, skied * (j + 1) // args.jobs
             if first == last:
                 continue
             parts.append(work / f"{j}.bin")
@@ -61,7 +62,11 @@ def main():
                                          stdout=None if j == 0 else subprocess.DEVNULL))
         if any([job.wait() for job in jobs]):
             raise SystemExit("A skier's process failed.")
-        subprocess.run([*run, "join", str(output), *map(str, parts)], cwd=ROOT, check=True)
+        # The skied ones alone: copies of a line pack better than lines of their own, so this says what a run weighs.
+        alone = output.with_name(f"skied-{skied}.bin")
+        subprocess.run([*run, "join", str(alone), str(skied), *map(str, parts)], cwd=ROOT, check=True)
+        subprocess.run([*run, "measure", str(alone)], cwd=ROOT, check=True)
+        subprocess.run([*run, "join", str(output), str(args.runs), *map(str, parts)], cwd=ROOT, check=True)
         print(f"Wrote {output}")
         return subprocess.run([*run, "measure", str(output)], cwd=ROOT).returncode
 

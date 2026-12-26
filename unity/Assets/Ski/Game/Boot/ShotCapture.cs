@@ -139,7 +139,7 @@ namespace Ski.Game
             game.FixedDt = 1e-9; // hold the skier still while the picture catches up
             game.Input = new ScriptedSkiInput();
             start = Time.realtimeSinceStartup;
-            while (!game.Mountain.TilesReady && Time.realtimeSinceStartup - start < 60) yield return null;
+            while (!(game.Mountain.TilesReady && game.SharedSettled) && Time.realtimeSinceStartup - start < 60) yield return null;
             var s = game.Session;
             Debug.Log($"[Ski] Mid-run shot: {s.S.Speed:0.0} m/s, {s.SnowType()}, {s.DistanceM:0} m, wiped out {s.WipedOut}, {game.Mountain.Tiles.Live} tiles, spray {s.Spray?.Spray.Count ?? -1} in the air.");
             if (s.WipedOut)

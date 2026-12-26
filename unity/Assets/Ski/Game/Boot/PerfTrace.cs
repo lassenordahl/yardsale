@@ -43,7 +43,7 @@ namespace Ski.Game
             var started = Time.realtimeSinceStartup;
             while (!game.Ready && Time.realtimeSinceStartup - started < 60) yield return null;
             // Let the first tiles in before timing anything.
-            while (!game.Mountain.TilesReady && Time.realtimeSinceStartup - started < 60) yield return null;
+            while (!(game.Mountain.TilesReady && game.SharedSettled) && Time.realtimeSinceStartup - started < 60) yield return null;
             for (var i = 0; i < 30; i++) yield return null;
 
             var frame = new List<double>(8192);
@@ -152,6 +152,9 @@ namespace Ski.Game
                 ["gcCollections"] = (double)(GC.CollectionCount(0) - gcCount),
                 ["tilesLive"] = (double)game.Mountain.Tiles.Live,
                 ["distanceM"] = Math.Round(s.DistanceM),
+                ["sharedTilesPainted"] = (double)(game.Shared?.Tracks?.Painted ?? 0),
+                ["sharedPaintMsTotal"] = Math.Round(game.Shared?.Tracks?.PaintMs ?? 0, 1),
+                ["sharedPaintMsWorst"] = Math.Round(game.Shared?.Tracks?.WorstMs ?? 0, 2),
                 ["reachedRadius"] = Math.Round(JsMath.Hypot(wp.X, wp.Z), 2),
             };
             File.WriteAllText(Path.Combine(output, "trace.json"), Json.Write(trace) + "\n");

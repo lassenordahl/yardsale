@@ -13,6 +13,7 @@ Progress, captures and what needs the owner: `docs/port-status.md`.
 - `unity/Assets/Ski/Editor`, `Tests/{Sim,EditMode,Support}` — editor tools, engine-free tests, Unity tests.
 - `unity/Assets/Ski/Scenes/Boot.unity` — the only scene; `BootFlow` reads flags (`-ski-capture <shot>`, ...).
 - `art/icons` — the game's icons as SVG, written with their pictures by `tools/assets/icons.py`: edit there, not the SVG.
+- `services/tracks` — the Rust service that makes everyone's tracks into one file for Cloudflare (docs/shared-tracks.md).
 - `tools/` — the dev tooling (`tools/dev help`). `reference/` — the JS spec and goldens.
 
 ## Commands (`tools/dev <command>`, `--brief` for long ones)

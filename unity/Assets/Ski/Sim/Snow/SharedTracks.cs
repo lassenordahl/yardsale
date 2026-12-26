@@ -5,20 +5,24 @@ namespace Ski.Sim.Snow
 {
     /// <summary>
     /// Everyone's tracks under the skier's own, round the skier: the snowfield's window of tiles painted by
-    /// <see cref="TrackPainter"/> on a thread of its own, nearest first. To be looked at only: the rider reads the
+    /// an <see cref="ITrackPainter"/> on a thread of its own, nearest first. To be looked at only: the rider reads the
     /// snowfield's own tiles and never these. All its room is made at the start.
     /// </summary>
     public sealed class SharedTracks : IDisposable
     {
         enum State : byte { Empty, Wanted, Painting, Ready, Shown }
 
-        public readonly TrackPainter Painter;
+        public readonly ITrackPainter Painter;
         readonly int w;
         readonly State[] state;
         readonly int[] slotX, slotZ;
         readonly bool[] known;
         readonly byte[][] data;
-        byte[] spare = new byte[Snowfield.Blank.Length];
+        /// <summary>A tile put by: a byte of height, and half a byte each of how packed and how rough. Half what is drawn from.</summary>
+        const int TileBytes = Snowfield.Tile * Snowfield.Tile * 2;
+        readonly byte[] painted = new byte[Snowfield.Blank.Length];
+        byte[] spare = new byte[TileBytes];
+        public long Bytes => Painter.Bytes + (data.LongLength + 1) * TileBytes + painted.LongLength;
         readonly object gate = new();
         int cx, cz, open;
         bool closed;
@@ -32,13 +36,13 @@ namespace Ski.Sim.Snow
         public double WorstMs { get; private set; }
         public Exception Failure { get; private set; }
 
-        public SharedTracks(TrackPainter painter, int windowTiles)
+        public SharedTracks(ITrackPainter painter, int windowTiles)
         {
             Painter = painter;
             w = windowTiles;
             state = new State[w * w]; slotX = new int[w * w]; slotZ = new int[w * w]; known = new bool[w * w];
             data = new byte[w * w][];
-            for (var i = 0; i < data.Length; i++) data[i] = new byte[Snowfield.Blank.Length];
+            for (var i = 0; i < data.Length; i++) data[i] = new byte[TileBytes];
         }
 
         /// <summary>Paint on a thread. Without it, <see cref="PaintAll"/> does it where it is called (tests).</summary>
@@ -100,7 +104,8 @@ namespace Ski.Sim.Snow
         bool PaintOne(int slot, int tx, int tz)
         {
             var t0 = System.Diagnostics.Stopwatch.GetTimestamp();
-            var any = Painter.Paint(tx, tz, spare);
+            var any = Painter.Paint(tx, tz, painted);
+            if (any) Pack(painted, spare);
             var ms = (System.Diagnostics.Stopwatch.GetTimestamp() - t0) * 1000.0 / System.Diagnostics.Stopwatch.Frequency;
             lock (gate)
             {
@@ -152,6 +157,15 @@ namespace Ski.Sim.Snow
             thread?.Join();
         }
 
+        static void Pack(byte[] tile, byte[] into)
+        {
+            for (int i = 0, o = 0; i < tile.Length; i += 4, o += 2)
+            {
+                into[o] = tile[i];
+                into[o + 1] = (byte)((tile[i + 1] + 8) / 17 << 4 | (tile[i + 2] + 8) / 17);
+            }
+        }
+
         /// <summary>
         /// The skier's own marks over everyone's, rows y0 to y0 + rows: a cut goes to its own floor or stays at theirs, a
         /// pile lies on what was there, and a fresh clean cut is clean.
@@ -159,12 +173,12 @@ namespace Ski.Sim.Snow
         public static void Over(byte[] own, byte[] under, byte[] into, int y0, int rows)
         {
             int from = y0 * Snowfield.Tile * 4, to = (y0 + rows) * Snowfield.Tile * 4;
-            if (own == null) { Buffer.BlockCopy(under, from, into, from, to - from); return; }
+            own ??= Snowfield.Blank;
             for (var i = from; i < to; i += 4)
             {
-                int a = own[i], b = under[i], pack = own[i + 1], rough = own[i + 2], old = under[i + 2];
+                int a = own[i], b = under[i >> 1], two = under[(i >> 1) + 1], pack = own[i + 1], rough = own[i + 2], old = (two & 15) * 17;
                 into[i] = (byte)(a <= 128 ? Math.Min(a, b) : Math.Min(255, b + a - 128));
-                into[i + 1] = (byte)Math.Max(pack, under[i + 1]);
+                into[i + 1] = (byte)Math.Max(pack, (two >> 4) * 17);
                 into[i + 2] = (byte)Math.Max(rough, old * (255 - pack) / 255);
                 into[i + 3] = 0;
             }
