@@ -22,7 +22,16 @@ namespace Ski.Tests.Sim
 
         static List<List<LiftPoint>> Express => express ??= Ski.Sim.World.Country.SummitLines(Snow.Surface, Snow.Land, 178);
 
-        public static Country Country() => country ??= Ski.Sim.World.Country.Plan(Snow.Surface, 178, Snow.Land);
+        public static Country Country() => country ??= Ski.Sim.World.Country.Plan(Snow.Surface, 178, Snow.Land, Express);
+
+        static bool coursed;
+
+        /// <summary>The country's race courses laid out on <paramref name="ground"/> (<see cref="Ground"/> with the country), the once.</summary>
+        public static void Coursed(SkierGround ground)
+        {
+            if (!coursed) Country().SetCourses(ground.Bare);
+            coursed = true;
+        }
 
         public static WorldResult World()
         {

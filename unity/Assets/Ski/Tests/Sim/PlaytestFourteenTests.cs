@@ -58,7 +58,8 @@ namespace Ski.Tests.Sim
             Console.WriteLine($"now {now.hops:0.0} hops a minute, shaken {now.shake:0.0} m/s2 over {now.seconds:0} s");
             // Before: 6.9 hops a minute and 43.5 m/s2. What is left is landings, more of them stood up than before.
             Assert.That(now.hops, Is.LessThan(5));
-            Assert.That(now.shake, Is.LessThan(34));
+            // Ridden a twentieth faster since: the same bumps come that much harder.
+            Assert.That(now.shake, Is.LessThan(38));
         }
 
         static ShellTouch Phone() => new() { Sticks = true };

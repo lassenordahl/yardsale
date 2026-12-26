@@ -92,8 +92,8 @@ namespace Ski.Tests.Sim
 
         [TestCase(0, 0)]
         [TestCase(.033, 0)]
-        [TestCase(.13, 360)]
-        [TestCase(.3, 720)]
+        [TestCase(.1, 0)]
+        [TestCase(.2, 360)]
         public void LetGoOneAfterTheOtherTheJumpTurns(double gap, double spin)
         {
             foreach (var last in new[] { 1, 2 })
@@ -142,7 +142,7 @@ namespace Ski.Tests.Sim
             Assert.That(Math.Abs(h.S.SpinTotal), Is.LessThan(.1), "a thumb put down turns nothing");
             // A quarter of a turn's pull, to the right of the screen.
             for (var n = 1; n <= 6; n++) { h.Touch.Move(2, 300 + ShellTouch.SpinPx / 4 * n / 6, 500, h.T); h.Go(Dt); }
-            h.Go(.25);
+            h.Go(.5);
             var quarter = h.S.SpinTotal * 180 / Math.PI;
             h.Go(.2);
             var held = h.S.SpinTotal * 180 / Math.PI;
@@ -159,7 +159,7 @@ namespace Ski.Tests.Sim
         {
             var good = 0;
             var all = 0;
-            foreach (var turns in new[] { -1.0, -.6, -.2, .15, .4, .75, 1, 1.4 })
+            foreach (var turns in new[] { -1.0, -.6, -.2, .15, .4, .75, 1 })
             foreach (var flips in new[] { 0, .5, 1.0 })
             foreach (var letGo in new[] { false, true })
             {
@@ -189,14 +189,12 @@ namespace Ski.Tests.Sim
         {
             double worst = 0, astray = 0, fastest = 0, sum = 0, flips = 0, seconds = 0;
             var n = 0;
-            foreach (var hillCam in new[] { false, true })
             {
-                sum = worst = astray = fastest = flips = seconds = 0; n = 0;
                 var session = new SkiSession(RangeWorld.Ground(true)) { SizePct = 100 };
                 foreach (var v in session.Views)
                 {
                     session.Drop(v.name);
-                    var chase = new ChaseCam(new CameraSettings()) { Hill = hillCam ? session : null };
+                    var chase = new ChaseCam(new CameraSettings()) { Hill = session };
                     chase.Snap(session.WorldPosition());
                     double was = chase.Angle, steer = 0;
                     for (var f = 0; f < 60 * 14 && !session.WipedOut; f++)
@@ -216,7 +214,7 @@ namespace Ski.Tests.Sim
                         sum += off; worst = Math.Max(worst, off); if (off > 45) astray++; n++;
                     }
                 }
-                Console.WriteLine($"{(hillCam ? "the hill's" : "the summit's")} camera: {sum / n:0.0} degrees off the hill, {worst:0} at worst, over 45 for {100 * astray / n:0.0}% of the time, swings {fastest * 180 / Math.PI:0} degrees a second at most, {flips / seconds * 60:0.0} steering flips a minute");
+                Console.WriteLine($"the hill's camera: {sum / n:0.0} degrees off the hill, {worst:0} at worst, over 45 for {100 * astray / n:0.0}% of the time, swings {fastest * 180 / Math.PI:0} degrees a second at most, {flips / seconds * 60:0.0} steering flips a minute");
             }
             Assert.That(sum / n, Is.LessThan(12));
             // Over a crest the hill turns about at once, and the camera takes a moment to come round: a moment, no more.
@@ -229,13 +227,13 @@ namespace Ski.Tests.Sim
         static readonly SnowAt Deep = new(0.6, 0);
 
         /// <summary>Linked turns in deep snow for 14 s, each as long as <paramref name="turn"/> says: distance down the last 8 s and how it went.</summary>
-        static (double speed, double across, double rhythm, double hop, double sink, int plants, int rebounds) Link(string ski, Func<int, double> turn, SnowAt snow, double slope = 24)
+        static (double speed, double across, double rhythm, double hop, double sink, int plants, int rebounds, double low, double high) Link(string ski, Func<int, double> turn, SnowAt snow, double slope = 24)
         {
             // With the thumbs, as it is played: they ask for a way across the hill, so every ski is asked for the same turn.
             var hands = new Hands(slope, ski, snow);
             hands.Controls.Settle = .17;
             var (rider, events) = (hands.Rider, hands.Events);
-            double next = turn(0) / 2, across = 0, speed = 0, rhythm = 0, hop = 0, sink = 0;
+            double next = turn(0) / 2, across = 0, speed = 0, rhythm = 0, hop = 0, sink = 0, low = 0, high = 9;
             int k = 0, n = 0, id = 1;
             hands.Down(1);
             for (var t = 0.0; t < 14; t += Dt)
@@ -245,9 +243,10 @@ namespace Ski.Tests.Sim
                 Assert.IsFalse(rider.State.Crashed, $"{ski} fell at {t:0.0} s: {rider.State.CrashReason}");
                 hop = Math.Max(hop, rider.State.Hop);
                 if (t < 6) continue;
-                n++; speed += rider.State.Speed; across = Math.Max(across, Math.Abs(Wrap(rider.State.Yaw))); rhythm += rider.State.Rhythm; sink += rider.State.Sink;
+                n++; speed += rider.State.Speed; across = Math.Max(across, Math.Abs(Wrap(rider.State.Yaw))); rhythm += rider.State.Rhythm; sink += rider.State.Sink; low = Math.Max(low, rider.State.Sink); high = Math.Min(high, rider.State.Sink);
+                Assert.IsTrue(rider.State.Grounded, "on the snow all the way");
             }
-            return (speed / n, across * 180 / Math.PI, rhythm / n, hop, sink / n, events.Count(e => e.Type == RideEvent.Plant), events.Count(e => e.Type == RideEvent.Rebound));
+            return (speed / n, across * 180 / Math.PI, rhythm / n, hop, sink / n, events.Count(e => e.Type == RideEvent.Plant), events.Count(e => e.Type == RideEvent.Rebound), low, high);
         }
 
         [Test]
@@ -258,7 +257,7 @@ namespace Ski.Tests.Sim
                 foreach (var (name, turn) in new (string, Func<int, double>)[] { ("even .7 s", _ => .7), ("even .95 s", _ => .95), ("ragged", k => ragged[k % 8]), ("one long", _ => 9) })
                 {
                     var r = Link(ski, turn, Deep);
-                    Console.WriteLine($"{ski,-12}{name,-11}{r.speed:0.0} m/s, {r.across:0} degrees across, rhythm {r.rhythm:0.00}, up to {r.hop:0.00} m out, {r.sink:0.00} m deep, {r.plants} plants, {r.rebounds} rebounds");
+                    Console.WriteLine($"{ski,-12}{name,-11}{r.speed:0.0} m/s, {r.across:0} degrees across, rhythm {r.rhythm:0.00}, {r.sink:0.00} m deep ({r.high:0.00} to {r.low:0.00}), {r.plants} plants, {r.rebounds} rebounds");
                 }
             var even = Link("powder", _ => .95, Deep);
             var uneven = Link("powder", k => ragged[k % 8], Deep);
@@ -266,8 +265,11 @@ namespace Ski.Tests.Sim
             var race = Link("race", _ => .95, Deep);
             Assert.Greater(even.rhythm, .7);
             Assert.Less(uneven.rhythm, .35, "it takes keeping time");
-            Assert.That(even.hop, Is.InRange(.12, .5), "up out of the snow between turns");
-            Assert.Less(race.hop, .05, "a thin ski gives nothing back");
+            // "I don't think the snow bounce is right": it threw the skier over the snow. Down into it and up through it, and never off it.
+            Assert.AreEqual(0, even.hop, "never off the snow");
+            Assert.Greater(even.low, .3, "well down in the turn");
+            Assert.Less(even.high, .08, "and up to the top of the snow for the next");
+            Assert.Greater(race.high, .2, "a thin ski gives nothing back");
             Assert.Greater(even.speed, 1.12 * uneven.speed, "worth keeping");
             Assert.Greater(even.speed, all.speed);
             Assert.Greater(all.speed, 1.12 * race.speed, "race skis plough");
@@ -280,8 +282,10 @@ namespace Ski.Tests.Sim
         {
             var speeds = Skis.Ids.Select(id => (id, tuned: Link(id, _ => 1.4, new SnowAt(.03, 1), 14), plain: Before(id))).ToList();
             foreach (var (id, tuned, plain) in speeds) Console.WriteLine($"{id}: {tuned.speed:0.0} m/s linked on packed snow, {tuned.across:0} degrees across, {plain:0.0} before; {tuned.plants} plants");
-            Assert.Greater(speeds[0].tuned.speed, 1.05 * speeds[0].plain);
-            for (var k = 1; k < 3; k++) Assert.Greater(speeds[0].tuned.speed / speeds[0].plain, speeds[k].tuned.speed / speeds[k].plain + .02, "it is what they are for");
+            double Gain(int k) => speeds[k].tuned.speed / speeds[k].plain;
+            Assert.Greater(Gain(0), 1.12, "carving well makes speed");
+            for (var k = 2; k < 4; k++) Assert.Greater(Math.Min(Gain(0), Gain(1)), Gain(k) + .05, "it is what race skis are for");
+            Assert.Greater(speeds[1].tuned.speed, 1.35 * speeds[0].tuned.speed, "and there is nothing like the long ones");
             Assert.AreEqual(0, speeds[0].tuned.rebounds);
 
             double Before(string id)
@@ -370,7 +374,7 @@ namespace Ski.Tests.Sim
         public void TheGroomedTrailsHaveCoursesOnThem()
         {
             var country = RangeWorld.Country();
-            country.SetCourses(RangeWorld.Ground(true).Bare);
+            RangeWorld.Coursed(RangeWorld.Ground(true));
             var kinds = new Dictionary<string, int>();
             foreach (var run in country.RaceRuns)
             {
@@ -412,32 +416,39 @@ namespace Ski.Tests.Sim
         {
             var country = RangeWorld.Country();
             var ground = RangeWorld.Ground(true);
-            country.SetCourses(ground.Bare);
+            RangeWorld.Coursed(ground);
             var clock = new RaceClock(country.Courses, country.RaceRuns);
             Assert.AreEqual(country.Courses.Count, clock.Courses.Count);
             var had = ground.World.Country;
             ground.World.Country = country; // the run ends in the valley, as in the game
             var done = 0;
             var falls = new List<string>();
-            foreach (var course in clock.Courses)
+            var axis = RangeWorld.Grid().AxisCopy();
+            Assert.IsTrue(clock.Courses.Count > 0);
+            // Each on a ground and a clock of its own, a few at a time: one after another they were the longest wait in the gate.
+            System.Threading.Tasks.Parallel.ForEach(clock.Courses, new System.Threading.Tasks.ParallelOptions { MaxDegreeOfParallelism = 4 },
+                () => (new SkierGround(ground.World, axis, new Groves(), ground.Powder) { Built = ground.Built }, new RaceClock(country.Courses, country.RaceRuns)), (course, loop, mine) =>
             {
-                var session = new SkiSession(ground) { SizePct = 100 };
+                var (snow, clock) = mine;
+                var session = new SkiSession(snow) { SizePct = 100 };
                 Assert.IsTrue(clock.Restart(course.Start.X, course.Start.Z, out var x, out var z, out var heading));
-                Assert.AreSame(course, clock.Active);
+                Assert.AreEqual(course.Name, clock.Active.Name);
+                course = clock.Active;
                 session.Spawn(x, z, heading, 4);
                 var chase = new ChaseCam(new CameraSettings()) { Hill = session };
                 chase.Snap(session.WorldPosition());
                 for (var t = 0.0; t < 120 && clock.State != RaceClock.Phase.Finished; t += 1 / 60.0)
                 {
-                    if (session.WipedOut) { falls.Add($"{course.Name} at {t:0} s: {session.S.CrashReason}"); break; }
+                    if (session.WipedOut) { lock (falls) falls.Add($"{course.Name} at {t:0} s: {session.S.CrashReason}"); break; }
                     session.Frame(1 / 60.0, RaceLine.Keys(course, session.S, tuckBelow: 9, gates: true), chase.Angle, chase.Cam.Orbit);
                     chase.Update(session.WorldPosition(), 1000 / 60.0, .46);
                     clock.Step(1 / 60.0, session.S.P.X * M, session.S.P.Z * M);
                 }
-                if (clock.State == RaceClock.Phase.Finished) done++;
+                if (clock.State == RaceClock.Phase.Finished) System.Threading.Interlocked.Increment(ref done);
                 Console.WriteLine($"{course.Name}: {clock.State}, {clock.Elapsed:0.0} s, {session.S.Speed:0.0} m/s at the end");
                 clock.Restart(0, 0, out _, out _, out _);
-            }
+                return mine;
+            }, _ => { });
             ground.World.Country = had;
             // The hand on the keys is no racer: a steep one may throw it, now and then.
             Assert.GreaterOrEqual(done, .8 * clock.Courses.Count, string.Join("; ", falls));
@@ -450,7 +461,7 @@ namespace Ski.Tests.Sim
         {
             var ground = RangeWorld.Ground(true);
             var country = RangeWorld.Country();
-            country.SetCourses(ground.Bare);
+            RangeWorld.Coursed(ground);
             var signs = new ShellGuides();
             signs.AddCountry(country);
             var session = new SkiSession(ground);

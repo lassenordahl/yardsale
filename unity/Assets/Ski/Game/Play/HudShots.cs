@@ -98,6 +98,7 @@ namespace Ski.Game
             yield return Start(LinkedTurns, g =>
             {
                 game = g;
+                if (LaunchArgs.Value("-ski-ski") is { } ski) g.Session.Rider.Ski = Skis.Get(ski); // which pair: race, downhill, ...
                 g.Session.Drop(LaunchArgs.Value("-ski-drop", "Course"));
             });
             if (game == null) yield break;

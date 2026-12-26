@@ -73,7 +73,7 @@
 .beacon-back { right: 9px; top: 84px; }
 .ski-tray { position: absolute; right: 14px; top: 37%; padding: 7px; }
 .ski-tray.hidden { display: none; }
-.tray-ski { width: 142px; height: 41px; border-radius: 4px; }
+.tray-ski { width: 162px; height: 41px; border-radius: 4px; }
 .tray-name { margin: 4px 0 0 0; padding: 0; font-size: 10px; }
 .speed-place { position: absolute; left: 0; right: 0; top: 6px; align-items: center; }
 .speed { width: 92px; height: 33px; margin: 0; padding: 0; font-size: 15px; white-space: nowrap; -unity-text-align: middle-center; }

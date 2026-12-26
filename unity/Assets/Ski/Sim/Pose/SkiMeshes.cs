@@ -32,7 +32,20 @@ namespace Ski.Sim.Pose
                     MinX = (double)min[0], MaxX = (double)max[0], MinZ = (double)min[2], MaxZ = (double)max[2],
                 };
             }
+            // The downhill ski is the race ski drawn out.
+            if (all.TryGetValue("race", out var race)) all["downhill"] = Drawn(race, Ride.Skis.Downhill.Length / Ride.Skis.Race.Length, Ride.Skis.Downhill.Widest / Ride.Skis.Race.Widest);
             return all;
+        }
+
+        static SkiMesh Drawn(SkiMesh from, double along, double across)
+        {
+            var at = (float[])from.Positions.Clone();
+            for (var i = 0; i < at.Length; i += 3) { at[i] = (float)(at[i] * along); at[i + 2] = (float)(at[i + 2] * across); }
+            return new SkiMesh
+            {
+                Preset = from.Preset, Positions = at, Normals = from.Normals, Indices = from.Indices,
+                MinX = from.MinX * along, MaxX = from.MaxX * along, MinZ = from.MinZ * across, MaxZ = from.MaxZ * across,
+            };
         }
 
         static float[] Floats(List<object> a) { var r = new float[a.Count]; for (var i = 0; i < r.Length; i++) r[i] = (float)(double)a[i]; return r; }

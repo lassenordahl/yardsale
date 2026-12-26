@@ -273,6 +273,31 @@ def art_race(cv, rnd):
     return 0x121317
 
 
+def art_downhill(cv, rnd):
+    """The long one: black, a yellow stripe the length of it, red at the tip."""
+    P = 2 * BAND
+    wash(cv, rnd, rect(0, 0, W, P), (0, 0, W, P), 0x15171C, size=12, vary=0.2)
+    for top in (0, BAND):
+        y0, y1 = top, top + BAND
+        wash(cv, rnd, poly([(W * 0.9, y0), (W, y0), (W, y1), (W * 0.87, y1)]), (W * 0.87, y0, W * 0.13, BAND), 0xE3262D, size=9, vary=0.12)
+        wash(cv, rnd, poly([(W * 0.875, y0), (W * 0.888, y0), (W * 0.858, y1), (W * 0.845, y1)]), (W * 0.845, y0, W * 0.05, BAND), 0xF4F3EE, size=5, vary=0.08)
+        edge = y1 - 15 if top == 0 else y0 + 15
+        stroke(cv, rnd, W * 0.02, edge, W * 0.85, edge, 9, "#f5c518", 0.95)
+
+    def words(y, mirror):
+        y += 12 if y > BAND else -3  # clear of the stripe
+        letter(cv, rnd, "YARDSALE", W * 0.5, y - 3, 60, "#f4f3ee", spacing=8, mirror=mirror, dry="#15171c")
+        letter(cv, rnd, "RUNAWAY TRAIN", W * 0.16, y - 6, 26, "#f5c518", spacing=2, mirror=mirror)
+        letter(cv, rnd, "215", W * 0.04, y - 3, 34, "#e3262d", spacing=2, mirror=mirror)
+        letter(cv, rnd, "DH", W * 0.925, y, 32, "#f4f3ee", spacing=1, mirror=mirror)
+
+    on_both(words)
+    b0 = 2 * BAND
+    wash(cv, rnd, rect(0, b0, W, BAND), (0, b0, W, BAND), 0xF5C518, size=12, vary=0.1)
+    letter(cv, rnd, "YARDSALE", W * 0.25, b0 + BAND / 2 + 3, 72, "#15171c", spacing=14, dry="#f5c518", mirror=True)
+    return 0x15171C
+
+
 def art_all_mountain(cv, rnd):
     P = 2 * BAND
     wash(cv, rnd, rect(0, 0, W, P), (0, 0, W, P), 0x1D2026, angle=0.5, size=11, vary=0.35)
@@ -365,7 +390,7 @@ def art_powder(cv, rnd):
     return 0xF2EAD8
 
 
-ART = {"race": art_race, "allMountain": art_all_mountain, "powder": art_powder}
+ART = {"race": art_race, "downhill": art_downhill, "allMountain": art_all_mountain, "powder": art_powder}
 
 
 def ski(id_):

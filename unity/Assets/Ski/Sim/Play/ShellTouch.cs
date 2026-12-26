@@ -29,11 +29,15 @@ namespace Ski.Sim.Play
         /// <summary>How far a pull starts to count and is all there is (points).</summary>
         public const double PullFrom = 12, PullFull = 58;
         /// <summary>In the air: how far a thumb travels to turn the skier once round, across the screen and down it (points).
-        /// Held still, wherever it is, it turns them no further.</summary>
-        public const double SpinPx = 125, FlipPx = 170;
+        /// Pull and the skier follows; held still, wherever it is, it turns them no further. A swipe let go of while it is still
+        /// moving (<see cref="SwipeSpeed"/>, points a second) is once round, however short: one swipe, one spin. Both thumbs held is a
+        /// tuck, which turns faster.</summary>
+        public const double SpinPx = 240, FlipPx = 260, SwipeSpeed = 520;
+        /// <summary>A thumb that has moved less than this in the air is resting (points), and one that goes mostly one way goes only that way.</summary>
+        public const double AirRest = 14, OneWay = 2.2;
         /// <summary>Thumbs that leave within this long of each other left together (s); one that stays longer than
         /// <see cref="SplitMost"/> was never going to; and both down for less than <see cref="Changing"/> is a change of sides.</summary>
-        public const double Together = .06, SplitMost = .34, Changing = .2;
+        public const double Together = .13, SplitMost = .42, Changing = .2;
         bool wasBoth, waiting, quick, letDown;
         double bothAt, offAt;
         int lastSide;
@@ -54,6 +58,7 @@ namespace Ski.Sim.Play
                 {
                     var f = fingers[i];
                     (f.X0, f.Y0) = (f.X, f.Y);
+                    (f.AirX, f.AirY, f.Count) = (0, 0, 0);
                 }
             }
         }
@@ -69,8 +74,10 @@ namespace Ski.Sim.Play
             public int Id;
             public bool Live, Left, Flicked;
             public double Y0, Y, X0, X;
+            /// <summary>What it has pulled this flight (turns).</summary>
+            public double AirX, AirY;
             // The trail of the last 140 ms, a ring.
-            public readonly double[] TrailT = new double[Trail], TrailY = new double[Trail];
+            public readonly double[] TrailT = new double[Trail], TrailY = new double[Trail], TrailX = new double[Trail];
             public int Head, Count;
 
             public void Push(double t, double y)
@@ -79,6 +86,7 @@ namespace Ski.Sim.Play
                 var at = (Head + Count) % Trail;
                 TrailT[at] = t;
                 TrailY[at] = y;
+                TrailX[at] = X;
                 Count++;
             }
         }
@@ -128,6 +136,7 @@ namespace Ski.Sim.Play
                 f.Flicked = false;
                 f.Y0 = f.Y = y;
                 f.X0 = f.X = x;
+                f.AirX = f.AirY = 0;
                 f.Head = f.Count = 0;
                 f.Push(t, y);
                 return;
@@ -144,13 +153,9 @@ namespace Ski.Sim.Play
                 if (!f.Live || f.Id != id) continue;
                 if (Sticks)
                 {
-                    if (airborne)
-                    {
-                        if (!double.IsNaN(x)) airX += (x - f.X) / pxPerPoint / SpinPx;
-                        airY += (y - f.Y) / pxPerPoint / FlipPx;
-                    }
                     f.Y = y;
                     if (!double.IsNaN(x)) f.X = x;
+                    if (airborne) { f.Push(t, y); Follow(f); }
                     return;
                 }
                 f.Y = y;
@@ -172,6 +177,40 @@ namespace Ski.Sim.Play
             }
         }
 
+        /// <summary>What a thumb's place asks of the skier: all of it once it has left its rest, along one way if that is how it goes.</summary>
+        void Follow(Finger f)
+        {
+            double dx = (f.X - f.X0) / pxPerPoint, dy = (f.Y - f.Y0) / pxPerPoint, ax = Math.Abs(dx), ay = Math.Abs(dy);
+            if (f.AirX == 0 && f.AirY == 0 && Math.Max(ax, ay) < AirRest) return;
+            if (ax > OneWay * ay) dy = 0; else if (ay > OneWay * ax) dx = 0;
+            Ask(f, dx / SpinPx, dy / FlipPx);
+        }
+
+        void Ask(Finger f, double x, double y)
+        {
+            airX += x - f.AirX;
+            airY += y - f.AirY;
+            (f.AirX, f.AirY) = (x, y);
+        }
+
+        /// <summary>Let go of on the move: a swipe is once round, the way it went.</summary>
+        void Swiped(Finger f)
+        {
+            if (f.Count < 2) return;
+            var last = (f.Head + f.Count - 1) % Trail;
+            if (now - f.TrailT[last] > .05) return; // it had stopped
+            var from = f.Head;
+            while (from != last && f.TrailT[last] - f.TrailT[from] > .1) from = (from + 1) % Trail;
+            var over = f.TrailT[last] - f.TrailT[from];
+            if (over < .012) return;
+            double vx = (f.TrailX[last] - f.TrailX[from]) / pxPerPoint / over, vy = (f.TrailY[last] - f.TrailY[from]) / pxPerPoint / over;
+            if (Math.Max(Math.Abs(vx), Math.Abs(vy)) < SwipeSpeed) return;
+            if (Math.Abs(vx) >= Math.Abs(vy)) { if (vx * f.AirX > 0 && Math.Abs(f.AirX) < 1) Ask(f, Math.Sign(vx), 0); }
+            else if (vy * f.AirY > 0 && Math.Abs(f.AirY) < 1) Ask(f, 0, Math.Sign(vy));
+        }
+
+        double now;
+
         void NoteFlick(bool left, double power, double t)
         {
             if (flickCount == 0) { flickAt = t; flickFirstLeft = left; flickPower = 0; flickLeft = flickRight = false; }
@@ -183,7 +222,11 @@ namespace Ski.Sim.Play
         public void End(int id)
         {
             for (var i = 0; i < Max; i++)
-                if (fingers[i].Live && fingers[i].Id == id) fingers[i].Live = false;
+                if (fingers[i].Live && fingers[i].Id == id)
+                {
+                    if (Sticks && airborne) Swiped(fingers[i]);
+                    fingers[i].Live = false;
+                }
         }
 
         public void Clear()
@@ -205,6 +248,7 @@ namespace Ski.Sim.Play
         /// (read once a frame).</summary>
         public HeldKeys Held(double t)
         {
+            now = t;
             bool left = false, right = false, up = false;
             var downs = 0;
             double slide = 0;
@@ -293,7 +337,7 @@ namespace Ski.Sim.Play
             HeldRight = right && !both;
             var k = new HeldKeys
             {
-                Left = HeldLeft, Right = HeldRight, Up = up && !crouch, Space = crouch, LetDown = letDown, FirstOff = first, OffSide = side, Split = split,
+                Left = HeldLeft, Right = HeldRight, Up = airborne ? both : up && !crouch, Space = crouch, LetDown = letDown, FirstOff = first, OffSide = side, Split = split,
                 Slide = slide, Flip = flip, Sweep = sweep, Hard = hard, Stick = airborne, AirHeld = airborne && Any, AirX = airX, AirY = airY,
             };
             if (!left && !right) letDown = false;

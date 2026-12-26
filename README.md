@@ -20,10 +20,10 @@ everybody else's mountain too.
 | Turn | hold a side; pull further out to turn harder | ← → |
 | Slide, check speed | drag that thumb down | ↓ |
 | Jump | hold both sides to crouch, let go to pop; one foot after the other to spin | Space |
-| In the air | pull to turn or flip | arrow keys |
+| In the air | swipe for one spin or flip, pull to turn by hand, hold both sides to turn faster | arrow keys |
 | After a crash | tap to stand up | Space |
 
-Race skis bite on hard snow, powder skis bounce through deep snow, all-mountain skis do a bit of everything.
+Race skis bite on hard snow, and make speed out of clean carves; the long downhill skis make far more of it and hate to turn; powder skis bounce through deep snow, all-mountain skis do a bit of everything.
 
 <p align="center">
   <img src="docs/images/kicker.jpg" width="32%" alt="In the air off a kicker in the terrain park">

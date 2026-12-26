@@ -89,7 +89,7 @@ namespace Ski.Sim.Play
                 if (fell >= Tumble[tumbled].at) Give(Tap.Rigid, Tumble[tumbled++].strength);
             }
             var riding = !session.WipedOut;
-            race = session.Rider.Ski.Id == "race" && s.Snow.Firm > .5;
+            race = session.Rider.Ski.Id is "race" or "downhill" && s.Snow.Firm > .5;
             // Out of deep snow: a push up as it gives the turn back, and the pole going in.
             if (session.Rebounds != rebounds) Give(Tap.Soft, .35 + .65 * session.ReboundPower);
             else if (session.Plants != plants && since >= Apart) Give(Tap.Tick, .8);

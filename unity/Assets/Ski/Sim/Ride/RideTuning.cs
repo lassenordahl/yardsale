@@ -73,6 +73,15 @@ namespace Ski.Sim.Ride
         public double Bounce;
         /// <summary>How much more a carve held clean on packed snow drives the skis on than one just begun.</summary>
         public double CleanDrive;
+        /// <summary>What a clean arc gives as it is let go into the next (m/s², for about a third of a second): carving well makes speed.</summary>
+        public double Pump;
+        /// <summary>How much packed snow's hold and glide differ from one metre to the next, as a share: ever so slightly, and
+        /// always the same in the same place.</summary>
+        public double Grain;
+        /// <summary>Deep snow's rebound brings the skis up through the snow, never off it.</summary>
+        public bool InTheSnow;
+        /// <summary>The fastest a skier turns and tips in the air (rad/s), and what the held keys ask for against the baseline's.</summary>
+        public double AirSpin = 11, AirFlip = 9, KeySpin = 1;
         /// <summary>The race ski's hook damping and quick release (<see cref="SkiRide.Hook"/>).</summary>
         public bool RaceHook;
 
@@ -84,9 +93,10 @@ namespace Ski.Sim.Ride
             // Deeper to look at, no slower: the drag goes down as the skis go deeper.
             PowderGain = 1.3, PowderDragGain = 0.76, SinkMost = .42, FloatGain = 0.9, PowderBlend = 4,
             // Playtest 11: "going a little too fast, 90% is what I need", and a turn that starts when the thumb lands.
-            Pace = .9, Bite = 4, DriveGain = .75,
-            PopGain = 1.95, PopPull = 1.3, AirHand = .045, LandReady = .42, SoftLanding = 1.25, SpinRoom = 1.25, ChargeTime = 1.45, ChargeGain = 1.3,
-            Legs = 9, Span = 2.3, AbsorbGain = 1.9, Bounce = 5, CleanDrive = .5,
+            // Then "a little bit faster", with the speed to be had from carving well.
+            Pace = .94, Bite = 4, DriveGain = .8, Pump = 1.6, Grain = .07,
+            PopGain = 1.95, PopPull = 1.3, AirHand = .07, LandReady = .62, AirSpin = 5.8, AirFlip = 5.2, KeySpin = .78, SoftLanding = 1.25, SpinRoom = 1.25, ChargeTime = 1.45, ChargeGain = 1.3,
+            Legs = 9, Span = 2.3, AbsorbGain = 1.9, Bounce = 5, InTheSnow = true, CleanDrive = .75,
         };
 
         /// <summary>The feel the rider rides: <paramref name="from"/> (what the feel panel edits) paced, into
@@ -113,6 +123,8 @@ namespace Ski.Sim.Ride
             into.AirDrag *= p;
             into.PopSpeed *= p * PopGain;
             into.PopCharge *= ChargeTime;
+            into.SpinRate *= KeySpin;
+            into.FlipRate *= KeySpin;
             // A landing's speed into the snow goes as the root of the air's gravity.
             into.CrashImpact *= Math.Pow(p, 0.75) * SoftLanding;
             into.RockCrash *= p;

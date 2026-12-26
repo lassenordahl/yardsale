@@ -186,6 +186,7 @@ namespace Ski.Game
             if (Input.Pressed(SkiCommand.Ski1)) hud.PickSki(0);
             if (Input.Pressed(SkiCommand.Ski2)) hud.PickSki(1);
             if (Input.Pressed(SkiCommand.Ski3)) hud.PickSki(2);
+            if (Input.Pressed(SkiCommand.Ski4)) hud.PickSki(3);
             if (Input.Pressed(SkiCommand.Feel)) hud.ToggleFeel();
             if (Input.Pressed(SkiCommand.CameraPanel)) hud.CameraPanel = !hud.CameraPanel;
             if (Input.Pressed(SkiCommand.Sound)) { SoundView.Volume = SoundView.Volume > 0 ? 0 : 1; hud.Note(SoundView.Volume > 0 ? "Sound on" : "Sound off"); }

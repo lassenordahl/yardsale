@@ -48,7 +48,7 @@ namespace Ski.Tests.Sim
             Assert.That(worst.Skip(1).Max(), Is.LessThan(Tolerance), $"{name}: {report}");
         }
 
-        static IEnumerable<string> SkiIds => Skis.Ids;
+        static IEnumerable<string> SkiIds => new[] { "race", "allMountain", "powder" }; // the ones the goldens were recorded with
 
         [TestCaseSource(nameof(SkiIds))]
         public void ReportMatchesTheJs(string ski)

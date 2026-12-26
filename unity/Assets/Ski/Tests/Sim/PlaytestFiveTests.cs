@@ -20,14 +20,15 @@ namespace Ski.Tests.Sim
         [TestCase("race")]
         [TestCase("allMountain")]
         [TestCase("powder")]
-        public void OnPackedSnowTheSkisRideAsOnTheToolsPageAtNineTenths(string ski)
+        public void OnPackedSnowCarvingMakesSpeed(string ski)
         {
             InputFn linked = (t, _) => new RideInput { Steer = (int)(t / .8) % 2 == 0 ? 1 : -1, Tuck = t > 8 };
             RiderState baseline = Ride(22, 12, null, linked, ski, 6).S, owner = Ride(22, 12, RideTuning.Owner(), linked, ski, 6).S;
             Console.WriteLine($"{ski}: {baseline.Speed:0.000} m/s and {owner.Speed:0.000}, turned {baseline.Yaw / DEG:0.00} and {owner.Yaw / DEG:0.00} degrees");
             // Playtest 11: "going a little too fast, 90% is what I need".
             // Playtest 15: "more speed generated when I do good carving", on race skis: they win back what that took off.
-            Assert.AreEqual(ski == "race" ? .98 : .91, owner.Speed / baseline.Speed, .04);
+            // Then: "I wanna be a little bit faster ... generate speed on the carving turns if I carve well".
+            Assert.AreEqual(ski == "race" ? 1.18 : ski == "powder" ? .97 : 1, owner.Speed / baseline.Speed, .04);
             Assert.AreEqual(baseline.Yaw / DEG, owner.Yaw / DEG, 12, "turned about as far, with a turn that starts sooner");
         }
 

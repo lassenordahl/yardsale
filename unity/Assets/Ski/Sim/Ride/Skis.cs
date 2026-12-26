@@ -17,6 +17,8 @@ namespace Ski.Sim.Ride
         public double Rebound = 1, Plough = 1, SoftArc = 1, SoftRoll = 1, SoftGrip = 1;
         /// <summary>How much more than the drive out of a carve above a turn held clean gives (playtest 15, <see cref="RideTuning.CleanDrive"/>).</summary>
         public double Clean = 1;
+        /// <summary>What the air and the snow take off its speed, against the others'.</summary>
+        public double Glide = 1;
     }
 
     /// <summary>A pair as the rider sees it. Shape numbers come from the geometry preset.</summary>
@@ -48,6 +50,20 @@ namespace Ski.Sim.Ride
             },
         };
 
+        /// <summary>The long one: hard to turn and hard to stop, and nothing makes speed on groomed snow like it. In deep snow it is the race ski again.</summary>
+        public static readonly SkiDef Downhill = new()
+        {
+            Id = "downhill", Preset = "slalom", Name = "Downhill", Model = "Yardsale Runaway Train, 215 cm",
+            Length = 2.15, Waist = 0.067, Widest = 0.107, Radius = 27, MountOffset = -0.09, Twin = false,
+            Carve = 9, Float = 2, Stability = 10, Playful = 1, Pop = 4,
+            Ride = new SkiRide
+            {
+                Grip = 1.35, GroomGrip = 1.5, GroomDrive = 2.7, EdgeMax = 1.34, EdgeQuick = 1.15, Stability = 1.7, Pivot = 0.65,
+                Swing = 0.8, Float = 0.22, Pop = 0.8, Spin = 0.75, SwitchOk = false, Glide = .82,
+                Hook = 0.3, Release = 1.4, Rebound = .1, SoftGrip = .8, Plough = 2.5, SoftArc = .6, SoftRoll = 1.1, Clean = 1.7,
+            },
+        };
+
         public static readonly SkiDef AllMountain = new()
         {
             Id = "allMountain", Preset = "enforcer94", Name = "All-mountain", Model = "Yardsale Lost Pole 94, 179 cm",
@@ -64,8 +80,8 @@ namespace Ski.Sim.Ride
             Ride = new SkiRide { Grip = 0.76, EdgeQuick = 0.85, Stability = 0.84, Pivot = 1.4, Swing = 1.15, Float = 1.0, Pop = 1.15, Spin = 1.2, SwitchOk = true, Rebound = 1, SoftGrip = 1.45, Plough = .7, SoftArc = 1.05, SoftRoll = .85, Clean = .2 },
         };
 
-        public static readonly SkiDef[] All = { Race, AllMountain, Powder };
-        public static readonly string[] Ids = { "race", "allMountain", "powder" };
+        public static readonly SkiDef[] All = { Race, Downhill, AllMountain, Powder };
+        public static readonly string[] Ids = { "race", "downhill", "allMountain", "powder" };
 
         public static SkiDef Get(string id)
         {

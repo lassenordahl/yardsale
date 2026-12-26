@@ -44,7 +44,7 @@ namespace Ski.Sim.Pose
         {
             Neutral = new[] { "07s", "03s", "01s" }, Init = new[] { "05", "42", "46" }, Apex = new[] { "02", "43", "38" }, Release = new[] { "06", "07m", "03" },
         };
-        static Style StyleOf(string id) => id == "race" ? Race : id == "powder" ? Powder : AllMountain;
+        static Style StyleOf(string id) => id is "race" or "downhill" ? Race : id == "powder" ? Powder : AllMountain;
 
         const string KStand = "49s", KTuck = "40s", KCrouch = "31s", KTakeoff = "26", KSlide = "04m", KPush = "23", KBackseat = "06";
         static readonly string[] KLand = { "27", "32" }, KAir = { "33", "29", "35" };

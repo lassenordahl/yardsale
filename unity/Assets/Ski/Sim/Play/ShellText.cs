@@ -50,8 +50,8 @@ namespace Ski.Sim.Play
         /// <summary>The same moves on the menu's How to ski sheet: what you want, and how.</summary>
         public static readonly (string what, string how, string icon)[] PhoneMoves =
         {
-            ("TURN", "Hold a side. Pull it out to turn harder", "turn"), ("SLOW DOWN", "Drag that thumb down", "slow"), ("JUMP", "Hold both thumbs, then let go. One first spins you", "jump"),
-            ("IN THE AIR", "Pull to turn or flip. Hold still to stop turning", "spin"), ("GET MOVING", "Drag both thumbs down", "push"), ("CLIMB", "Stopped, hold a thumb up", "climb"),
+            ("TURN", "Hold a side. Pull it out to turn harder", "turn"), ("SLOW DOWN", "Drag that thumb down", "slow"), ("JUMP", "Hold both, let go. One late to spin", "jump"),
+            ("IN THE AIR", "Swipe to spin or flip. Pull to steer it", "spin"), ("GET MOVING", "Drag both thumbs down", "push"), ("CLIMB", "Stopped, hold a thumb up", "climb"),
             ("TRY A LINE AGAIN", "Leave a beacon, tap the arrow", "beacon"),
         };
 
@@ -59,6 +59,7 @@ namespace Ski.Sim.Play
         public static string SkiFor(string skiId) => skiId switch
         {
             "race" => "Clean carves on groomed snow make speed. Sinks in powder",
+            "downhill" => "Long and heavy. Enormous speed on groomed snow. Sinks in powder",
             "allMountain" => "Steady everywhere, best at speed",
             "powder" => "Link even turns in deep snow and they bounce",
             _ => "",
@@ -68,6 +69,7 @@ namespace Ski.Sim.Play
         public static string Blurb(string skiId) => skiId switch
         {
             "race" => "Short, narrow, full camber. A 12 m sidecut laid right over: quick, tight arcs that grip groomed snow hardest of all. Sinks in anything soft.",
+            "downhill" => "Two metres fifteen, stiff as a plank. Slow to turn, slower to stop: lay it over on groomed snow and it pulls like a train. Sinks in anything soft.",
             "allMountain" => "Damp and strong with some tip rocker. Does everything; best at speed through chopped snow.",
             "powder" => "Wide, light, rockered twin mounted near centre. Floats and slashes; washes out on hard snow.",
             _ => "",
